@@ -10340,8 +10340,77 @@
                 await db.registerFileBuffer(filename, new Uint8Array(_pqBufCache[filename].slice(0)));
                 const result = await conn.query(`SELECT * FROM '${filename}'`);
                 const cols = result.schema.fields.map(f => f.name);
-                return { result, cols, vecs: cols.map(c => result.getChild(c)), n: result.numRows };
+                // each column read once into a plain array (see _pqColValues); vals[c][i] === getChild(c).get(i)
+                return { result, cols, vals: cols.map(c => window._pqColValues(result.getChild(c))), n: result.numRows };
             }
+            /* _pqColValues(vector) → a plain array holding exactly vector.get(i) for every row.
+               vector.get(i) locates the row's chunk and decodes the value on EVERY call — for the
+               657k-row OHLC file and the news / deal files that per-cell work was most of the
+               startup time on the main thread. Here each chunk is read once: numbers straight from
+               its typed array, text decoded in one pass (ASCII chunks — nearly all of them — as one
+               string sliced at the row offsets; anything else value by value, with the same UTF-8
+               decoder Arrow uses). Nulls follow the chunk's validity bitmap.
+               It is then CHECKED against vector.get(i) on a spread of rows; any difference, any
+               unexpected column type or library layout, and the column is read the old way — so
+               this can only make reading faster, never change what is read. */
+            const _pqDec = new TextDecoder('utf-8');
+            window._pqColValues = function (vec) {
+                const n = vec ? vec.length : 0;
+                const slow = () => { const o = new Array(n); for (let i = 0; i < n; i++) o[i] = vec.get(i); return o; };
+                if (!n) return [];
+                let out = null;
+                const probe = [];   // rows to check against get(): spread below, plus each chunk's first null / first value
+                try {
+                    const chunks = vec.data;
+                    if (chunks && chunks.length) {
+                        out = new Array(n);
+                        let k = 0;
+                        for (let ci = 0; ci < chunks.length && out; ci++) {
+                            const dt = chunks[ci], len = dt.length, ty = dt.type || {}, id = ty.typeId;
+                            const nulls = dt.nullCount > 0;
+                            if (nulls && typeof dt.getValid !== 'function') { out = null; break; }
+                            if (nulls) {
+                                let fn = -1, fv = -1;
+                                for (let i = 0; i < len && (fn < 0 || fv < 0); i++) { if (dt.getValid(i)) { if (fv < 0) fv = i; } else if (fn < 0) fn = i; }
+                                if (fn >= 0) probe.push(k + fn);
+                                if (fv >= 0) probe.push(k + fv);
+                            }
+                            if (id === 3 || (id === 2 && ty.bitWidth <= 64)) {          // Float / Int
+                                const v = dt.values;
+                                if (!v || v.length < len) { out = null; break; }
+                                for (let i = 0; i < len; i++) out[k++] = (nulls && !dt.getValid(i)) ? null : v[i];
+                            } else if (id === 5) {                                        // Utf8
+                                const off = dt.valueOffsets, by = dt.values;
+                                if (!off || !by || off.length < len + 1) { out = null; break; }
+                                const a = off[0], b = off[len];
+                                let ascii = true;
+                                for (let j = a; j < b; j++) if (by[j] > 127) { ascii = false; break; }
+                                if (ascii) {
+                                    const str = _pqDec.decode(by.subarray(a, b));
+                                    for (let i = 0; i < len; i++) out[k++] = (nulls && !dt.getValid(i)) ? null : str.substring(off[i] - a, off[i + 1] - a);
+                                } else {
+                                    for (let i = 0; i < len; i++) out[k++] = (nulls && !dt.getValid(i)) ? null : _pqDec.decode(by.subarray(off[i], off[i + 1]));
+                                }
+                            } else { out = null; break; }
+                        }
+                        if (out && k !== n) out = null;
+                    }
+                } catch (e) { out = null; }
+                if (!out) return slow();
+                const same = (x, y) => x === y || (x !== x && y !== y);
+                probe.push(0, 1, 2, n - 1, n - 2, n >> 1, n >> 2, (n * 3) >> 2);
+                for (let q = 1; q <= 24; q++) probe.push(Math.floor(n * q / 25));
+                for (let q = 0; q < probe.length; q++) {
+                    const i = probe[q];
+                    if (i < 0 || i >= n) continue;
+                    if (!same(vec.get(i), out[i])) {
+                        console.warn('[SundarX] fast column read differs at row ' + i + ' — reading this column the standard way');
+                        return slow();
+                    }
+                }
+                return out;
+            };
+
             const _pqStr = v => {
                 if (v === null || v === undefined) return '';
                 if (typeof v === 'bigint') return String(Number(v));
@@ -10350,17 +10419,17 @@
             };
 
             window._parquetToCSV = async function (filename) {
-                const { cols, vecs, n } = await _pqQuery(filename);
+                const { cols, vals, n } = await _pqQuery(filename);
                 const esc = v => {
                     const s = _pqStr(v);
                     return (s.includes(',') || s.includes('"') || s.includes('\n'))
                         ? '"' + s.replace(/"/g, '""') + '"' : s;
                 };
                 const parts = [cols.join(',')];
-                const nc = vecs.length;
+                const nc = vals.length;
                 for (let i = 0; i < n; i++) {
                     const cells = new Array(nc);
-                    for (let c = 0; c < nc; c++) cells[c] = esc(vecs[c].get(i));
+                    for (let c = 0; c < nc; c++) cells[c] = esc(vals[c][i]);
                     parts.push(cells.join(','));
                     if ((i + 1) % PQ_CHUNK === 0) await _yield();
                 }
@@ -10370,13 +10439,42 @@
             // ── _parquetToRows: fetch a local .parquet file and return array of objects directly ──
             // Skips CSV serialization for high performance loading of large datasets like deals.
             window._parquetToRows = async function (filename) {
-                const { cols, vecs, n } = await _pqQuery(filename);
+                const { cols, vals, n } = await _pqQuery(filename);
                 const out = new Array(n);
-                const nc = vecs.length;
+                const nc = vals.length;
                 for (let i = 0; i < n; i++) {
                     const obj = {};
-                    for (let c = 0; c < nc; c++) obj[cols[c]] = _pqStr(vecs[c].get(i));
+                    for (let c = 0; c < nc; c++) obj[cols[c]] = _pqStr(vals[c][i]);
                     out[i] = obj;
+                    if ((i + 1) % PQ_CHUNK === 0) await _yield();
+                }
+                return out;
+            };
+
+            /* _parquetToParsedCSV(file) → exactly parseCSV(await _parquetToCSV(file)), without writing the
+               file out as CSV text and reading it back (NSE news alone was ~46 MB of text). Each cell is
+               what the round trip made of it: _pqStr, every \r removed, trimmed; headers as parseCSV
+               cleans them; rows whose cells are all empty dropped. Column names that would not survive
+               the round trip unchanged (a comma or quote in a name) take the original route. */
+            window._parquetToParsedCSV = async function (filename) {
+                if (typeof parseLine !== 'function' || typeof _csvNormHdr !== 'function') return parseCSV(await window._parquetToCSV(filename));
+                const { cols, vals, n } = await _pqQuery(filename);
+                const hdrLine = cols.join(',').replace(/\r/g, '');
+                const hdrCells = parseLine(hdrLine);
+                if (hdrLine.trim() === '' || hdrCells.length !== cols.length) return parseCSV(await window._parquetToCSV(filename));
+                const hdrs = hdrCells.map(_csvNormHdr);
+                const nc = cols.length, out = [];
+                for (let i = 0; i < n; i++) {
+                    const o = {};
+                    let any = false;
+                    for (let c = 0; c < nc; c++) {
+                        let x = _pqStr(vals[c][i]);
+                        if (x.indexOf('\r') >= 0) x = x.replace(/\r/g, '');
+                        x = x.trim();
+                        o[hdrs[c]] = x;
+                    }
+                    for (const k in o) if (o[k]) { any = true; break; }
+                    if (any) out.push(o);
                     if ((i + 1) % PQ_CHUNK === 0) await _yield();
                 }
                 return out;
@@ -10496,40 +10594,62 @@
             return rules[String(val).trim().toUpperCase().charAt(0)] || 'gray';
         }
 
+        /* parseCSV / parseLine — same rules as before, character for character (a quote toggles
+           "inside quotes"; a newline outside quotes ends a line; blank lines are skipped and every \r
+           is removed from a line; "" inside quotes is one quote; fields are trimmed), but whole runs
+           of text are cut out with slice() instead of being rebuilt one character at a time with
+           +=. The 13.8 MB NSE news file goes through here on every load. */
         function parseCSV(text) {
             const lines = [];
-            let curLine = '', inQ = false;
-            for (let i = 0; i < text.length; i++) {
-                const c = text[i];
-                if (c === '"') inQ = !inQ;
-                if (c === '\n' && !inQ) {
+            text = String(text);
+            let start = 0, inQ = false;
+            for (let i = 0, n = text.length; i < n; i++) {
+                const c = text.charCodeAt(i);
+                if (c === 34) inQ = !inQ;
+                else if (c === 10 && !inQ) {
+                    const curLine = text.slice(start, i);
                     if (curLine.trim() !== '') lines.push(curLine.replace(/\r/g, ''));
-                    curLine = '';
-                } else {
-                    curLine += c;
+                    start = i + 1;
                 }
             }
+            const curLine = text.slice(start);
             if (curLine.trim() !== '') lines.push(curLine.replace(/\r/g, ''));
 
             if (lines.length < 2) return [];
-            const hdrs = parseLine(lines[0]).map(h => h.trim().replace(/^[\uFEFF\u200B\u00A0]+/, '').replace(/[\u2018\u2019\u201C\u201D]/g, '').replace(/\s+/g, ' ').trim());
-            return lines.slice(1).map(line => {
-                const v = parseLine(line);
+            const hdrs = parseLine(lines[0]).map(_csvNormHdr);
+            const nh = hdrs.length, out = [];
+            for (let li = 1; li < lines.length; li++) {
+                const v = parseLine(lines[li]);
                 const o = {};
-                hdrs.forEach((h, i) => { o[h] = String(v[i] || '').trim(); });
-                return o;
-            }).filter(r => Object.values(r).some(v => v));
+                let any = false;
+                for (let i = 0; i < nh; i++) { const x = String(v[i] || '').trim(); o[hdrs[i]] = x; }
+                // keep the row when any of its (final) values is non-empty — same as Object.values(o).some(v => v)
+                for (const k in o) if (o[k]) { any = true; break; }
+                if (any) out.push(o);
+            }
+            return out;
+        }
+        // header cell clean-up (BOM / zero-width / no-break space, curly quotes, runs of spaces)
+        function _csvNormHdr(h) {
+            return h.trim().replace(/^[\uFEFF\u200B\u00A0]+/, '').replace(/[\u2018\u2019\u201C\u201D]/g, '').replace(/\s+/g, ' ').trim();
         }
         function parseLine(line) {
-            const out = []; let cur = '', inQ = false;
-            for (let i = 0; i < line.length; i++) {
-                const c = line[i];
-                if (c === '"') {
-                    if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+            const out = [];
+            let cur = '', inQ = false, seg = 0;
+            const n = line.length;
+            for (let i = 0; i < n; i++) {
+                const c = line.charCodeAt(i);
+                if (c === 34) {
+                    cur += line.slice(seg, i);
+                    if (inQ && line.charCodeAt(i + 1) === 34) { cur += '"'; i++; }
                     else { inQ = !inQ; }
-                } else if (c === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
-                else { cur += c; }
+                    seg = i + 1;
+                } else if (c === 44 && !inQ) {
+                    cur += line.slice(seg, i);
+                    out.push(cur.trim()); cur = ''; seg = i + 1;
+                }
             }
+            cur += line.slice(seg);
             out.push(cur.trim()); return out;
         }
         function parseDateRobust(s) {
@@ -11813,11 +11933,23 @@
 
         /* ── Date-wise grouping helpers (shared by Insights / News / NSE panes) ── */
         const _NEWS_DAY_MS = 86400000;
+        /* The day key of a timestamp is remembered: the panes re-count every item (100k+ NSE news)
+           on each filter / search change, and building a Date plus padded strings per item was most
+           of that. Same key as before for the same timestamp; the memory is dropped whenever the
+           computer's UTC offset changes (time-zone change), so local dates stay right. */
+        const _newsDayKeyMemo = new Map();
+        let _newsDayKeyTz = null;
         function _newsDayKey(n) {
             const ts = n.timestamp;
             if (!ts) return 'raw:' + String(n.date || n.dateStr || '').trim();
-            const d = new Date(ts);
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            let k = _newsDayKeyMemo.get(ts);
+            if (k === undefined) {
+                const d = new Date(ts);
+                k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                if (_newsDayKeyMemo.size > 300000) _newsDayKeyMemo.clear();
+                _newsDayKeyMemo.set(ts, k);
+            }
+            return k;
         }
         function _newsDayLabel(n) {
             const ts = n.timestamp;
@@ -11841,6 +11973,8 @@
                 + (count ? '<span class="nds-count">' + count + '</span>' : '') + '</div>';
         }
         function _newsDayCounts(data) {
+            const tz = new Date().getTimezoneOffset();
+            if (tz !== _newsDayKeyTz) { _newsDayKeyMemo.clear(); _newsDayKeyTz = tz; }
             const map = {};
             for (const n of data) { const k = _newsDayKey(n); map[k] = (map[k] || 0) + 1; }
             return map;
@@ -11984,9 +12118,15 @@
 
             const today = new Date();
             const todayStr = today.toDateString();
+            // "today" = from this local midnight to the next one (what toDateString() === todayStr
+            // tests, without a Date and a string per item); non-number timestamps take the old test
+            const dayA = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+            const dayB = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
             const todayNewsCount = filteredNseNewsData.filter(n => {
-                if (!n.timestamp) return false;
-                return new Date(n.timestamp).toDateString() === todayStr;
+                const ts = n.timestamp;
+                if (!ts) return false;
+                if (typeof ts === 'number') return ts >= dayA && ts < dayB;
+                return new Date(ts).toDateString() === todayStr;
             }).length;
 
             const el = id => { const e = document.getElementById(id); return e ? e : { textContent: '' }; };
@@ -12048,8 +12188,10 @@
         async function _fetchNseNewsData(btn) {
             if (btn) btn.innerHTML = '⏳';
             try {
-                const text = await window._parquetToCSV('NSE_news.parquet');
-                const raw = parseCSV(text);
+                // the same rows parseCSV(_parquetToCSV(…)) gave, read straight from the parquet columns
+                const raw = typeof window._parquetToParsedCSV === 'function'
+                    ? await window._parquetToParsedCSV('NSE_news.parquet')
+                    : parseCSV(await window._parquetToCSV('NSE_news.parquet'));
                 allNseNewsData = raw.map(r => {
                     const keys = Object.keys(r);
                     const getVal = (regex) => {
@@ -15510,17 +15652,34 @@
             if (!window._ohlcvTickers || !allData.length) return;
             const lin = (v, lo, hi) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
             const avg = xs => { const v = xs.filter(x => !isNaN(x)); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : NaN; };
-            // Log-linear regression: annualised % slope and R²
-            const fit = c => {
-                const n = c.length;
+            /* Range forms of the helpers below: they read xs[a..b) in place instead of a slice() copy
+               (about ten copies per stock, every recalculation). Bounds are normalised exactly as
+               slice() does and the sums run in the same order, so the numbers are bit-identical. */
+            const rng = (len, a, b) => {
+                a = a < 0 ? Math.max(len + a, 0) : Math.min(a, len);
+                b = b === undefined ? len : (b < 0 ? Math.max(len + b, 0) : Math.min(b, len));
+                return [a, b];
+            };
+            // avg(xs.slice(a, b)) — NaN / undefined skipped, summed left to right from 0
+            const avgR = (xs, a, b, get) => {
+                [a, b] = rng(xs.length, a, b);
+                let s = 0, k = 0;
+                for (let i = a; i < b; i++) { const x = get ? get(xs[i]) : xs[i]; if (!isNaN(x)) { s = s + x; k++; } }
+                return k ? s / k : NaN;
+            };
+            // Log-linear regression: annualised % slope and R² — fit(c.slice(a))
+            const fitR = (cs, a) => {
+                let b; [a, b] = rng(cs.length, a);
+                const n = b - a;
                 let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
                 for (let i = 0; i < n; i++) {
-                    const y = Math.log(c[i]);
+                    const y = Math.log(cs[a + i]);
                     sx += i; sy += y; sxx += i * i; sxy += i * y; syy += y * y;
                 }
                 const vx = n * sxx - sx * sx, vy = n * syy - sy * sy, cov = n * sxy - sx * sy;
                 return { slope: (vx ? cov / vx : 0) * 52 * 100, r2: (vx && vy > 1e-12) ? (cov * cov) / (vx * vy) : 0 };
             };
+            const volOf = b => b.vol;
 
             const rows = [];
             allData.forEach(r => {
@@ -15529,19 +15688,20 @@
                 r._techRS = NaN; r._techTT = NaN; r._techOffHi = NaN; r._techUD = NaN; r._techDD = NaN; r._techStage = NaN;
                 const raw = window._ohlcvTickers.get(String(r._ticker).toUpperCase());
                 if (!raw) return;
-                const arr = raw.filter(b => b.close > 0);
+                // bars with a positive close (no copy when they all have one — the usual case)
+                const arr = raw.every(b => b.close > 0) ? raw : raw.filter(b => b.close > 0);
                 const N = arr.length;
                 if (N < 10) return;
                 const C = arr.map(b => b.close), last = C[N - 1];
                 const px = w => C[Math.max(0, N - 1 - w)];
-                const ma = (w, end) => avg(C.slice(Math.max(0, N - (end || 0) - w), N - (end || 0)));
+                const ma = (w, end) => avgR(C, Math.max(0, N - (end || 0) - w), N - (end || 0));
 
-                const f52 = fit(C.slice(-52)), f26 = N >= 26 ? fit(C.slice(-26)) : f52;
+                const f52 = fitR(C, -52), f26 = N >= 26 ? fitR(C, -26) : f52;
                 const trend = (f52.slope * f52.r2 + f26.slope * f26.r2) / 2;
                 const smooth = (f52.r2 + f26.r2) / 2;
 
                 let hi = -Infinity, lo = Infinity;
-                arr.slice(-52).forEach(b => { if (b.high > hi) hi = b.high; if (b.low < lo) lo = b.low; });
+                for (let j = rng(N, -52)[0]; j < N; j++) { const b = arr[j]; if (b.high > hi) hi = b.high; if (b.low < lo) lo = b.low; }
                 const offHi = hi > 0 ? (last / hi - 1) * 100 : NaN;
 
                 const m10 = ma(10), m30 = ma(30), m40 = ma(40), m40p = ma(40, 4);
@@ -15561,22 +15721,22 @@
 
                 // Worst drawdown from a running peak over the last 26 weeks
                 let peak = 0, dd = 0;
-                C.slice(-26).forEach(v => { if (v > peak) peak = v; dd = Math.min(dd, (v / peak - 1) * 100); });
+                for (let j = rng(N, -26)[0]; j < N; j++) { const v = C[j]; if (v > peak) peak = v; dd = Math.min(dd, (v / peak - 1) * 100); }
 
                 // Old σ / V / 1Y values, kept for the breadth and peer views
-                const c52 = C.slice(-52);
+                const s52 = rng(N, -52)[0];     // the last 52 closes are C[s52 .. N)
                 const neg = [];
-                for (let i = 1; i < c52.length; i++) { const ret = c52[i] / c52[i - 1] - 1; if (ret < 0) neg.push(ret); }
+                for (let i = s52 + 1; i < N; i++) { const ret = C[i] / C[i - 1] - 1; if (ret < 0) neg.push(ret); }
                 let sd = 0;
                 if (neg.length > 1) {
                     const m = avg(neg);
                     sd = Math.sqrt(neg.reduce((a, v) => a + (v - m) * (v - m), 0) / neg.length) * Math.sqrt(52);
                 }
                 let cLo = Infinity, cHi = -Infinity;
-                c52.forEach(v => { if (v < cLo) cLo = v; if (v > cHi) cHi = v; });
-                const recentN = Math.min(8, N - 1), vols = arr.map(b => b.vol);
-                const vPrior = avg(vols.slice(Math.max(0, N - recentN - 18), N - recentN));
-                const vr = vPrior > 0 ? avg(vols.slice(N - recentN)) / vPrior : NaN;
+                for (let j = s52; j < N; j++) { const v = C[j]; if (v < cLo) cLo = v; if (v > cHi) cHi = v; }
+                const recentN = Math.min(8, N - 1);
+                const vPrior = avgR(arr, Math.max(0, N - recentN - 18), N - recentN, volOf);
+                const vr = vPrior > 0 ? avgR(arr, N - recentN, undefined, volOf) / vPrior : NaN;
                 r._techStDev = sd;
                 r._techR2 = f52.r2;
                 r._techVol = isNaN(vr) ? '' : vr;
@@ -15852,42 +16012,50 @@
         }
 
         // Standard Wilder ADX (True Range + smoothed +DM/-DM → DX → smoothed ADX).
+        /* Same arithmetic, in the same order, as before (so the same bits come out); it just no
+           longer builds six throw-away arrays per stock (tr / ±DM, three smoothed copies filled
+           with null, the DX list and its filtered copy) — this ran for every stock on every
+           recalculation. */
         function _tsADX(raw, period) {
             period = period || 14;
             const n = raw.length;
             if (n <= period * 2) return NaN;
 
-            const tr = [], plusDM = [], minusDM = [];
+            const m = n - 1;
+            const tr = new Float64Array(m), plusDM = new Float64Array(m), minusDM = new Float64Array(m);
             for (let i = 1; i < n; i++) {
                 const h = raw[i].high, l = raw[i].low, ph = raw[i - 1].high, pl = raw[i - 1].low, pc = raw[i - 1].close;
-                tr.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+                tr[i - 1] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
                 const upMove = h - ph, downMove = pl - l;
-                plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
-                minusDM.push(downMove > upMove && downMove > 0 ? downMove : 0);
+                plusDM[i - 1] = upMove > downMove && upMove > 0 ? upMove : 0;
+                minusDM[i - 1] = downMove > upMove && downMove > 0 ? downMove : 0;
             }
 
+            // Wilder smoothing, in place: index period-1 holds the first sum, then
+            // out[i] = out[i-1] - out[i-1]/period + arr[i]
             function wilderSmooth(arr) {
-                const out = new Array(arr.length).fill(null);
                 let sum = 0;
                 for (let i = 0; i < period; i++) sum += arr[i];
-                out[period - 1] = sum;
-                for (let i = period; i < arr.length; i++) out[i] = out[i - 1] - (out[i - 1] / period) + arr[i];
-                return out;
+                let prev = sum;
+                arr[period - 1] = sum;
+                for (let i = period; i < arr.length; i++) { prev = prev - (prev / period) + arr[i]; arr[i] = prev; }
+                return arr;
             }
             const trS = wilderSmooth(tr), plusS = wilderSmooth(plusDM), minusS = wilderSmooth(minusDM);
 
-            const dx = [];
-            for (let i = period - 1; i < tr.length; i++) {
-                if (!trS[i]) { dx.push(null); continue; }
+            // DX for every bar from period-1 on (skipping a zero / NaN true range), folded straight
+            // into the ADX: the first `period` values averaged, then Wilder-smoothed
+            let cnt = 0, acc = 0, adx = NaN;
+            for (let i = period - 1; i < m; i++) {
+                if (!trS[i]) continue;
                 const plusDI = (plusS[i] / trS[i]) * 100;
                 const minusDI = (minusS[i] / trS[i]) * 100;
                 const sum = plusDI + minusDI;
-                dx.push(sum === 0 ? 0 : (Math.abs(plusDI - minusDI) / sum) * 100);
+                const dx = sum === 0 ? 0 : (Math.abs(plusDI - minusDI) / sum) * 100;
+                if (cnt < period) { acc = acc + dx; cnt++; if (cnt === period) adx = acc / period; }
+                else { adx = ((adx * (period - 1)) + dx) / period; cnt++; }
             }
-            const validDx = dx.filter(v => v !== null);
-            if (validDx.length < period) return NaN;
-            let adx = validDx.slice(0, period).reduce((a, b) => a + b, 0) / period;
-            for (let i = period; i < validDx.length; i++) adx = ((adx * (period - 1)) + validDx[i]) / period;
+            if (cnt < period) return NaN;
             return adx;
         }
 
@@ -18376,6 +18544,11 @@
                 const lastD = arr[arr.length - 1].date;
                 const qCut = new Date(lastD); qCut.setMonth(qCut.getMonth() - 3);
                 const yCut = new Date(lastD); yCut.setMonth(yCut.getMonth() - 12);
+                /* `d >= cut` on two Dates converts both to numbers on every bar; the cut-offs are
+                   turned into numbers once and each bar's date with unary + — the same
+                   ToPrimitive(number) the >= did, so the result is identical (Date, number or
+                   string date alike). */
+                const qCutT = +qCut, yCutT = +yCut;
 
                 let qHiI = -1, qLoI = -1, qHi = -Infinity, qLo = Infinity;
                 let yHiI = -1, yLoI = -1, yHi = -Infinity, yLo = Infinity;
@@ -18386,9 +18559,9 @@
                     if (!(v > 0)) continue;
                     if (v > eHi) { eHi = v; eHiI = i; }
                     if (v < eLo) { eLo = v; eLoI = i; }
-                    const d = arr[i].date;
-                    if (d >= yCut) { if (v > yHi) { yHi = v; yHiI = i; } if (v < yLo) { yLo = v; yLoI = i; } }
-                    if (d >= qCut) { if (v > qHi) { qHi = v; qHiI = i; } if (v < qLo) { qLo = v; qLoI = i; } }
+                    const d = +arr[i].date;
+                    if (d >= yCutT) { if (v > yHi) { yHi = v; yHiI = i; } if (v < yLo) { yLo = v; yLoI = i; } }
+                    if (d >= qCutT) { if (v > qHi) { qHi = v; qHiI = i; } if (v < qLo) { qLo = v; qLoI = i; } }
                 }
 
                 // "Last 2 candles" = the final two bars of this ticker's history
@@ -20658,7 +20831,14 @@
                     console.error('[OHLCV] Required column missing — got', table.schema.fields.map(f => f.name));
                     return idx;
                 }
-                const col = name => name ? table.getChild(name) : null;
+                /* Each column read once into a plain array (window._pqColValues: same values as
+                   .get(i), checked). The arrays answer .get(i) like the vectors did. */
+                const col = name => {
+                    if (!name) return null;
+                    const v = table.getChild(name);
+                    const a = typeof window._pqColValues === 'function' ? window._pqColValues(v) : null;
+                    return a ? { get: i => a[i] } : v;
+                };
                 const cT = col(K.ticker), cD = col(K.date), cO = col(K.open), cH = col(K.high), cL = col(K.low), cC = col(K.close), cV = col(K.vol);
                 const N = table.numRows;
 
@@ -20671,6 +20851,7 @@
                    Ordered input costs one number comparison per row and zero
                    sorts; unordered input still comes out right. */
                 const needsSort = new Set();
+                const dateMemo = new Map();
                 let lastTicker = null, lastRawT = null, lastNormT = '', lastArr = null, lastT = -Infinity;
 
                 for (let i = 0; i < N; i++) {
@@ -20688,8 +20869,16 @@
 
                     const rawDate = cD.get(i);
                     if (rawDate === null || rawDate === undefined) continue;
-                    const dt = (rawDate instanceof Date) ? rawDate
-                        : new Date(typeof rawDate === 'bigint' ? Number(rawDate) : rawDate);
+                    /* The date column is text ("2019-07-08"): ~390 distinct weeks across 657k rows.
+                       Each distinct string is parsed once; every row still gets its own Date
+                       holding exactly the time new Date(string) gave. */
+                    let dt;
+                    if (rawDate instanceof Date) dt = rawDate;
+                    else if (typeof rawDate === 'string') {
+                        let ms = dateMemo.get(rawDate);
+                        if (ms === undefined) { ms = new Date(rawDate).getTime(); dateMemo.set(rawDate, ms); }
+                        dt = new Date(ms);
+                    } else dt = new Date(typeof rawDate === 'bigint' ? Number(rawDate) : rawDate);
                     const t = dt.getTime();
                     if (isNaN(t)) continue;
 
@@ -28307,12 +28496,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             };
 
             /* ── Refresh deal count badges on all currently-rendered company cards ── */
+            // raw Ticker text → trimmed upper-case form, remembered (a few thousand distinct values
+            // across ~300k deal rows, recounted on every filter change)
+            const _dealTkNorm = new Map();
             function _buildDealCountMap() {
                 const map = {};
                 const src = _filtered;
                 ['insider', 'bulk', 'block', 'sast'].forEach(function (sub) {
                     (src[sub] || []).forEach(function (row) {
-                        const t = String(row['Ticker'] || '').trim().toUpperCase();
+                        const raw = row['Ticker'];
+                        let t;
+                        if (typeof raw === 'string') {
+                            t = _dealTkNorm.get(raw);
+                            if (t === undefined) { t = raw.trim().toUpperCase(); if (_dealTkNorm.size > 50000) _dealTkNorm.clear(); _dealTkNorm.set(raw, t); }
+                        } else t = String(raw || '').trim().toUpperCase();
                         if (t) map[t] = (map[t] || 0) + 1;
                     });
                 });
