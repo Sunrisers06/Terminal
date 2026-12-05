@@ -51758,4 +51758,1193 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }, true);
     </script>
 
-    </body>
+        <!-- ══════════════════════════════════════════════════════════════════════════════════════
+         SMART MONEY CONCEPTS (SMC) — full chart layer, sidebar section, Buyers score + filter,
+         company-card chart option. Off by default; M on the full chart shows / hides it,
+         Shift+M = SMC only. One self-contained script: the engine (smc.js), the Technical-filter
+         row (smcscan.js), the card charts (smccards.js) and the full chart (smcchart.js).
+         Settings: localStorage "gw-smc". The workbook (Fundamental side) uses this same code:
+         when it finds SMC already running here it does not add its own copy.
+         ══════════════════════════════════════════════════════════════════════════════════════ -->
+    <script>
+    (function () {
+    'use strict';
+    /* ── smc.js ── */
+    /* Smart Money Concepts (SMC) engine — pure, no DOM. Built for the Terminal's weekly candles (src/smcchart.js draws it).
+
+       One forward pass over the bars, so everything known at bar t uses only bars ≤ t (no look-ahead): a swing point is only
+       "known" `len` bars after it formed, exactly as a trader would see it. That makes the trade model's back-test honest.
+
+       What it finds
+         • Swing points  HH / HL / LH / LL — swing scope (len 5 ≈ 11-week window) and internal scope (len 2)
+         • Structure     BOS (break in the trend's direction) and CHoCH (first break against it), by close
+         • Order blocks  the last opposite candle before the leg that broke structure; active until a close through it
+         • Fair value gaps  3-candle imbalances ≥ 0.25 ATR; shrink as price fills them, gone when filled
+         • Liquidity     equal highs / lows (EQH / EQL) and sweeps (wick through a swing point, close back inside)
+         • Range         trailing swing high / low → strong / weak, premium / discount, equilibrium, OTE (62–79 %)
+         • Trade model   bias = swing trend → price pulls back into a POI (order block or FVG) in discount (premium for
+                         shorts) → internal structure shifts back with the bias = entry at that close; stop beyond the
+                         POI / sweep low + 0.25 ATR; target = the external range liquidity (trailing swing high / low),
+                         taken only if reward ≥ minRR × risk. Exit on stop, target, or a swing CHoCH against the trade.
+    */
+
+    const SMC_DEFAULTS = {
+      swingLen: 5,        // bars each side for a swing point
+      internalLen: 2,     // bars each side for an internal point
+      atrLen: 14,
+      eqTol: 0.1,         // equal highs / lows: within this × ATR
+      fvgMinAtr: 0.25,    // FVG must be at least this × ATR tall
+      stopAtr: 0.25,      // stop buffer beyond the POI
+      minRR: 2,           // skip setups whose target pays less than this × risk
+      armBars: 12,        // a tapped POI waits this many bars for the trigger
+      keepOB: 3,          // active order blocks drawn per side and scope
+      keepFVG: 4,         // active FVGs drawn per side
+      freshOnly: true,    // trade a zone on its first touch only
+      sides: "both",      // "long" = long trades only (cash equity) · "both"
+      entry: "confirm",   // "confirm" = close of a rejection candle / internal break · "limit" = resting order at the zone
+    };
+
+    function computeSMC(bars, opt) {
+      const o = Object.assign({}, SMC_DEFAULTS, opt || {});
+      const n = bars.length;
+      const H = new Float64Array(n), L = new Float64Array(n), O = new Float64Array(n), C = new Float64Array(n);
+      for (let i = 0; i < n; i++) { const b = bars[i]; H[i] = +b.high; L[i] = +b.low; O[i] = +b.open; C[i] = +b.close; }
+
+      // ATR (Wilder)
+      const atr = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const tr = i ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i];
+        atr[i] = i < o.atrLen ? (i ? (atr[i - 1] * i + tr) / (i + 1) : tr) : (atr[i - 1] * (o.atrLen - 1) + tr) / o.atrLen;
+      }
+
+      const isPH = (p, len) => {
+        if (p - len < 0 || p + len >= n) return false;
+        for (let j = p - len; j < p; j++) if (H[j] >= H[p]) return false;
+        for (let j = p + 1; j <= p + len; j++) if (H[j] > H[p]) return false;
+        return true;
+      };
+      const isPL = (p, len) => {
+        if (p - len < 0 || p + len >= n) return false;
+        for (let j = p - len; j < p; j++) if (L[j] <= L[p]) return false;
+        for (let j = p + 1; j <= p + len; j++) if (L[j] < L[p]) return false;
+        return true;
+      };
+
+      const pivots = [], events = [], obs = [], fvgs = [], eqs = [], sweeps = [], trades = [];
+      const mk = (scope, len) => ({ scope, len, hi: null, lo: null, trend: 0, prevHi: null, prevLo: null });
+      const S = { swing: mk("swing", o.swingLen), internal: mk("internal", o.internalLen) };
+      const liq = [];                 // unswept pivot levels: { dir: 1 high / -1 low, lvl, i, scope }
+      let eqLastH = null, eqLastL = null;
+      let top = null, topI = -1, bot = null, botI = -1;   // trailing swing range
+      const trendAt = new Int8Array(n), itrendAt = new Int8Array(n);
+
+      // trade model state
+      let trade = null, armed = null, pending = null;
+      const poiOf = p => ({ kind: p.kind, scope: p.scope, i: p.i, top: p.top, bottom: p.bottom });
+      // first touch only: a zone price has already traded into has done its job
+      const untested = (p, t) => !o.freshOnly || (p.kind === "OB" ? p.ref.testedI == null || p.ref.testedI >= t : p.ref.touchI == null || p.ref.touchI >= t);
+      const fresh = [];               // internal breaks on this bar (trigger)
+
+      function findOB(fromI, t, dir) {
+        const a = Math.max(0, Math.min(fromI, t - 1)), b = t - 1;
+        if (b < a) return null;
+        let m = a;
+        for (let j = a; j <= b; j++) if (dir > 0 ? L[j] < L[m] : H[j] > H[m]) m = j;
+        let k = m;
+        for (let j = m; j >= Math.max(a, m - 3); j--) if (dir > 0 ? C[j] < O[j] : C[j] > O[j]) { k = j; break; }
+        return dir > 0 ? { i: k, top: H[k], bottom: Math.min(L[k], L[m]) } : { i: k, top: Math.max(H[k], H[m]), bottom: L[k] };
+      }
+
+      const activePOIs = (dir, t) => {
+        const out = [];
+        for (const ob of obs) if (ob.dir === dir && ob.brokenI == null && ob.createdI < t) out.push({ kind: "OB", scope: ob.scope, i: ob.i, top: ob.top, bottom: ob.bottom, ref: ob });
+        for (const g of fvgs) if (g.dir === dir && g.filledI == null && g.i + 1 < t) out.push({ kind: "FVG", i: g.i, top: g.top, bottom: g.bottom, ref: g });
+        return out;
+      };
+
+      function closeTrade(t, px, why) {
+        const r = trade.dir * (px - trade.entry) / trade.risk;
+        trade.exitI = t; trade.exit = px; trade.why = why; trade.r = r;
+        trades.push(trade); trade = null;
+      }
+
+      for (let t = 0; t < n; t++) {
+        const A = atr[t] || (H[t] - L[t]) || 1;
+
+        /* 0 — last week's resting limit order (placed from the state at last week's close) */
+        if (pending && !trade) {
+          const q = pending, d = q.dir;
+          if (d > 0 ? L[t] <= q.entry : H[t] >= q.entry) {
+            const px = d > 0 ? Math.min(O[t], q.entry) : Math.max(O[t], q.entry);   // a gap through the level fills at the open
+            trade = { dir: d, i: t, entry: px, stop: q.stop, target: q.target, risk: q.risk, poi: poiOf(q.poi), trig: "limit at zone" };
+            if (d > 0 ? L[t] <= q.stop : H[t] >= q.stop) closeTrade(t, d > 0 ? Math.min(O[t], q.stop) : Math.max(O[t], q.stop), "stop");   // filled and stopped the same week
+          }
+          pending = null;
+        }
+
+        /* 1 — order block life: tested when price trades into it, broken (gone) on a close through it */
+        for (const ob of obs) {
+          if (ob.brokenI != null || ob.createdI >= t) continue;
+          if (ob.dir > 0) { if (ob.testedI == null && L[t] <= ob.top) ob.testedI = t; if (C[t] < ob.bottom) ob.brokenI = t; }
+          else { if (ob.testedI == null && H[t] >= ob.bottom) ob.testedI = t; if (C[t] > ob.top) ob.brokenI = t; }
+        }
+
+        /* 2 — FVG life (fill from the near side), then new gaps centred on t-1 */
+        for (const g of fvgs) {
+          if (g.filledI != null || g.i + 1 >= t) continue;
+          if (g.dir > 0) { if (L[t] < g.top) { if (g.touchI == null) g.touchI = t; g.top = Math.max(g.bottom, L[t]); } if (L[t] <= g.bottom) g.filledI = t; }
+          else { if (H[t] > g.bottom) { if (g.touchI == null) g.touchI = t; g.bottom = Math.min(g.top, H[t]); } if (H[t] >= g.top) g.filledI = t; }
+        }
+        if (t >= 2) {
+          const m = t - 1, minGap = o.fvgMinAtr * (atr[m] || A);
+          if (L[t] > H[t - 2] && C[m] > H[t - 2] && L[t] - H[t - 2] >= minGap) fvgs.push({ dir: 1, i: m, top: L[t], bottom: H[t - 2], top0: L[t], bottom0: H[t - 2], touchI: null, filledI: null });
+          if (H[t] < L[t - 2] && C[m] < L[t - 2] && L[t - 2] - H[t] >= minGap) fvgs.push({ dir: -1, i: m, top: L[t - 2], bottom: H[t], top0: L[t - 2], bottom0: H[t], touchI: null, filledI: null });
+        }
+
+        /* 3 — liquidity: sweeps (wick through, close back) and takes (close through) of known pivot levels; EQH/EQL taken */
+        for (let k = liq.length - 1; k >= 0; k--) {
+          const q = liq[k];
+          if (q.dir > 0 && H[t] > q.lvl) { if (C[t] < q.lvl) sweeps.push({ dir: -1, i: t, lvl: q.lvl, pivI: q.i, scope: q.scope }); liq.splice(k, 1); }
+          else if (q.dir < 0 && L[t] < q.lvl) { if (C[t] > q.lvl) sweeps.push({ dir: 1, i: t, lvl: q.lvl, pivI: q.i, scope: q.scope }); liq.splice(k, 1); }
+        }
+        for (const e of eqs) if (e.takenI == null && e.i2 < t && (e.dir > 0 ? H[t] > e.lvl : L[t] < e.lvl)) e.takenI = t;
+
+        /* 4 — pivots confirmed this bar (formed len bars ago) */
+        for (const key of ["internal", "swing"]) {
+          const s = S[key], p = t - s.len;
+          if (p < 0) continue;
+          if (isPH(p, s.len)) {
+            const label = s.prevHi == null ? "H" : H[p] > s.prevHi ? "HH" : "LH";
+            s.prevHi = H[p]; s.hi = { lvl: H[p], i: p, crossed: false };
+            pivots.push({ i: p, price: H[p], dir: 1, label, scope: key, confI: t });
+            liq.push({ dir: 1, lvl: H[p], i: p, scope: key });
+            if (key === "swing") { top = H[p]; topI = p; for (let j = p + 1; j <= t; j++) if (H[j] > top) { top = H[j]; topI = j; } }
+            if (key === "internal") {
+              if (eqLastH && Math.abs(H[p] - eqLastH.lvl) <= o.eqTol * A) eqs.push({ dir: 1, i1: eqLastH.i, i2: p, lvl: Math.max(H[p], eqLastH.lvl), takenI: null });
+              eqLastH = { lvl: H[p], i: p };
+            }
+          }
+          if (isPL(p, s.len)) {
+            const label = s.prevLo == null ? "L" : L[p] < s.prevLo ? "LL" : "HL";
+            s.prevLo = L[p]; s.lo = { lvl: L[p], i: p, crossed: false };
+            pivots.push({ i: p, price: L[p], dir: -1, label, scope: key, confI: t });
+            liq.push({ dir: -1, lvl: L[p], i: p, scope: key });
+            if (key === "swing") { bot = L[p]; botI = p; for (let j = p + 1; j <= t; j++) if (L[j] < bot) { bot = L[j]; botI = j; } }
+            if (key === "internal") {
+              if (eqLastL && Math.abs(L[p] - eqLastL.lvl) <= o.eqTol * A) eqs.push({ dir: -1, i1: eqLastL.i, i2: p, lvl: Math.min(L[p], eqLastL.lvl), takenI: null });
+              eqLastL = { lvl: L[p], i: p };
+            }
+          }
+        }
+        if (top != null && H[t] > top) { top = H[t]; topI = t; }
+        if (bot != null && L[t] < bot) { bot = L[t]; botI = t; }
+
+        /* 5 — structure breaks by close → BOS / CHoCH + the order block that launched the move */
+        fresh.length = 0;
+        let swingFlip = 0;
+        for (const key of ["internal", "swing"]) {
+          const s = S[key];
+          if (s.hi && !s.hi.crossed && C[t] > s.hi.lvl) {
+            const kind = s.trend === -1 ? "CHoCH" : "BOS";
+            s.trend = 1; s.hi.crossed = true;
+            events.push({ scope: key, kind, dir: 1, lvl: s.hi.lvl, fromI: s.hi.i, toI: t });
+            const ob = findOB(s.hi.i, t, 1);
+            if (ob) obs.push({ dir: 1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, createdI: t, testedI: null, brokenI: null });
+            if (key === "internal") fresh.push(1);
+            if (key === "swing" && kind === "CHoCH") swingFlip = 1;
+          }
+          if (s.lo && !s.lo.crossed && C[t] < s.lo.lvl) {
+            const kind = s.trend === 1 ? "CHoCH" : "BOS";
+            s.trend = -1; s.lo.crossed = true;
+            events.push({ scope: key, kind, dir: -1, lvl: s.lo.lvl, fromI: s.lo.i, toI: t });
+            const ob = findOB(s.lo.i, t, -1);
+            if (ob) obs.push({ dir: -1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, createdI: t, testedI: null, brokenI: null });
+            if (key === "internal") fresh.push(-1);
+            if (key === "swing" && kind === "CHoCH") swingFlip = -1;
+          }
+        }
+        trendAt[t] = S.swing.trend; itrendAt[t] = S.internal.trend;
+
+        /* 6 — trade model. Exits first (never on the bar the trade was opened: the order of that bar's high and low is unknown) */
+        if (trade && trade.i < t) {
+          const d = trade.dir;
+          const hitStop = d > 0 ? L[t] <= trade.stop : H[t] >= trade.stop;
+          const hitTgt = d > 0 ? H[t] >= trade.target : L[t] <= trade.target;
+          if (hitStop) closeTrade(t, d > 0 ? Math.min(O[t], trade.stop) : Math.max(O[t], trade.stop), "stop");          // same bar as target → stop (conservative)
+          else if (hitTgt) closeTrade(t, d > 0 ? Math.max(O[t], trade.target) : Math.min(O[t], trade.target), "target");
+          else if (swingFlip === -d) closeTrade(t, C[t], "CHoCH");
+        }
+        const bias = S.swing.trend;
+        if (armed && (armed.dir !== bias || t - armed.i > o.armBars || (armed.dir > 0 ? C[t] < armed.poi.bottom : C[t] > armed.poi.top))) armed = null;
+        pending = null;
+        if (!trade && bias && (bias > 0 || o.sides === "both") && top != null && bot != null && top > bot) {
+          const eq = (top + bot) / 2, d = bias, target = d > 0 ? top : bot;
+          if (o.entry === "limit") {
+            /* the order for NEXT week, from what is known at this close: the nearest first-touch POI in discount
+               (premium for shorts) whose target pays ≥ minRR. Re-placed every week, like a GTC order a trader updates */
+            let best = null;
+            for (const p of activePOIs(d, t + 1)) {
+              if (!untested(p, t + 1)) continue;
+              const mid = (p.top + p.bottom) / 2;
+              if (d > 0 ? mid > eq || p.top >= C[t] : mid < eq || p.bottom <= C[t]) continue;
+              const entry = d > 0 ? p.top : p.bottom, stop = d > 0 ? p.bottom - o.stopAtr * A : p.top + o.stopAtr * A;
+              const risk = d * (entry - stop);
+              if (!(risk > 0 && d * (target - entry) >= o.minRR * risk)) continue;
+              if (!best || d * (entry - best.entry) > 0) best = { dir: d, entry, stop, target, risk, poi: p };
+            }
+            pending = best;
+          } else {
+            if (!armed) {
+              // price trades into a first-touch POI on the discount side (premium for shorts)
+              let best = null;
+              for (const p of activePOIs(d, t)) {
+                if (!untested(p, t)) continue;
+                const mid = (p.top + p.bottom) / 2;
+                if (d > 0 ? mid > eq : mid < eq) continue;
+                if (!(d > 0 ? L[t] <= p.top && H[t] >= p.bottom : H[t] >= p.bottom && L[t] <= p.top)) continue;
+                const score = (p.kind === "OB" ? (p.scope === "swing" ? 3 : 2) : 1);
+                if (!best || score > best.score) best = Object.assign({ score }, p);
+              }
+              if (best) armed = { dir: d, i: t, poi: best, ext: d > 0 ? L[t] : H[t] };
+            } else armed.ext = d > 0 ? Math.min(armed.ext, L[t]) : Math.max(armed.ext, H[t]);
+            if (armed) {
+              // confirmation: a rejection candle closing back out of the zone in the bias direction, or an internal break
+              const reject = d > 0 ? C[t] > O[t] && C[t] > armed.poi.top && (C[t] - L[t]) >= 0.5 * (H[t] - L[t])
+                : C[t] < O[t] && C[t] < armed.poi.bottom && (H[t] - C[t]) >= 0.5 * (H[t] - L[t]);
+              if (reject || fresh.includes(d)) {
+                const entry = C[t];
+                const stop = d > 0 ? Math.min(armed.ext, armed.poi.bottom) - o.stopAtr * A : Math.max(armed.ext, armed.poi.top) + o.stopAtr * A;
+                const risk = d * (entry - stop);
+                if (risk > 0 && d * (target - entry) >= o.minRR * risk) {
+                  trade = { dir: d, i: t, entry, stop, target, risk, poi: poiOf(armed.poi), armedI: armed.i, trig: reject ? "rejection candle" : "internal break" };
+                  armed = null;
+                }
+                // R:R too low on this close: stay armed — a later, lower confirmation may still qualify
+              }
+            }
+          }
+        }
+      }
+
+      /* ---- summary as of the last bar ---- */
+      const last = n - 1;
+      const lastC = n ? C[last] : NaN, lastA = n ? atr[last] : NaN;
+      const bias = S.swing.trend, ibias = S.internal.trend;
+      const range = top != null && bot != null && top > bot ? { top, topI, bottom: bot, bottomI: botI, eq: (top + bot) / 2, pos: (lastC - bot) / (top - bot) } : null;
+      if (range) {
+        // OTE = 62–79 % retracement of the current leg, measured against the bias
+        const span = top - bot;
+        range.ote = bias >= 0 ? { top: top - 0.618 * span, bottom: top - 0.786 * span } : { top: bot + 0.786 * span, bottom: bot + 0.618 * span };
+      }
+      // zones price is inside right now count too (demand: bottom below the close; supply: top above it)
+      const act = (dir) => activePOIs(dir, n).map(p => Object.assign({}, p, { fresh: untested(Object.assign({}, p), n), inside: p.bottom <= lastC && lastC <= p.top, ref: undefined }));
+      const demand = act(1).filter(p => p.bottom < lastC).sort((a, b) => b.top - a.top);
+      const supply = act(-1).filter(p => p.top > lastC).sort((a, b) => a.bottom - b.bottom);
+
+      // plan for the next trade (when none is open): the nearest zone in discount (premium for shorts) that pays ≥ minRR
+      let plan = null, nearMiss = null;
+      if (!trade && bias && (bias > 0 || o.sides === "both") && range) {
+        const side = bias > 0 ? demand : supply;
+        for (const pick of side) {
+          // same rules as the back-test: first touch only, still ahead of price, in discount (premium for shorts)
+          if (o.freshOnly && !pick.fresh) continue;
+          if (bias > 0 ? pick.top >= lastC : pick.bottom <= lastC) continue;
+          if (bias > 0 ? (pick.top + pick.bottom) / 2 > range.eq : (pick.top + pick.bottom) / 2 < range.eq) continue;
+          const entry = bias > 0 ? pick.top : pick.bottom;
+          const stop = bias > 0 ? pick.bottom - o.stopAtr * lastA : pick.top + o.stopAtr * lastA;
+          const target = bias > 0 ? range.top : range.bottom;
+          const risk = bias * (entry - stop);
+          const p = { dir: bias, poi: pick, entry, stop, target, rr: risk > 0 ? bias * (target - entry) / risk : 0 };
+          if (p.rr >= o.minRR) { plan = p; break; }
+          if (!nearMiss) nearMiss = p;
+        }
+      }
+
+      const stats = d => {
+        const ts = trades.filter(x => x.dir === d);
+        const wins = ts.filter(x => x.r > 0);
+        const sumR = ts.reduce((s, x) => s + x.r, 0);
+        const hold = ts.reduce((s, x) => s + (x.exitI - x.i), 0);
+        const gw = wins.reduce((s, x) => s + x.r, 0), gl = -ts.filter(x => x.r <= 0).reduce((s, x) => s + x.r, 0);
+        return { n: ts.length, wins: wins.length, winRate: ts.length ? wins.length / ts.length : null, avgR: ts.length ? sumR / ts.length : null, totalR: sumR, avgHold: ts.length ? hold / ts.length : null, pf: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null) };
+      };
+
+      // strong / weak: the extreme the trend is protecting is "strong"; the one it is heading for is "weak" (liquidity)
+      const strongWeak = range ? {
+        high: { lvl: range.top, i: range.topI, strong: bias < 0 },
+        low: { lvl: range.bottom, i: range.bottomI, strong: bias > 0 },
+      } : null;
+
+      const out = {
+        n, atr, bias, ibias, trendAt, itrendAt, pivots, events, obs, fvgs, eqs, sweeps, range, strongWeak,
+        demand, supply, armed: armed ? { dir: armed.dir, i: armed.i, poi: poiOf(armed.poi) } : null,
+        openTrade: trade, plan, nearMiss, trades, stats: { long: stats(1), short: stats(-1) }, opt: o, lastClose: lastC,
+      };
+      out.buyers = n ? buyersAt(out, bars, n - 1) : null;
+      return out;
+    }
+
+    /* "Buyers active" — SMC evidence that buyers stepped in during the last `look` weeks (as of bar t, nothing later).
+       Points (capped at 10); at least one trigger (★) is needed for any score:
+         ★ swing CHoCH up — the trend turned up ........................ 3
+         ★ swing BOS up — the uptrend made a new leg ................... 2
+         ★ internal CHoCH up — short-term turn ........................ 1
+         ★ sell-side liquidity swept (wick below a low, close back above)  2 swing · 1 internal
+         ★ demand defended (traded into an active bullish OB / FVG, closed up and above it)  2 OB · 1 FVG
+         ★ displacement (up candle ≥ 1.5 ATR, body ≥ 60 % of its range) 1
+           volume ≥ 1.8 × its 20-week average on an up week ............ 1
+           swing trend up now ............................................ 1
+           bought from discount (close in the lower half of the range when the trigger fired) 1
+         − a bearish swing break after the trigger cancels it; a close back below the swept low halves the sweep's points
+       Level: ≥ 6 strong · ≥ 4 active · ≥ 2 early.                                                                       */
+    function buyersAt(res, bars, t, look = 3) {
+      const from = t - look + 1, inWin = i => i >= from && i <= t;
+      const B = bars, A = i => res.atr[i] || (B[i].high - B[i].low) || 1;
+      const why = [];
+      let pts = 0, trig = false, firstI = t;
+      const add = (p, i, text, isTrig) => { pts += p; why.push({ i, pts: p, text }); if (isTrig) { trig = true; firstI = Math.min(firstI, i); } };
+      const f = v => v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+      let lastBear = -1;
+      for (const e of res.events) if (e.scope === "swing" && e.dir < 0 && e.toI <= t) lastBear = Math.max(lastBear, e.toI);
+
+      let sc = null, sb = null, ic = null;
+      for (const e of res.events) {
+        if (e.dir < 0 || !inWin(e.toI) || e.toI < lastBear) continue;
+        if (e.scope === "swing" && e.kind === "CHoCH") sc = e;
+        else if (e.scope === "swing") sb = e;
+        else if (e.kind === "CHoCH") ic = e;
+      }
+      if (sc) add(3, sc.toI, `Trend turned up — swing CHoCH, weekly close above ${f(sc.lvl)}`, true);
+      else if (sb) add(2, sb.toI, `Uptrend continued — swing BOS above ${f(sb.lvl)}`, true);
+      if (ic && !sc) add(1, ic.toI, `Short-term turn up — internal CHoCH above ${f(ic.lvl)}`, true);
+
+      let bestSweep = null;
+      for (const w of res.sweeps) if (w.dir > 0 && inWin(w.i) && w.i > lastBear && (!bestSweep || (w.scope === "swing" && bestSweep.scope !== "swing"))) bestSweep = w;
+      if (bestSweep) {
+        let p = bestSweep.scope === "swing" ? 2 : 1;
+        let held = true;
+        for (let j = bestSweep.i + 1; j <= t; j++) if (B[j].close < B[bestSweep.i].low) held = false;
+        if (!held) p = p / 2;
+        add(p, bestSweep.i, `Sell-side liquidity swept at ${f(bestSweep.lvl)} (stops below the ${bestSweep.scope} low taken, closed back above)${held ? "" : " — since lost"}`, true);
+      }
+
+      let def = null;
+      for (let j = Math.max(1, from); j <= t; j++) {
+        const b = B[j];
+        if (!(b.close > b.open)) continue;
+        for (const ob of res.obs) {
+          if (ob.dir < 0 || ob.createdI >= j || (ob.brokenI != null && ob.brokenI <= j)) continue;
+          if (b.low <= ob.top && b.close > ob.top && (!def || def.kind !== "OB")) def = { kind: "OB", i: j, top: ob.top, bottom: ob.bottom, scope: ob.scope };
+        }
+        if (!def) for (const g of res.fvgs) {
+          if (g.dir < 0 || g.i + 1 >= j || (g.filledI != null && g.filledI <= j)) continue;
+          if (b.low <= g.top0 && b.close > g.top0) { def = { kind: "FVG", i: j, top: g.top0, bottom: g.bottom0 }; break; }
+        }
+      }
+      if (def) add(def.kind === "OB" ? 2 : 1, def.i, `Demand defended — traded into the ${def.kind === "OB" ? (def.scope === "swing" ? "order block" : "internal order block") : "fair value gap"} ${f(def.bottom)}–${f(def.top)} and closed up above it`, true);
+
+      for (let j = Math.max(1, from); j <= t; j++) {
+        const b = B[j], rg = b.high - b.low;
+        if (b.close > b.open && rg >= 1.5 * A(j) && (b.close - b.open) >= 0.6 * rg) { add(1, j, `Displacement — a strong up candle (${(rg / A(j)).toFixed(1)} × ATR)`, true); break; }
+      }
+
+      if (!trig) return { score: 0, level: null, why: [], sinceI: null };
+
+      for (let j = Math.max(20, from); j <= t; j++) {
+        const b = B[j];
+        if (!(b.close > b.open) || !(b.vol > 0)) continue;
+        let s = 0, k = 0; for (let q = j - 20; q < j; q++) if (B[q].vol > 0) { s += B[q].vol; k++; }
+        const x = k ? b.vol / (s / k) : 0;
+        if (x >= 1.8) { add(1, j, `Volume ${x.toFixed(1)} × its 20-week average on an up week`, false); break; }
+      }
+      if (res.trendAt[t] > 0) add(1, t, `Swing trend is up`, false);
+      // where was the close in the range when buyers showed up?
+      let top = -Infinity, bot = Infinity;
+      for (const p of res.pivots) if (p.scope === "swing" && p.confI <= firstI) { if (p.dir > 0) top = p.price; else bot = p.price; }
+      if (isFinite(top) && isFinite(bot) && top > bot && B[firstI].close < (top + bot) / 2) add(1, firstI, `Bought from discount (lower half of the swing range)`, false);
+
+      const score = Math.min(10, Math.round(pts * 2) / 2);
+      return { score, level: score >= 6 ? "strong" : score >= 4 ? "active" : score >= 2 ? "early" : null, why: why.sort((a, b) => b.pts - a.pts), sinceI: firstI };
+    }
+
+    /* ── smcscan.js ── */
+    /* "🧠 SMC Buyers ≥" — a row in the Terminal's 📈 Technical filter panel (main page filter bar, also the full chart's
+       filter dock). It keeps the stocks whose SMC buyers score (src/smc.js buyersAt, last 3 weeks) is at least the number
+       typed. The full chart's "🔎 Main Filter" list follows it like every other filter.
+
+       The Terminal's HTML stays untouched: the row is added to #tech-panel, and the global doFilter is wrapped from inside
+       the Terminal's own scope (indirect eval) the same way its F/H lists do it — allData is narrowed to the passing
+       tickers for the duration of one doFilter call, then put back.
+
+       Scoring every stock (~2,000 × ~2 ms) is done on demand — when the row is first switched on — in slices of ~12 ms so
+       the page keeps responding, then cached until the weekly data changes (a sync or the live current-week candle).    */
+    function wireSMCFilter(w) {
+      const d = w.document;
+      if (w.__wbSmcScan) return;
+      const panel = d.getElementById("tech-panel");
+      if (!panel || typeof w.doFilter !== "function") return;
+      const S = w.__wbSmcScan = { sig: "", scores: null, running: false, done: 0, total: 0 };
+
+      /* the row — placed after Wyckoff Accumulation (the other "smart money" screen) */
+      const row = d.createElement("div");
+      row.className = "flt-row";
+      row.id = "smc-buy-row";
+      row.title = "SMC buyers score (0–10) from the last 3 weekly candles: trend turned up (swing CHoCH 3 / BOS 2), sell-side liquidity swept (2), demand order block / FVG defended (2 / 1), displacement candle (1), up-week volume ≥ 1.8× (1), swing trend up (1), bought from discount (1). 2 = early · 4 = active · 6 = strong. It describes what buyers did — in a 500-stock test, stocks scoring 4+ did no better than the median stock over the next 4–26 weeks. The first use scores every stock (a second or two).";
+      row.innerHTML = `<label><input type="checkbox" onchange="fltCheck(this)"> 🧠 SMC Buyers ≥ /10 <span id="smc-buy-status" style="opacity:.6;font-weight:600"></span></label>
+        <input type="number" id="min-smc-buy" class="fi flt-in" placeholder="4" min="0" max="10" step="1" oninput="fltInput(this)">`;
+      const anchor = (d.getElementById("min-guru-wyckoff") || {}).closest ? d.getElementById("min-guru-wyckoff").closest(".flt-row") : null;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor.nextSibling);
+      else panel.appendChild(row);
+      const inp = row.querySelector("#min-smc-buy"), status = row.querySelector("#smc-buy-status");
+
+      const sigNow = () => {
+        const m = w._ohlcvTickers;
+        if (!m || !m.size) return "";
+        const pick = m.get("NIFTY50") || m.values().next().value || [];
+        const lb = pick[pick.length - 1];
+        return m.size + "|" + (lb ? +new Date(lb.date) + ":" + lb.close : "");
+      };
+      const wanted = () => (inp.value !== "" && !inp.dataset.off ? +inp.value : NaN);
+
+      function scan() {
+        if (S.running) return;
+        const m = w._ohlcvTickers, rows = w.eval("typeof allData !== 'undefined' ? allData : null");
+        if (!m || !m.size || !rows || !rows.length) return;
+        S.running = true;
+        const sig = sigNow(), list = [...new Set(rows.map(r => String(r._ticker || "").toUpperCase()))].filter(t => m.has(t));
+        const scores = new Map();
+        S.total = list.length; S.done = 0;
+        let k = 0;
+        const slice = () => {
+          const t0 = performance.now();
+          while (k < list.length && performance.now() - t0 < 12) {
+            const tk = list[k++], bars = m.get(tk);
+            try { if (bars && bars.length >= 30) scores.set(tk, computeSMC(bars).buyers.score); } catch (e) { }
+          }
+          S.done = k;
+          status.textContent = `· scoring ${Math.round(100 * k / list.length)}%`;
+          if (k < list.length) return w.setTimeout(slice, 0);
+          S.scores = scores; S.sig = sig; S.running = false;
+          showCount();
+          w.doFilter();   // now apply it
+        };
+        slice();
+      }
+      function showCount() {
+        const v = wanted();
+        if (!S.scores || isNaN(v)) { status.textContent = ""; return; }
+        let n = 0; S.scores.forEach(s => { if (s >= v) n++; });
+        status.textContent = `· ${n} stocks`;
+      }
+
+      /* called by the doFilter wrapper: a Set of passing tickers, or null = no SMC filter (or still scoring) */
+      w.__wbSmcPass = function () {
+        const v = wanted();
+        if (isNaN(v)) { status.textContent = ""; return null; }
+        if (!S.scores || S.sig !== sigNow()) { scan(); return null; }
+        const pass = new Set();
+        S.scores.forEach((s, t) => { if (s >= v) pass.add(t); });
+        showCount();
+        return pass;
+      };
+      w.__wbSmcScore = t => (S.scores ? S.scores.get(String(t).toUpperCase()) : undefined);
+
+      // wrap doFilter inside the Terminal's scope, where allData and doFilter are its globals
+      w.eval(`(function () {
+        var prev = doFilter;
+        doFilter = function () {
+          var pass = null;
+          try { pass = window.__wbSmcPass && window.__wbSmcPass(); } catch (e) { pass = null; }
+          if (!pass) return prev.apply(this, arguments);
+          var all = allData;
+          allData = all.filter(function (r) { return pass.has(String(r._ticker || '').toUpperCase()); });
+          window._peerAllData = allData;
+          try { return prev.apply(this, arguments); } finally { allData = all; window._peerAllData = all; }
+        };
+      })()`);
+
+      // "reset all filters" clears this row too
+      const reset = w.resetAllAppFilters;
+      if (typeof reset === "function") {
+        w.resetAllAppFilters = function () { inp.value = ""; delete inp.dataset.off; status.textContent = ""; return reset.apply(this, arguments); };
+      }
+    }
+
+    /* ── smccards.js ── */
+    /* SMC on the company cards' charts (main page, filter bar → view "Chart").
+       A select next to the "Chart: 1Y" duration — shown only in Chart view:
+         SMC: Off          the cards as they are
+         SMC + Ind         SMC drawn over each card chart, the card's own indicators (MAs, SuperTrend, volume…) kept
+         SMC only          the card's price area repainted with just its white candles + SMC; volume / A/D · OBV / deals
+                           panes under it hidden (card charts ignore the full chart's indicator switches, so this is the
+                           only way to hide them there)
+       Remembered in gw-smc (card). Compact drawing: structure, zones, the plan, Buyers "B" weeks and a short status line.
+       Drawn only for cards on screen; a frame loop redraws a card when its chart moved (pan, period pill, resize).       */
+    const CARD_LAYERS = { struct: true, internal: false, swings: false, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true };
+
+    function wireSMCCards(w, api) {
+      const d = w.document;
+      if (w.__wbSmcCards) return;
+      const per = d.getElementById("card-chart-period-filter");
+      if (!per || !per.parentNode) return;
+      const S = w.__wbSmcCards = { res: new Map(), visible: [], raf: 0 };
+      const mode = () => api.cfg().card || "off";
+
+      const sel = d.createElement("select");
+      sel.id = "card-smc-filter"; sel.className = "fi w90";
+      sel.title = "Smart Money (SMC) on the company card charts.\nSMC + Ind — SMC drawn over the card's own indicators.\nSMC only — just the candles and SMC (the card's MAs, SuperTrend, volume and lower panes hidden).\nThe full chart has its own switch (sidebar → Smart Money, M / Shift+M).";
+      sel.innerHTML = `<option value="off">SMC: Off</option><option value="ind">SMC + Ind</option><option value="only">SMC only</option>`;
+      sel.value = mode();
+      per.parentNode.insertBefore(sel, per.nextSibling);
+      const showSel = () => { sel.style.display = w._cardViewMode === "chart" ? "" : "none"; };
+      showSel();
+      sel.addEventListener("change", () => { const c = api.cfg(); c.card = sel.value; api.save(); refreshAll(); });
+
+      // follow the view switch (the select shows with "Chart" only)
+      const sv = w.setViewMode;
+      if (typeof sv === "function") w.setViewMode = function () { const r = sv.apply(this, arguments); setTimeout(() => { showSel(); refreshAll(); }, 250); return r; };
+
+      // a card chart was (re)drawn by the Terminal → redraw its SMC
+      const rc = w._renderCardCandleChart;
+      if (typeof rc === "function") w._renderCardCandleChart = function (ticker, period, pCv) {
+        const p = rc.apply(this, arguments);
+        Promise.resolve(p).then(() => { if (pCv && pCv.classList.contains("card-chart-canvas-price")) one(pCv, true); });
+        return p;
+      };
+
+      const style = d.createElement("style");
+      style.textContent = `.card-chart-body .wb-smc-card{position:absolute;pointer-events:none;z-index:2}
+    .card-chart-wrap.wb-smc-only .card-chart-canvas-vol,.card-chart-wrap.wb-smc-only .card-chart-canvas-ind,
+    .card-chart-wrap.wb-smc-only .card-chart-canvas-deal,.card-chart-wrap.wb-smc-only .card-chart-canvas-rs{display:none!important}`;
+      d.head.appendChild(style);
+
+      function resFor(tk, bars) {
+        const lb = bars[bars.length - 1], c = api.cfg();
+        const key = [bars.length, +new Date(lb.date), lb.close, c.entry, c.sides].join("|");
+        let e = S.res.get(tk);
+        if (!e || e.key !== key) {
+          const res = computeSMC(bars, { entry: c.entry, sides: c.sides });
+          const marks = []; let prev = 0;
+          for (let t = 30; t < bars.length; t++) { const b = buyersAt(res, bars, t).score; if (b >= 4 && prev < 4) marks.push({ i: t, score: b }); prev = b; }
+          res.buyerMarks = marks;
+          e = { key, res };
+          S.res.set(tk, e);
+          if (S.res.size > 400) S.res.delete(S.res.keys().next().value);
+        }
+        return e.res;
+      }
+
+      /* draw / clear the SMC canvas of one card chart */
+      function one(pCv, force) {
+        const wrap = pCv.closest(".card-chart-wrap"), body = pCv.parentNode;
+        if (!wrap || !body) return;
+        let cv = body.querySelector(".wb-smc-card");
+        const m = mode(), st = pCv._chartState;
+        const on = m !== "off" && w._cardViewMode === "chart" && pCv.style.display !== "none" && st && st.raw && st.raw.length;
+        wrap.classList.toggle("wb-smc-only", !!on && m === "only");
+        if (!on) { if (cv) cv.style.display = "none"; pCv._smcSig = ""; return; }
+        const src = api.barsFor(w, st, true);
+        if (!src) { if (cv) cv.style.display = "none"; return; }
+        const W = pCv.clientWidth, PH = pCv.clientHeight;
+        if (!W || !PH) return;
+        const sig = [m, st.ticker, st.period, src.base, st.raw.length, st.n, st.drawIndexOffset, st.fractionalShift, st.logMin, st.logMax, W, PH, pCv.offsetTop, src.bars.length, src.bars[src.bars.length - 1].close].join("|");
+        if (!force && cv && cv.style.display !== "none" && pCv._smcSig === sig) return;
+        pCv._smcSig = sig;
+        if (!cv) { cv = d.createElement("canvas"); cv.className = "wb-smc-card"; body.appendChild(cv); }
+        const DPR = pCv.width / W || 1;
+        Object.assign(cv.style, { display: "block", left: pCv.offsetLeft + "px", top: pCv.offsetTop + "px", width: W + "px", height: PH + "px" });
+        if (cv.width !== Math.round(W * DPR) || cv.height !== Math.round(PH * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(PH * DPR); }
+        const ctx = cv.getContext("2d");
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const res = resFor(String(st.ticker).toUpperCase(), src.bars);
+        api.draw(ctx, st, res, src.bars, src.base, { compact: true, only: m === "only", layers: CARD_LAYERS });
+      }
+
+      function refreshAll() {
+        d.querySelectorAll(".card-chart-canvas-price").forEach(p => { if (p.closest(".card-chart-wrap")) one(p, true); });
+      }
+
+      /* which card charts are on screen (every 400 ms) — and a frame loop that redraws only those, only when they moved */
+      w.setInterval(() => {
+        const m = mode(), modal = d.getElementById("fs-chart-modal");
+        if (m === "off" || w._cardViewMode !== "chart" || (modal && modal.style.display === "flex")) { S.visible = []; return; }
+        const vh = w.innerHeight;
+        S.visible = [...d.querySelectorAll("#cards .card-chart-canvas-price")].filter(p => { const r = p.getBoundingClientRect(); return r.height && r.bottom > -50 && r.top < vh + 50; });
+        if (!S.raf) loop();
+      }, 400);
+      function loop() {
+        if (!S.visible.length) { S.raf = 0; return; }
+        for (const p of S.visible) { try { one(p, false); } catch (e) { } }
+        S.raf = w.requestAnimationFrame(loop);
+      }
+    }
+
+    /* ── smcchart.js ── */
+    /* Smart Money Concepts on the Technical full chart (the Terminal's weekly candles).
+       The Terminal's HTML stays untouched: from the workbook side (same-origin iframe) this adds
+         • a transparent canvas laid exactly over the price pane (#fs-chart-pcv), drawn with the chart's own
+           toX / toY (pCv._chartState), so it pans, zooms and replays with the candles
+         • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
+           entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
+         • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden)
+       Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
+    const KEY = "gw-smc";
+    const LAYERS = [
+      ["struct", "BOS · CHoCH", "Swing structure: BOS = close beyond the last swing point in the trend's direction, CHoCH = the first close beyond it against the trend"],
+      ["internal", "Internal", "Internal (short-term) structure: dashed i-BOS / i-CHoCH and their order blocks. The confirmation-close entry uses these breaks"],
+      ["swings", "HH · HL", "Swing points: HH / HL in an uptrend, LH / LL in a downtrend"],
+      ["strongweak", "Strong · Weak", "Strong = the extreme the trend protects (stop side); Weak = the extreme it is heading for (liquidity target)"],
+      ["ob", "Order blocks", "Last opposite candle before the move that broke structure. Shown while active; gone after a close through it. Internal blocks show with the Internal layer"],
+      ["fvg", "FVG", "Fair value gaps: 3-candle imbalances (≥ 0.25 ATR); they shrink as price fills them"],
+      ["eq", "EQH · EQL", "Equal highs / lows — resting liquidity (stops) that price tends to run"],
+      ["sweep", "Sweeps", "Liquidity sweeps: a wick through a swing point that closes back inside"],
+      ["pd", "Premium · Discount", "Swing range: discount (lower half, buy side), premium (upper half), equilibrium (50 %) and OTE (62–79 % retracement)"],
+      ["setup", "Setup", "The plan or the open trade: entry, stop, target and reward : risk"],
+      ["trades", "Past trades", "Every trade the model took on this stock (no look-ahead), coloured by result"],
+      ["buyers", "Buyers ▲", "Weeks where the SMC buyers score first reached 4+ (active): trend turn, sell-side sweep, demand defended, displacement, volume. Describes what buyers did — the 500-stock test found it does not predict returns"],
+    ];
+    const DEF = { on: false, only: false, card: "off", entry: "limit", sides: "long", layers: { struct: true, internal: false, swings: true, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true } };
+
+    let cfg = load();
+    function load() {
+      let c = null; try { c = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { }
+      c = Object.assign({}, DEF, c || {});
+      c.layers = Object.assign({}, DEF.layers, (c && c.layers) || {});
+      return c;
+    }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { } }
+
+    const C = {
+      bull: "#22c55e", bear: "#ef4444", ibull: "rgba(134,239,172,.85)", ibear: "rgba(252,165,165,.85)",
+      obBull: "rgba(34,197,94,.13)", obBullL: "rgba(34,197,94,.55)", obBear: "rgba(239,68,68,.13)", obBearL: "rgba(239,68,68,.55)",
+      fvgBull: "rgba(45,212,191,.13)", fvgBullL: "rgba(45,212,191,.45)", fvgBear: "rgba(251,146,60,.13)", fvgBearL: "rgba(251,146,60,.45)",
+      prem: "rgba(239,68,68,.055)", disc: "rgba(34,197,94,.055)", eqLine: "rgba(203,213,225,.45)", ote: "rgba(250,204,21,.09)", oteL: "rgba(250,204,21,.5)",
+      text: "rgba(226,232,240,.92)", dim: "rgba(148,163,184,.8)", liq: "rgba(56,189,248,.8)", gold: "#facc15",
+    };
+    const FONT = '"Lexend",system-ui,sans-serif';
+
+    /* ---------------------------------------------------------------- wiring (called on every Terminal load) */
+    function wireSMC(w) {
+      const d = w && w.document;
+      if (!d || w.__wbSMC) return;
+      w.__wbSMC = { sig: "", key: "", res: null, cv: null, timer: 0 };
+      injectStyle(d);
+      installOnly(w);
+      try { wireSMCFilter(w); } catch (e) { console.warn("SMC filter", e); }
+      try { wireSMCCards(w, { draw, barsFor, cfg: () => cfg, save }); } catch (e) { console.warn("SMC cards", e); }
+      injectPanel(w);
+      const orig = w._fsPanAfterDraw;
+      if (typeof orig === "function") {
+        w._fsPanAfterDraw = function (cv) {
+          const r = orig.apply(this, arguments);
+          try { if (cv && cv.id === "fs-chart-pcv") sync(w); } catch (e) { }
+          return r;
+        };
+      }
+      // index mode, grid, resizes, closing: things that do not go through the draw hook
+      w.__wbSMC.timer = w.setInterval(() => { try { sync(w); } catch (e) { } }, 400);
+      w.addEventListener("keydown", e => {
+        if (e.code !== "KeyM" || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (!modalOpen(w)) return;
+        e.preventDefault(); e.stopPropagation();
+        if (e.shiftKey) setOnly(w, !(cfg.on && cfg.only));   // Shift+M: SMC only (other indicators hidden) ⇄ back
+        else setOn(w, !cfg.on);
+      }, true);
+    }
+
+    const modalOpen = w => { const m = w.document.getElementById("fs-chart-modal"); return !!(m && m.style.display === "flex"); };
+    function setOn(w, on) {
+      cfg.on = on; save();
+      w.__wbSMC.sig = "";
+      applyOnly(w);
+      sync(w); renderPanel(w);
+      toastIn(w, on ? (cfg.only ? "SMC only — other indicators hidden · M to hide" : "Smart Money (SMC) on · M to hide") : "Smart Money (SMC) off" + (cfg.only ? " · indicators back" : ""));
+    }
+    function setOnly(w, only) {
+      cfg.only = only; if (only) cfg.on = true; save();
+      w.__wbSMC.sig = "";
+      applyOnly(w);
+      sync(w); renderPanel(w);
+      toastIn(w, only ? "SMC only — other indicators hidden · Shift+M to bring them back" : "Other indicators back");
+    }
+
+    /* ---------------------------------------------------------------- "SMC only"
+       The Terminal asks window._fsInd[key] !== false for every indicator it draws on the full chart (MAs, SuperTrend, index
+       line, volume, volume profile, A/D · OBV and Deliv · MRS panes, trades, deals). While SMC only is on, that object is
+       seen through a proxy that answers "hidden" for all of them, so the candles and the SMC layer are all that is drawn and
+       the hidden panes give their height to the price chart. Your own indicator choices are never changed: the Terminal saves
+       _fsInd with JSON.stringify, and the proxy hands it the real object. A chip clicked in the sidebar while SMC only is on
+       shows that one indicator for this session.                                                                         */
+    const HIDE = ["ma10", "ma20", "ma30", "ma40", "st", "idx", "vol", "vp", "ad", "adstats", "rs", "trades", "deals"];
+    function installOnly(w) {
+      const S = w.__wbSMC;
+      S.allow = new Set();
+      const real = w._fsInd && typeof w._fsInd === "object" ? w._fsInd : {};
+      const forced = () => cfg.on && cfg.only;
+      w._fsInd = new Proxy(real, {
+        get(t, k) {
+          if (k === "toJSON") return () => t;
+          if (forced() && HIDE.includes(k)) return S.allow.has(k);
+          return t[k];
+        },
+        set(t, k, v) {
+          if (forced() && HIDE.includes(k)) { if (v === false) S.allow.delete(k); else S.allow.add(k); return true; }
+          t[k] = v; return true;
+        },
+      });
+      S.onlyWas = forced();
+    }
+    function applyOnly(w) {
+      const S = w.__wbSMC, now = cfg.on && cfg.only;
+      if (S.onlyWas === now) return;
+      S.onlyWas = now; S.allow.clear();
+      try { if (typeof w._fsSyncIndBtns === "function") w._fsSyncIndBtns(); } catch (e) { }
+      try { if (modalOpen(w) && typeof w.renderFullScreenChart === "function") w.renderFullScreenChart({ skipChrome: true }); } catch (e) { }
+    }
+    function toastIn(w, msg) {
+      const d = w.document; let t = d.getElementById("wb-smc-toast");
+      if (!t) { t = d.createElement("div"); t.id = "wb-smc-toast"; (d.getElementById("fs-chart-wrapper") || d.body).appendChild(t); }
+      t.textContent = msg; t.classList.add("show");
+      clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1400);
+    }
+
+    /* ---------------------------------------------------------------- data: the ticker's whole weekly history */
+    function barsFor(w, st, cardMode) {
+      const UC = String(st.ticker || "").toUpperCase();
+      const map = w._ohlcvTickers, cache = w._chartCalcCache;
+      let full = map && map.get ? map.get(UC) : null;   // the same bars the chart and the SMC filter scan use
+      if (!full && cache && cache.forEach) cache.forEach(v => { if (v && v.ticker === UC && v.fullProcessed) full = v.fullProcessed; });
+      if (!full || !full.length || !st.raw || !st.raw.length) return null;
+      const rp = w._fsReplay;
+      let bars = full;
+      if (!cardMode && rp && rp.active && rp.currentMaxDate) {
+        let k = full.length - 1;
+        while (k >= 0 && full[k].date.getTime() > rp.currentMaxDate) k--;
+        bars = full.slice(0, k + 1);
+        const lr = st.raw[st.raw.length - 1];   // the part-formed replay candle
+        if (bars.length && lr && lr.date.getTime() === bars[bars.length - 1].date.getTime()) bars[bars.length - 1] = lr;
+      }
+      const t0 = st.raw[0].date.getTime();
+      let base = st.actualStart;
+      if (!(bars[base] && bars[base].date.getTime() === t0)) { base = bars.findIndex(b => b.date.getTime() === t0); if (base < 0) return null; }
+      return { bars, base };
+    }
+
+    function sync(w) {
+      const S = w.__wbSMC, d = w.document;
+      const pCv = d.getElementById("fs-chart-pcv");
+      const grid = d.getElementById("fs-grid");
+      const group = d.getElementById("fs-group-select");
+      const st = pCv && pCv._chartState;
+      const visible = cfg.on && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
+      let cv = S.cv;
+      if (!visible) { if (cv) cv.style.display = "none"; S.sig = ""; return; }
+      const src = barsFor(w, st);
+      if (!src) { if (cv) cv.style.display = "none"; return; }
+      const { bars, base } = src;
+      const lb = bars[bars.length - 1];
+      const key = [st.ticker, bars.length, lb.date.getTime(), lb.open, lb.high, lb.low, lb.close, cfg.entry, cfg.sides].join("|");
+      if (S.key !== key) {
+        S.key = key; S.res = computeSMC(bars, { entry: cfg.entry, sides: cfg.sides }); S.ticker = String(st.ticker).toUpperCase(); S.bars = bars;
+        // weeks where buyers first turned "active" (score ≥ 4 after a week below), for the Buyers ▲ markers
+        const on = []; let prev = 0;
+        for (let t = 30; t < bars.length; t++) { const b = buyersAt(S.res, bars, t).score; if (b >= 4 && prev < 4) on.push({ i: t, score: b }); prev = b; }
+        S.res.buyerMarks = on;
+        renderPanel(w);
+      }
+      const W = pCv.clientWidth || parseFloat(pCv.style.width) || 0, PH = pCv.clientHeight || parseFloat(pCv.style.height) || 0;
+      const sig = [key, base, st.raw.length, st.n, st.drawIndexOffset, st.fractionalShift, st.logMin, st.logMax, W, PH, pCv.offsetLeft, pCv.offsetTop, JSON.stringify(cfg.layers)].join("|");
+      if (cv && cv.style.display !== "none" && S.sig === sig) return;
+      S.sig = sig;
+      if (!cv || !cv.isConnected) {
+        cv = S.cv = d.createElement("canvas");
+        cv.id = "wb-smc-cv";
+        pCv.parentNode.insertBefore(cv, pCv.nextSibling);
+      }
+      const DPR = pCv.width && W ? pCv.width / W : (w.devicePixelRatio || 1);
+      Object.assign(cv.style, { display: "block", left: pCv.offsetLeft + "px", top: pCv.offsetTop + "px", width: W + "px", height: PH + "px" });
+      if (cv.width !== Math.round(W * DPR) || cv.height !== Math.round(PH * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(PH * DPR); }
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      draw(ctx, st, S.res, bars, base);
+    }
+
+    /* ---------------------------------------------------------------- drawing */
+    function draw(ctx, st, r, bars, base, dopt = {}) {
+      if (!r) return;
+      const Ly = dopt.layers || cfg.layers, compact = !!dopt.compact;
+      const PP = st.PP, x0 = PP.l, xR = PP.l + st.pW, y0 = PP.t, yB = PP.t + st.pH;
+      const X = k => st.toX(k - base), Y = p => st.toY(p);
+      const half = Math.max(1, st.barStep * 0.4);
+      const vis0 = base - 1, vis1 = base + st.raw.length;            // visible full-index range (± one)
+      const last = r.n - 1;
+      ctx.save();
+      if (dopt.only) {
+        /* SMC only on a company card: card charts always draw their MAs / volume profile / SuperTrend, so paint the price
+           area black and redraw the card's own classic white candles (hollow up, filled down) — then SMC on top */
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, xR, yB + 1);
+        const bW = Math.max(0.5, Math.min(6, st.barStep * 0.65)), wickW = Math.max(0.7, bW * 0.15);
+        st.raw.forEach((b, i) => {
+          const x = st.toX(i), yO = Y(b.open), yC = Y(b.close), top = Math.min(yO, yC), h = Math.max(1.2, Math.abs(yC - yO));
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = wickW; ctx.beginPath(); ctx.moveTo(x, Y(b.high)); ctx.lineTo(x, Y(b.low)); ctx.stroke();
+          if (b.close >= b.open) { ctx.fillStyle = "#000"; ctx.fillRect(x - bW / 2, top, bW, h); ctx.lineWidth = Math.max(0.8, bW * 0.15); ctx.strokeRect(x - bW / 2, top, bW, h); }
+          else { ctx.fillStyle = "#fff"; ctx.fillRect(x - bW / 2, top, bW, h); }
+        });
+      }
+      ctx.beginPath(); ctx.rect(x0, y0, xR - x0, yB - y0); ctx.clip();
+      ctx.lineJoin = "round";
+
+      const label = (txt, x, y, col, opt = {}) => {
+        if (compact) { if (!opt.keep) return; opt = Object.assign({}, opt, { size: Math.min(opt.size || 10, 8.5) }); }   // small card: only the labels that matter
+        ctx.font = `${opt.w || 700} ${opt.size || 10}px ${FONT}`;
+        ctx.textAlign = opt.align || "center"; ctx.textBaseline = opt.base || "middle";
+        {   // keep every label inside the price pane (near the right edge they used to be cut off)
+          const tw = ctx.measureText(txt).width, al = opt.align || "center";
+          const lo = al === "right" ? x - tw : al === "left" ? x : x - tw / 2;
+          if (lo + tw > xR - 4) x -= lo + tw - (xR - 4); else if (lo < x0 + 4) x += x0 + 4 - lo;
+        }
+        if (opt.bg) {
+          const tw = ctx.measureText(txt).width, ph = (opt.size || 10) + 4, pw = tw + 8;
+          const bx = opt.align === "right" ? x - pw + 4 : opt.align === "left" ? x - 4 : x - pw / 2;
+          ctx.fillStyle = opt.bg; roundRect(ctx, bx, y - ph / 2, pw, ph, 3); ctx.fill();
+        }
+        ctx.fillStyle = col; ctx.fillText(txt, x, y);
+      };
+      const hline = (xa, xb, y, col, width, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = width || 1; ctx.moveTo(xa, y); ctx.lineTo(xb, y); ctx.stroke(); ctx.setLineDash([]); };
+      const box = (xa, xb, top, bot, fill, line, dash) => {
+        const ya = Y(top), yb = Y(bot);
+        ctx.fillStyle = fill; ctx.fillRect(xa, ya, xb - xa, yb - ya);
+        if (line) { ctx.setLineDash(dash || []); ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(xa + .5, ya + .5, xb - xa - 1, yb - ya - 1); ctx.setLineDash([]); }
+      };
+      const fmt = v => v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+
+      /* premium / discount / equilibrium / OTE */
+      if (Ly.pd && r.range) {
+        const g = r.range, xa = Math.max(x0, X(Math.min(g.topI, g.bottomI)) - half);
+        box(xa, xR, g.top, g.eq, C.prem); box(xa, xR, g.eq, g.bottom, C.disc);
+        hline(xa, xR, Y(g.eq), C.eqLine, 1, [5, 4]);
+        if (r.bias) { box(xa, xR, g.ote.top, g.ote.bottom, C.ote); hline(xa, xR, Y(g.ote.top), C.oteL, 1, [2, 3]); hline(xa, xR, Y(g.ote.bottom), C.oteL, 1, [2, 3]); }
+        if (xR - xa > 260) {
+        label("Premium", xa + 6, Y(g.top) + 9, "rgba(248,113,113,.8)", { align: "left", size: 9 });
+        label("Equilibrium", xa + 6, Y(g.eq) - 7, C.dim, { align: "left", size: 9 });
+        label("Discount", xa + 6, Y(g.bottom) - 9, "rgba(74,222,128,.8)", { align: "left", size: 9 });
+        if (r.bias) label("OTE 62–79 %", xa + 6, (Y(g.ote.top) + Y(g.ote.bottom)) / 2, C.gold, { align: "left", size: 9 });
+        }
+      }
+
+      /* fair value gaps (active, newest per side) */
+      if (Ly.fvg) {
+        for (const dir of [1, -1]) {
+          const list = r.fvgs.filter(g => g.dir === dir && g.filledI == null).slice(-r.opt.keepFVG);
+          for (const g of list) {
+            const xa = X(g.i) - half;
+            if (xa > xR) continue;
+            box(Math.max(x0, xa), xR, g.top, g.bottom, dir > 0 ? C.fvgBull : C.fvgBear, dir > 0 ? C.fvgBullL : C.fvgBearL, [3, 3]);
+            label("FVG", Math.max(x0, xa) + 4, (Y(g.top) + Y(g.bottom)) / 2, dir > 0 ? "rgba(94,234,212,.95)" : "rgba(253,186,116,.95)", { align: "left", size: 9 });
+          }
+        }
+      }
+
+      /* order blocks (active, newest per side and scope) */
+      if (Ly.ob) {
+        const shown = [];
+        for (const scope of Ly.internal ? ["swing", "internal"] : ["swing"]) for (const dir of [1, -1]) {
+          const list = r.obs.filter(o => o.dir === dir && o.scope === scope && o.brokenI == null).slice(-(scope === "swing" ? r.opt.keepOB : 2));
+          for (const o of list) {
+            // an internal block on the same zone as a swing block is the same thing twice
+            if (shown.some(q => q.dir === o.dir && q.top >= o.bottom && q.bottom <= o.top && Math.abs(q.i - o.i) <= 2)) continue;
+            shown.push(o);
+            const xa = X(o.i) - half;
+            if (xa > xR) continue;
+            const sw = scope === "swing";
+            box(Math.max(x0, xa), xR, o.top, o.bottom, dir > 0 ? C.obBull : C.obBear, sw ? (dir > 0 ? C.obBullL : C.obBearL) : null);
+            const tag = (sw ? "" : "i") + (dir > 0 ? "Bull OB" : "Bear OB") + (o.testedI != null ? " · tested" : "");
+            label(tag, Math.max(x0, xa) + 4, dir > 0 ? Y(o.bottom) - 7 : Y(o.top) + 7, dir > 0 ? "rgba(134,239,172,.95)" : "rgba(252,165,165,.95)", { align: "left", size: 9 });
+          }
+        }
+      }
+
+      /* equal highs / lows */
+      if (Ly.eq) {
+        for (const e of r.eqs) {
+          if (e.i2 < vis0 - 60 || e.i1 > vis1) continue;
+          const xe = e.takenI != null ? X(e.takenI) : xR, y = Y(e.lvl);
+          hline(X(e.i1), xe, y, e.takenI != null ? "rgba(56,189,248,.35)" : C.liq, 1, [1, 3]);
+          label(e.dir > 0 ? "EQH" : "EQL", (X(e.i1) + X(e.i2)) / 2, y + (e.dir > 0 ? -8 : 8), e.takenI != null ? "rgba(56,189,248,.45)" : C.liq, { size: 9 });
+        }
+      }
+
+      /* structure: swing solid, internal dashed */
+      const struct = (scope, on) => {
+        if (!on) return;
+        for (const e of r.events) {
+          if (e.scope !== scope || e.toI < vis0 || e.fromI > vis1) continue;
+          const sw = scope === "swing", col = e.dir > 0 ? (sw ? C.bull : C.ibull) : (sw ? C.bear : C.ibear);
+          const xa = X(e.fromI), xb = X(e.toI), y = Y(e.lvl);
+          hline(xa, xb, y, col, sw ? 1.4 : 1, sw ? [] : [4, 3]);
+          label(sw ? e.kind : (e.kind === "CHoCH" ? "i-CHoCH" : "i-BOS"), (xa + xb) / 2, y + (e.dir > 0 ? -7 : 8), col, { size: sw ? 10 : 8.5, w: sw ? 800 : 600, keep: sw });
+        }
+      };
+      struct("internal", Ly.internal);
+      struct("swing", Ly.struct);
+
+      /* swing points */
+      if (Ly.swings) {
+        for (const p of r.pivots) {
+          if (p.scope !== "swing" || p.i < vis0 || p.i > vis1 || p.label.length < 2) continue;
+          const up = p.dir > 0, good = p.label === "HH" || p.label === "HL";
+          label(p.label, X(p.i), up ? Y(p.price) - 9 : Y(p.price) + 10, good ? C.bull : C.bear, { size: 9, w: 800 });
+        }
+      }
+
+      /* liquidity sweeps */
+      if (Ly.sweep) {
+        for (const s of r.sweeps) {
+          if (s.i < vis0 || s.i > vis1 || s.scope !== "swing" && !Ly.internal) continue;
+          const y = Y(s.lvl), col = s.dir > 0 ? "rgba(74,222,128,.9)" : "rgba(248,113,113,.9)";
+          hline(X(s.pivI), X(s.i), y, col, 1, [1, 2]);
+          const b = bars[s.i], yy = s.dir > 0 ? Y(b.low) + 9 : Y(b.high) - 9;
+          label("✕", X(s.i), yy, col, { size: 10, w: 800 });
+          label(s.dir > 0 ? "SSL swept" : "BSL swept", X(s.i), yy + (s.dir > 0 ? 11 : -11), col, { size: 8.5, w: 600 });
+        }
+      }
+
+      /* strong / weak extremes */
+      if (Ly.strongweak && r.strongWeak) {
+        for (const [k, col] of [["high", C.bear], ["low", C.bull]]) {
+          const e = r.strongWeak[k], y = Y(e.lvl), xa = Math.max(x0, X(e.i) - half);
+          hline(xa, xR, y, col, 1, e.strong ? [] : [6, 4]);
+          label((e.strong ? "Strong " : "Weak ") + (k === "high" ? "High" : "Low") + "  " + fmt(e.lvl), xa + 4, y + (k === "high" ? -8 : 8), col, { align: "left", size: 9, w: 700 });
+        }
+      }
+
+      /* buyers ▲ — the week buyers first became active */
+      if (Ly.buyers && r.buyerMarks) {
+        for (const m of r.buyerMarks) {
+          if (m.i < vis0 || m.i > vis1) continue;
+          const b = bars[m.i], x = X(m.i), y = Y(b.low) + 16;
+          label("B", x, y, "#04210f", { size: 9, w: 900, bg: m.score >= 6 ? "#4ade80" : "rgba(74,222,128,.75)", keep: true });
+        }
+      }
+
+      /* past trades */
+      if (Ly.trades) {
+        for (const t of r.trades) {
+          if (t.exitI < vis0 || t.i > vis1) continue;
+          const win = t.r > 0, col = win ? C.bull : C.bear;
+          ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+          ctx.moveTo(X(t.i), Y(t.entry)); ctx.lineTo(X(t.exitI), Y(t.exit)); ctx.stroke(); ctx.setLineDash([]);
+          const b = bars[t.i];
+          tri(ctx, X(t.i), t.dir > 0 ? Y(b.low) + 12 : Y(b.high) - 12, t.dir > 0, t.dir > 0 ? C.bull : C.bear);
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(t.exitI), Y(t.exit), 3, 0, Math.PI * 2); ctx.fill();
+          label((t.r >= 0 ? "+" : "") + t.r.toFixed(1) + "R", X(t.exitI), Y(t.exit) + (t.dir > 0 === win ? -10 : 10), col, { size: 9, w: 800, bg: "rgba(2,6,23,.75)" });
+        }
+        if (r.openTrade && r.openTrade.i >= vis0) { const t = r.openTrade, b = bars[t.i]; tri(ctx, X(t.i), t.dir > 0 ? Y(b.low) + 12 : Y(b.high) - 12, t.dir > 0, C.gold); }
+      }
+
+      /* setup: open trade, or the plan for the next one */
+      if (Ly.setup) {
+        const t = r.openTrade, p = r.plan;
+        if (t) position(t.entry, t.stop, t.target, Math.max(x0, X(t.i)), true, (t.dir > 0 ? "LONG" : "SHORT") + " open · " + bars[t.i].date.toISOString().slice(0, 10));
+        else if (p) position(p.entry, p.stop, p.target, Math.max(x0, Math.min(X(p.poi.i) - half, xR - 160)), false, (p.dir > 0 ? "BUY" : "SELL") + " plan · " + p.poi.kind + " · R:R " + p.rr.toFixed(1));
+        if (r.armed) {
+          const a = r.armed.poi, xa = Math.max(x0, X(r.armed.i) - half);
+          ctx.setLineDash([4, 3]); ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.strokeRect(xa, Y(a.top), xR - xa, Y(a.bottom) - Y(a.top)); ctx.setLineDash([]);
+          label("Armed — wait for the confirmation close", xa + 4, Y(a.top) - 8, C.gold, { align: "left", size: 9, w: 700 });
+        }
+      }
+
+      function position(entry, stop, target, xa, open, title) {
+        const xb = xR;
+        const ye = Y(entry), ys = Y(stop), yt = Y(target);
+        ctx.fillStyle = "rgba(34,197,94,.12)"; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
+        ctx.fillStyle = "rgba(239,68,68,.14)"; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
+        hline(xa, xb, ye, "rgba(226,232,240,.9)", 1.3, open ? [] : [5, 3]);
+        hline(xa, xb, yt, C.bull, 1.2, open ? [] : [5, 3]);
+        hline(xa, xb, ys, C.bear, 1.2, open ? [] : [5, 3]);
+        const lx = xb - 8;
+        label("Target " + fmt(target), lx, yt, C.bull, { align: "right", size: 9, w: 800, bg: "rgba(2,6,23,.8)", keep: true });
+        label("Entry " + fmt(entry), lx, ye, C.text, { align: "right", size: 9, w: 800, bg: "rgba(2,6,23,.8)", keep: true });
+        label("Stop " + fmt(stop), lx, ys, C.bear, { align: "right", size: 9, w: 800, bg: "rgba(2,6,23,.8)", keep: true });
+        if (!compact) label(title, xa + 4, Math.min(ye, yt, ys) - 9, C.gold, { align: "left", size: 9, w: 800, bg: "rgba(2,6,23,.7)" });
+      }
+
+      /* status line, top-right of the price pane */
+      const g = r.range;
+      const zone = g ? (g.pos > 0.5 ? "premium" : "discount") + " " + Math.round(Math.max(0, Math.min(1, g.pos)) * 100) + "%" : "no range yet";
+      const bias = r.bias > 0 ? "▲ Bullish" : r.bias < 0 ? "▼ Bearish" : "– No bias";
+      const by = r.buyers && r.buyers.level ? (compact ? " · B " : " · buyers " + r.buyers.level + " ") + r.buyers.score + "/10" : "";
+      const txt = compact ? "SMC " + (r.bias > 0 ? "▲" : r.bias < 0 ? "▼" : "–") + " · " + (g ? (g.pos > 0.5 ? "prem " : "disc ") + Math.round(Math.max(0, Math.min(1, g.pos)) * 100) + "%" : "–") + by
+        : "SMC · weekly · " + bias + " · " + zone + by;
+      label(txt, xR - (compact ? 4 : 8), y0 + (compact ? 8 : 12), r.bias > 0 ? C.bull : r.bias < 0 ? C.bear : C.dim, { align: "right", size: 10, w: 800, bg: "rgba(2,6,23,.72)", keep: true });
+      ctx.restore();
+    }
+    function tri(ctx, x, y, up, col) {
+      ctx.fillStyle = col; ctx.beginPath();
+      if (up) { ctx.moveTo(x, y - 5); ctx.lineTo(x - 5, y + 4); ctx.lineTo(x + 5, y + 4); }
+      else { ctx.moveTo(x, y + 5); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x + 5, y - 4); }
+      ctx.closePath(); ctx.fill();
+    }
+    function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+    /* ---------------------------------------------------------------- sidebar section */
+    function injectStyle(d) {
+      if (d.getElementById("wb-smc-style")) return;
+      const s = d.createElement("style"); s.id = "wb-smc-style";
+      s.textContent = `
+    #wb-smc-cv{position:absolute;pointer-events:none;z-index:4}
+    #wb-smc-toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:60;padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.92);border:1px solid rgba(250,204,21,.35);color:#fde68a;font:700 11px "Lexend",system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+    #wb-smc-toast.show{opacity:1}
+    #fs-sec-smc .wbs-row{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+    #fs-sec-smc .wbs-master{color:#facc15}
+    #fs-sec-smc .wbs-master.off{color:rgba(235,235,245,.6)}
+    #fs-sec-smc .wbs-on{font-size:9px;font-weight:800;margin-left:6px;padding:1px 5px;border-radius:4px;background:rgba(250,204,21,.16);color:#facc15}
+    #fs-sec-smc .wbs-on.off{background:rgba(118,118,128,.18);color:rgba(235,235,245,.45)}
+    #fs-sec-smc .wbs-lbl{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(235,235,245,.42);margin:2px 0 5px}
+    #fs-sec-smc .wbs-card{border:1px solid rgba(255,255,255,.08);background:rgba(118,118,128,.12);border-radius:8px;padding:8px 9px;margin-bottom:8px;font-size:10.5px;line-height:1.45;color:rgba(235,235,245,.85)}
+    #fs-sec-smc .wbs-kv{display:grid;grid-template-columns:56px 1fr;gap:6px;align-items:baseline}
+    #fs-sec-smc .wbs-kv>span:first-child{color:rgba(235,235,245,.5)}
+    #fs-sec-smc .wbs-kv>span:last-child{text-align:right}
+    #fs-sec-smc .wbs-why{margin:5px 0 0 14px;padding:0}#fs-sec-smc .wbs-why li{margin-bottom:3px}
+    #fs-sec-smc .wbs-st{margin-bottom:3px}#fs-sec-smc .wbs-st>b{display:block;font-size:10px}
+    #fs-sec-smc .wbs-kv b{font-weight:800}
+    #fs-sec-smc .up{color:#4ade80}#fs-sec-smc .dn{color:#f87171}#fs-sec-smc .au{color:#facc15}#fs-sec-smc .mu{color:rgba(235,235,245,.5)}
+    #fs-sec-smc .wbs-step{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.07)}
+    #fs-sec-smc details{font-size:10.5px;line-height:1.5;color:rgba(235,235,245,.78)}
+    #fs-sec-smc summary{cursor:pointer;font-weight:700;color:rgba(235,235,245,.9);margin-bottom:4px}
+    #fs-sec-smc ol{margin:4px 0 6px 16px;padding:0}#fs-sec-smc li{margin-bottom:3px}
+    #fs-sec-smc table{width:100%;border-collapse:collapse;font-size:10px}#fs-sec-smc td{padding:2px 0}#fs-sec-smc td+td{text-align:right}
+    `;
+      d.head.appendChild(s);
+    }
+
+    function injectPanel(w) {
+      const d = w.document;
+      if (d.getElementById("fs-sec-smc")) return;
+      const after = d.getElementById("fs-sec-ind");
+      if (!after || !after.parentNode) return;
+      const sec = d.createElement("div");
+      sec.className = "fs-section"; sec.id = "fs-sec-smc";
+      sec.innerHTML = `<div class="fs-section-header"><span class="fs-section-label"><span class="fs-section-ico">🧠</span>Smart Money (SMC)<span class="wbs-on" id="wbs-on"></span></span><span class="fs-section-chevron">▼</span></div>
+        <div class="fs-section-content"><div id="wbs-body"></div></div>`;
+      after.parentNode.insertBefore(sec, after.nextSibling);
+      sec.querySelector(".fs-section-header").addEventListener("click", () => sec.classList.toggle("expanded"));
+      sec.addEventListener("click", e => {
+        const b = e.target.closest("[data-smc]");
+        if (!b) return;
+        e.stopPropagation();
+        const k = b.dataset.smc;
+        if (k === "master") return setOn(w, !cfg.on);
+        if (k === "only") return setOnly(w, !(cfg.on && cfg.only));
+        if (k === "entry" || k === "sides") { cfg[k] = b.dataset.v; save(); w.__wbSMC.key = ""; w.__wbSMC.sig = ""; sync(w); renderPanel(w); return; }
+        cfg.layers[k] = !cfg.layers[k]; save();
+        if (!cfg.on) { cfg.on = true; save(); }
+        w.__wbSMC.sig = ""; sync(w); renderPanel(w);
+      });
+      renderPanel(w);
+    }
+
+    function renderPanel(w) {
+      const d = w.document, body = d.getElementById("wbs-body"), onTag = d.getElementById("wbs-on");
+      if (!body) return;
+      if (onTag) { onTag.textContent = cfg.on ? "ON" : "OFF"; onTag.classList.toggle("off", !cfg.on); }
+      const S = w.__wbSMC, r = cfg.on ? S.res : null;
+      const chip = (k, txt, title, on, extra = "") => `<button type="button" class="fs-ind-btn${on ? "" : " off"}${extra}" data-smc="${k}" title="${title}">${txt}</button>`;
+      let h = `<div class="wbs-row">${chip("master", cfg.on ? "● SMC shown" : "○ SMC hidden", "Show / hide every SMC layer on the chart (M)", true, " wbs-master" + (cfg.on ? "" : " off"))}${chip("only", "SMC only", "Hide every other indicator (MAs, SuperTrend, index line, volume, volume profile, A/D · OBV and Deliv · MRS panes, trades, deals) and show just the candles with SMC. Your indicator settings are kept and come back when you turn this off (Shift+M)", cfg.on && cfg.only, " wbs-master" + (cfg.on && cfg.only ? "" : " off"))}</div>
+        <div class="wbs-lbl">Layers</div><div class="wbs-row">${LAYERS.map(([k, t, tip]) => chip(k, t, tip, cfg.layers[k])).join("")}</div>
+        <div class="wbs-lbl">Entry</div><div class="wbs-row">
+          <button type="button" class="fs-ind-btn${cfg.entry === "limit" ? "" : " off"}" data-smc="entry" data-v="limit" title="A resting buy order at the top of the zone (sell at its bottom for shorts), placed from last week's close">Limit at zone</button>
+          <button type="button" class="fs-ind-btn${cfg.entry === "confirm" ? "" : " off"}" data-smc="entry" data-v="confirm" title="Wait for a weekly close that confirms: a rejection candle closing back out of the zone, or an internal structure break">Confirmation close</button></div>
+        <div class="wbs-row">
+          <button type="button" class="fs-ind-btn${cfg.sides === "long" ? "" : " off"}" data-smc="sides" data-v="long" title="Buy setups only (cash equity). In a bearish bias the model stands aside">Long only</button>
+          <button type="button" class="fs-ind-btn${cfg.sides === "both" ? "" : " off"}" data-smc="sides" data-v="both" title="Also sell setups in a bearish bias (F&O only). Shorts lost money in the 500-stock test">Long + short</button></div>`;
+      if (r) { r._bars = S.bars; h += readout(r, S.ticker); }
+      else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden).</div>`;
+      h += guide();
+      body.innerHTML = h;
+    }
+
+    function buyersCard(r, bars) {
+      const b = r.buyers;
+      if (!b) return "";
+      const d = i => bars && bars[i] && bars[i].date ? new Date(bars[i].date).toISOString().slice(0, 10) : "";
+      const tone = b.level === "strong" ? "up" : b.level === "active" ? "up" : b.level === "early" ? "au" : "mu";
+      const head = b.level ? `<b class="${tone}">● Buyers ${b.level}</b> · ${b.score}/10` : `<b class="mu">○ No buyer activity</b> in the last 3 weeks`;
+      return `<div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">Buyers activated? · last 3 weeks</div>
+        <div>${head}</div>
+        ${b.why.length ? `<ul class="wbs-why">${b.why.map(x => `<li><span class="mu">${d(x.i)}</span> ${x.text} <b class="mu">+${x.pts}</b></li>`).join("")}</ul>` : ""}
+        <div class="mu" style="margin-top:4px">Describes what buyers did, not what price will do next: across 500 stocks, weeks scored 4+ did no better than the median stock over the next 4–26 weeks. 6+ often comes after a run-up.</div></div>`;
+    }
+
+    function readout(r, tk) {
+      const f = v => v == null || !isFinite(v) ? "–" : v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+      const g = r.range, pos = g ? Math.max(0, Math.min(1, g.pos)) : null;
+      const bias = r.bias > 0 ? `<b class="up">▲ Bullish</b>` : r.bias < 0 ? `<b class="dn">▼ Bearish</b>` : `<b class="mu">none yet</b>`;
+      const ib = r.ibias > 0 ? `<span class="up">up</span>` : r.ibias < 0 ? `<span class="dn">down</span>` : "–";
+      const lastEv = [...r.events].reverse().find(e => e.scope === "swing");
+      const zone = g ? `<b class="${pos > 0.5 ? "dn" : "up"}">${pos > 0.5 ? "Premium" : "Discount"} ${Math.round(pos * 100)}%</b>` : "–";
+      let step;
+      const ot = r.openTrade, p = r.plan;
+      if (ot) {
+        const R = (ot.dir * (r.lastClose - ot.entry) / ot.risk);
+        step = `<b class="au">${ot.dir > 0 ? "Long" : "Short"} open</b> (${ot.trig}, ${ot.poi.kind}) — entry ${f(ot.entry)}, stop ${f(ot.stop)}, target ${f(ot.target)} · now <b class="${R >= 0 ? "up" : "dn"}">${R >= 0 ? "+" : ""}${R.toFixed(2)} R</b>`;
+      } else if (r.armed) {
+        step = `<b class="au">Armed</b> — price is in the ${r.armed.poi.kind} ${f(r.armed.poi.bottom)}–${f(r.armed.poi.top)}. Enter on a weekly close that rejects the zone (bullish candle closing above ${f(r.armed.poi.top)}) or breaks internal structure; reward must be ≥ 2 × risk.`;
+      } else if (!r.bias) {
+        step = `No swing structure yet — nothing to trade.`;
+      } else if (r.bias < 0) {
+        step = `<b class="dn">Bearish</b> — no long setups until a swing CHoCH up (a weekly close above ${f(r.strongWeak ? r.strongWeak.high.lvl : NaN)}).` + (p ? ` Short plan: sell ${p.poi.kind} ${f(p.poi.bottom)}–${f(p.poi.top)}, stop ${f(p.stop)}, target ${f(p.target)} (R:R ${p.rr.toFixed(1)}) — F&O only; shorts lost money in the test below.` : "");
+      } else if (p) {
+        step = `Wait for the pull-back into the ${p.poi.kind === "OB" ? (p.poi.scope === "swing" ? "order block" : "internal order block") : "fair value gap"} <b>${f(p.poi.bottom)}–${f(p.poi.top)}</b> (discount). Entry ${f(p.entry)}, stop ${f(p.stop)}, target ${f(p.target)} (weak high) · <b class="${p.rr >= 2 ? "up" : "au"}">R:R ${p.rr.toFixed(1)}</b>${p.rr < 2 ? " — below 2, the model would skip it" : ""}.`;
+      } else if (r.nearMiss) {
+        const q = r.nearMiss;
+        step = `No zone pays enough. The nearest ${q.poi.kind} in discount, ${f(q.poi.bottom)}–${f(q.poi.top)}, would risk ${f(Math.abs(q.entry - q.stop))} to make ${f(Math.abs(q.target - q.entry))} — <b class="au">R:R ${q.rr.toFixed(1)}</b>, under 2, so the model skips it. Wait for a deeper zone or a new BOS.`;
+      } else {
+        step = pos != null && pos > 0.5
+          ? `Bullish but in premium, and no untouched demand zone below in discount — no setup. Don't chase; wait for a new order block / FVG after the next BOS.`
+          : `Bullish, but no active demand zone in discount — wait.`;
+      }
+      const dz = r.demand[0], sz = r.supply[0];
+      const st = r.stats, small = st.long.n + st.short.n < 10;
+      const kv = (k, v) => `<div class="wbs-kv"><span>${k}</span><span>${v}</span></div>`;
+      const srow = (name, s) => `<div class="wbs-st"><b>${name}</b>${s.n ? `${s.n} trade${s.n > 1 ? "s" : ""} · ${Math.round(s.winRate * 100)} % won · <span class="${s.avgR >= 0 ? "up" : "dn"}">${s.avgR >= 0 ? "+" : ""}${s.avgR.toFixed(2)} R</span> avg · ${s.totalR >= 0 ? "+" : ""}${s.totalR.toFixed(1)} R total` : `<span class="mu">no trades</span>`}</div>`;
+      return buyersCard(r, r._bars) + `<div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">${tk || ""} · weekly</div>
+          ${kv("Bias", bias)}
+          ${kv("Internal", ib)}
+          ${kv("Last break", lastEv ? `<b class="${lastEv.dir > 0 ? "up" : "dn"}">${lastEv.kind} ${lastEv.dir > 0 ? "↑" : "↓"}</b> ${f(lastEv.lvl)}` : "–")}
+          ${kv("Zone", zone)}
+          ${g ? kv("Range", `${f(g.bottom)} – ${f(g.top)}`) : ""}
+          ${kv("Demand", dz ? `${dz.kind} ${f(dz.bottom)}–${f(dz.top)}` : "–")}
+          ${kv("Supply", sz ? `${sz.kind} ${f(sz.bottom)}–${f(sz.top)}` : "–")}
+          <div class="wbs-step">${step}</div>
+        </div>
+        <div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">Model's past trades here · ${r.opt.entry === "limit" ? "limit" : "confirmation"}</div>
+          ${srow("Long", st.long)}${r.opt.sides === "both" || st.short.n ? srow("Short", st.short) : ""}
+          ${small ? `<div class="mu" style="margin-top:4px">Fewer than 10 trades — too few to judge.</div>` : ""}
+          <div class="mu" style="margin-top:4px">R = profit ÷ risk (entry − stop). “Past trades” layer shows each one.</div></div>`;
+    }
+
+    function guide() {
+      return `<details><summary>How the SMC strategy works</summary>
+        <ol>
+          <li><b>Bias</b> from swing structure on weekly bars: a close above the last swing high is a BOS up (trend continues) or a CHoCH up (trend turns). Trade only with the bias.</li>
+          <li><b>Range</b>: from the swing low to the swing high. Buy only in <b>discount</b> (below 50 %); best in the <b>OTE</b> band (62–79 % retracement). Sell only in premium.</li>
+          <li><b>Point of interest</b>: an untouched bullish order block or fair value gap inside discount — the first touch only.</li>
+          <li><b>Entry</b>: <i>Limit at zone</i> = buy at the top of the zone; <i>Confirmation close</i> = wait for a weekly close that rejects the zone or breaks internal structure up.</li>
+          <li><b>Stop</b>: below the zone (or the sweep low) − 0.25 ATR. <b>Target</b>: the weak high (external liquidity). Skip if the target pays less than 2 × the risk.</li>
+          <li><b>Exit</b>: stop, target, or a swing CHoCH against the trade.</li>
+        </ol>
+        <b>Honest check</b> (500 NSE stocks, weekly, 2019–2026, no look-ahead): long trades averaged about <b>+0.46 R</b> (limit) and <b>+0.35 R</b> (confirmation). But random long entries taken in the same uptrend with the same stop and target distances averaged <b>+0.45 R</b> and <b>+0.68 R</b>. So the profit came from trading with the trend at 2 : 1 or better, <b>not from the SMC zones themselves</b>. Shorts lost money (about −0.15 R), which is why <i>Long only</i> is the default. It was a strong bull market, and costs are not included. Use the zones to place entries and stops, not as an edge on their own.
+      </details>`;
+    }
+
+    const startSMC = () => { try { wireSMC(window); } catch (e) { console.warn('[SMC] not started:', e); } };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startSMC);
+    else startSMC();
+    })();
+    </script>
+</body>
