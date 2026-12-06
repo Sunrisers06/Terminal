@@ -52387,6 +52387,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
          • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
            entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
          • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden)
+         • a small "SMC" pill under F / H at the chart's top-left: click turns it on / off (same as M); while SMC is off,
+           resting the mouse on the pill previews it on the chart and moving away clears it back to the plain chart
        Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
     const KEY = "gw-smc";
     const LAYERS = [
@@ -52433,6 +52435,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       try { wireSMCFilter(w); } catch (e) { console.warn("SMC filter", e); }
       try { wireSMCCards(w, { draw, barsFor, cfg: () => cfg, save }); } catch (e) { console.warn("SMC cards", e); }
       injectPanel(w);
+      injectPill(w);
       const orig = w._fsPanAfterDraw;
       if (typeof orig === "function") {
         w._fsPanAfterDraw = function (cv) {
@@ -52454,12 +52457,42 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       }, true);
     }
 
+    /* ---------------------------------------------------------------- the small SMC pill on the chart
+       click = on / off (saved, like M). Hover while off = a preview (S.peek): drawn as if on, nothing saved, the sidebar
+       and "SMC only" untouched; mouse out = back to the saved state. A click ends the preview, so turning it off while
+       the mouse is still on the pill clears the chart at once. */
+    function injectPill(w) {
+      const d = w.document;
+      if (d.getElementById("wb-smc-pill")) return;
+      const host = d.getElementById("fs-fh-actions-left");
+      if (!host) return;
+      const b = d.createElement("button");
+      b.id = "wb-smc-pill"; b.type = "button";
+      b.textContent = "SMC";
+      host.appendChild(b);
+      const S = w.__wbSMC;
+      const peek = v => { if (S.peek === v) return; S.peek = v; S.sig = ""; sync(w); pillState(w); };
+      b.addEventListener("mouseenter", () => { if (!cfg.on) peek(true); });
+      b.addEventListener("mouseleave", () => peek(false));
+      b.addEventListener("mousedown", e => e.stopPropagation());   // not a chart drag
+      b.addEventListener("click", e => { e.stopPropagation(); S.peek = false; setOn(w, !cfg.on); b.blur(); });
+      pillState(w);
+    }
+    function pillState(w) {
+      const b = w.document.getElementById("wb-smc-pill");
+      if (!b) return;
+      const S = w.__wbSMC, cls = cfg.on ? "on" : S.peek ? "peek" : "";
+      if (b.className !== cls) b.className = cls;
+      const tip = cfg.on ? "Smart Money (SMC) on — click to turn off (M)" : "Smart Money (SMC) off — hover to preview, click to turn on (M)";
+      if (b.title !== tip) b.title = tip;
+    }
+
     const modalOpen = w => { const m = w.document.getElementById("fs-chart-modal"); return !!(m && m.style.display === "flex"); };
     function setOn(w, on) {
       cfg.on = on; save();
       w.__wbSMC.sig = "";
       applyOnly(w);
-      sync(w); renderPanel(w);
+      sync(w); renderPanel(w); pillState(w);
       toastIn(w, on ? (cfg.only ? "SMC only — other indicators hidden · M to hide" : "Smart Money (SMC) on · M to hide") : "Smart Money (SMC) off" + (cfg.only ? " · indicators back" : ""));
     }
     function setOnly(w, only) {
@@ -52538,7 +52571,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const grid = d.getElementById("fs-grid");
       const group = d.getElementById("fs-group-select");
       const st = pCv && pCv._chartState;
-      const visible = cfg.on && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
+      pillState(w);
+      const visible = (cfg.on || S.peek) && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
       let cv = S.cv;
       if (!visible) { if (cv) cv.style.display = "none"; S.sig = ""; return; }
       const src = barsFor(w, st);
@@ -52799,6 +52833,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     #wb-smc-cv{position:absolute;pointer-events:none;z-index:4}
     #wb-smc-toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:60;padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.92);border:1px solid rgba(250,204,21,.35);color:#fde68a;font:700 11px "Lexend",system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
     #wb-smc-toast.show{opacity:1}
+    #wb-smc-pill{height:20px;min-width:28px;padding:0 5px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(15,23,42,.8);color:#cbd5e1;font:800 9px "Lexend",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;opacity:.45;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .15s,color .15s,border-color .15s}
+    #wb-smc-pill:hover,#wb-smc-pill.peek{opacity:.9;color:#fde68a;border-color:rgba(250,204,21,.45)}
+    #wb-smc-pill.on{opacity:1;color:#facc15;border-color:rgba(250,204,21,.6);background:rgba(250,204,21,.14)}
     #fs-sec-smc .wbs-row{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
     #fs-sec-smc .wbs-master{color:#facc15}
     #fs-sec-smc .wbs-master.off{color:rgba(235,235,245,.6)}
