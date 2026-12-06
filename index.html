@@ -52382,7 +52382,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     /* ── smcchart.js ── */
     /* Smart Money Concepts on the Technical full chart (the Terminal's weekly candles).
        The Terminal's HTML stays untouched: from the workbook side (same-origin iframe) this adds
-         • a transparent canvas laid exactly over the price pane (#fs-chart-pcv), drawn with the chart's own
+         • two transparent canvases laid exactly over the price pane (#fs-chart-pcv): the drawing, blended "lighten" so the
+           candles stay on top, and the text above it (labels on a dark backing, kept clear of each other) — drawn with the chart's own
            toX / toY (pCv._chartState), so it pans, zooms and replays with the candles
          • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
            entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
@@ -52576,9 +52577,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       pillState(w);
       const visible = (cfg.on || S.peek) && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
       let cv = S.cv;
-      if (!visible) { if (cv) cv.style.display = "none"; S.sig = ""; return; }
+      const hide = () => { if (cv) cv.style.display = "none"; if (S.tx) S.tx.style.display = "none"; };
+      if (!visible) { hide(); S.sig = ""; return; }
       const src = barsFor(w, st);
-      if (!src) { if (cv) cv.style.display = "none"; return; }
+      if (!src) { hide(); return; }
       const { bars, base } = src;
       const lb = bars[bars.length - 1];
       const key = [st.ticker, bars.length, lb.date.getTime(), lb.open, lb.high, lb.low, lb.close, cfg.entry, cfg.sides].join("|");
@@ -52594,19 +52596,58 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const sig = [key, base, st.raw.length, st.n, st.drawIndexOffset, st.fractionalShift, st.logMin, st.logMax, W, PH, pCv.offsetLeft, pCv.offsetTop, JSON.stringify(cfg.layers)].join("|");
       if (cv && cv.style.display !== "none" && S.sig === sig) return;
       S.sig = sig;
+      /* two layers over the price canvas (which paints its own opaque background, so nothing can go behind it):
+         wb-smc-cv — zones, boxes, lines, markers, blended with "lighten": a pixel keeps the brighter of chart and SMC, so
+                     the candles, wicks and MAs always show through on top and the zones only tint the dark background
+         wb-smc-tx — the text, normal blending, every label on a dark backing and moved clear of the others */
       if (!cv || !cv.isConnected) {
         cv = S.cv = d.createElement("canvas");
         cv.id = "wb-smc-cv";
         pCv.parentNode.insertBefore(cv, pCv.nextSibling);
       }
+      if (!S.tx || !S.tx.isConnected) {
+        S.tx = d.createElement("canvas");
+        S.tx.id = "wb-smc-tx";
+        cv.parentNode.insertBefore(S.tx, cv.nextSibling);
+      }
       const DPR = pCv.width && W ? pCv.width / W : (w.devicePixelRatio || 1);
-      Object.assign(cv.style, { display: "block", left: pCv.offsetLeft + "px", top: pCv.offsetTop + "px", width: W + "px", height: PH + "px" });
-      if (cv.width !== Math.round(W * DPR) || cv.height !== Math.round(PH * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(PH * DPR); }
-      const ctx = cv.getContext("2d");
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      draw(ctx, st, S.res, bars, base);
+      const prep = c => {
+        Object.assign(c.style, { display: "block", left: pCv.offsetLeft + "px", top: pCv.offsetTop + "px", width: W + "px", height: PH + "px" });
+        if (c.width !== Math.round(W * DPR) || c.height !== Math.round(PH * DPR)) { c.width = Math.round(W * DPR); c.height = Math.round(PH * DPR); }
+        const x = c.getContext("2d");
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.clearRect(0, 0, c.width, c.height);
+        x.setTransform(DPR, 0, 0, DPR, 0, 0);
+        return x;
+      };
+      const ctx = prep(cv), tctx = prep(S.tx);
+      draw(ctx, st, S.res, bars, base, { tctx });
+    }
+
+    /* the full chart's labels, placed by priority (status line, zones, entry / stop / target, then the rest): each one
+       tries its own spot, then a step up or down at a time, so no label sits on another; every label has a dark backing */
+    function placeLabels(tc, list, box) {
+      const placed = [];
+      const hit = r => placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y);
+      list.map((L, k) => Object.assign(L, { k })).sort((a, b) => (b.opt.prio || 1) - (a.opt.prio || 1) || a.k - b.k).forEach(L => {
+        const o = L.opt, size = o.size || 10, al = o.align || "center";
+        tc.font = `${o.w || 700} ${size}px ${FONT}`;
+        const tw = tc.measureText(L.txt).width, pw = tw + 8, ph = size + 5;
+        let x = L.x;
+        const lo = al === "right" ? x - tw : al === "left" ? x : x - tw / 2;
+        if (lo + tw > box.xR - 4) x -= lo + tw - (box.xR - 4); else if (lo < box.x0 + 4) x += box.x0 + 4 - lo;
+        const bx = al === "right" ? x - pw + 4 : al === "left" ? x - 4 : x - pw / 2;
+        let y = L.y;
+        for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+          const yy = L.y + k * (ph + 1);
+          if (yy - ph / 2 < box.y0 || yy + ph / 2 > box.yB) continue;
+          if (!hit({ x: bx, y: yy - ph / 2, w: pw, h: ph })) { y = yy; break; }
+        }
+        placed.push({ x: bx, y: y - ph / 2, w: pw, h: ph });
+        tc.fillStyle = o.bg || "rgba(2,6,23,.78)"; roundRect(tc, bx, y - ph / 2, pw, ph, 3); tc.fill();
+        tc.textAlign = al; tc.textBaseline = "middle";
+        tc.fillStyle = L.col; tc.fillText(L.txt, x, y + 0.5);
+      });
     }
 
     /* supply / demand bands: the engine's nearest active zones per side (r.demand below price, nearest first; r.supply
@@ -52649,7 +52690,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       ctx.beginPath(); ctx.rect(x0, y0, xR - x0, yB - y0); ctx.clip();
       ctx.lineJoin = "round";
 
+      const queued = dopt.tctx ? [] : null;
       const label = (txt, x, y, col, opt = {}) => {
+        if (queued) { queued.push({ txt, x, y, col, opt: opt.keep && !opt.prio ? Object.assign({ prio: 4 }, opt) : opt }); return; }
         if (compact) { if (!opt.keep) return; opt = Object.assign({}, opt, { size: Math.min(opt.size || 10, 8.5) }); }   // small card: only the labels that matter
         ctx.font = `${opt.w || 700} ${opt.size || 10}px ${FONT}`;
         ctx.textAlign = opt.align || "center"; ctx.textBaseline = opt.base || "middle";
@@ -52741,7 +52784,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           : (g.inside ? (dem ? "PRICE IN DEMAND" : "PRICE IN SUPPLY") : (dem ? "DEMAND" : "SUPPLY")) + "  " + fmt(g.bottom) + " – " + fmt(g.top) + "  · " + kinds + (g.fresh ? " · fresh" : " · tested");
         // inside the band when it is tall enough, else just outside it (below demand, above supply)
         const ly = h >= 16 ? (ya + yb) / 2 : dem ? yb + 9 : ya - 9;
-        zoneLabels.push(() => label(txt, xa + 8, ly, dem ? "#04210f" : "#2a0606", { align: "left", size: compact ? 8.5 : 9.5, w: 800, bg: rank ? (dem ? "rgba(74,222,128,.7)" : "rgba(248,113,113,.7)") : (dem ? "#4ade80" : "#f87171"), keep: true }));
+        zoneLabels.push(() => label(txt, xa + 8, ly, dem ? "#04210f" : "#2a0606", { prio: 5, align: "left", size: compact ? 8.5 : 9.5, w: 800, bg: rank ? (dem ? "rgba(74,222,128,.7)" : "rgba(248,113,113,.7)") : (dem ? "#4ade80" : "#f87171"), keep: true }));
       };
       const zoneLabels = [];   // drawn last, over the setup / structure labels, so a zone's range is always readable
       ZS.forEach((g, k) => band(g, false, k));
@@ -52861,8 +52904,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const by = r.buyers && r.buyers.level ? (compact ? " · B " : " · buyers " + r.buyers.level + " ") + r.buyers.score + "/10" : "";
       const txt = compact ? "SMC " + (r.bias > 0 ? "▲" : r.bias < 0 ? "▼" : "–") + " · " + (g ? (g.pos > 0.5 ? "prem " : "disc ") + Math.round(Math.max(0, Math.min(1, g.pos)) * 100) + "%" : "–") + by
         : "SMC · weekly · " + bias + " · " + zone + by;
-      label(txt, xR - (compact ? 4 : 8), y0 + (compact ? 8 : 12), r.bias > 0 ? C.bull : r.bias < 0 ? C.bear : C.dim, { align: "right", size: 10, w: 800, bg: "rgba(2,6,23,.72)", keep: true });
+      label(txt, xR - (compact ? 4 : 8), y0 + (compact ? 8 : 12), r.bias > 0 ? C.bull : r.bias < 0 ? C.bear : C.dim, { prio: 6, align: "right", size: 10, w: 800, bg: "rgba(2,6,23,.85)", keep: true });
       ctx.restore();
+      if (queued) {
+        const tc = dopt.tctx;
+        tc.save(); tc.beginPath(); tc.rect(x0, y0, xR - x0, yB - y0); tc.clip();
+        placeLabels(tc, queued, { x0, xR, y0, yB });
+        tc.restore();
+      }
     }
     function tri(ctx, x, y, up, col) {
       ctx.fillStyle = col; ctx.beginPath();
@@ -52877,7 +52926,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       if (d.getElementById("wb-smc-style")) return;
       const s = d.createElement("style"); s.id = "wb-smc-style";
       s.textContent = `
-    #wb-smc-cv{position:absolute;pointer-events:none;z-index:4}
+    #wb-smc-cv{position:absolute;pointer-events:none;z-index:4;mix-blend-mode:lighten}
+    #wb-smc-tx{position:absolute;pointer-events:none;z-index:4}
     #wb-smc-toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:60;padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.92);border:1px solid rgba(250,204,21,.35);color:#fde68a;font:700 11px "Lexend",system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
     #wb-smc-toast.show{opacity:1}
     #wb-smc-pill{height:20px;min-width:28px;padding:0 5px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(15,23,42,.8);color:#cbd5e1;font:800 9px "Lexend",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;opacity:.45;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .15s,color .15s,border-color .15s}
