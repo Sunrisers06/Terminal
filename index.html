@@ -52388,7 +52388,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
          • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
            entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
          • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden)
-         • a small "SMC" pill under F / H at the chart's top-left: click turns it on / off (same as M); while SMC is off,
+         • a small "SMC" pill at the chart's top-left, under the score card: click turns it on / off (same as M); while SMC is off,
            resting the mouse on the pill previews it on the chart and moving away clears it back to the plain chart
        Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
     const KEY = "gw-smc";
@@ -52467,7 +52467,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     function injectPill(w) {
       const d = w.document;
       if (d.getElementById("wb-smc-pill")) return;
-      const host = d.getElementById("fs-fh-actions-left");
+      // left-most, under the score card (EBIT / SALE / NP / EPS); F / H column as a fallback
+      const card = d.getElementById("fs-mini-financial-card");
+      const host = (card && card.parentNode) || d.getElementById("fs-fh-actions-left");
       if (!host) return;
       const b = d.createElement("button");
       b.id = "wb-smc-pill"; b.type = "button";
@@ -52933,7 +52935,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     #wb-smc-tx{position:absolute;pointer-events:none;z-index:4}
     #wb-smc-toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:60;padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.92);border:1px solid rgba(250,204,21,.35);color:#fde68a;font:700 11px "Lexend",system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
     #wb-smc-toast.show{opacity:1}
-    #wb-smc-pill{height:20px;min-width:28px;padding:0 5px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(15,23,42,.8);color:#cbd5e1;font:800 9px "Lexend",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;opacity:.45;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .15s,color .15s,border-color .15s}
+    #wb-smc-pill{align-self:flex-start;height:20px;min-width:28px;padding:0 5px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(15,23,42,.8);color:#cbd5e1;font:800 9px "Lexend",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;opacity:.45;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .15s,color .15s,border-color .15s}
     #wb-smc-pill:hover,#wb-smc-pill.peek{opacity:.9;color:#fde68a;border-color:rgba(250,204,21,.45)}
     #wb-smc-pill.on{opacity:1;color:#facc15;border-color:rgba(250,204,21,.6);background:rgba(250,204,21,.14)}
     #fs-sec-smc .wbs-row{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
