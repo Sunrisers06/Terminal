@@ -52407,7 +52407,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       ["trades", "Past trades", "Every trade the model took on this stock (no look-ahead), coloured by result"],
       ["buyers", "Buyers ▲", "Weeks where the SMC buyers score first reached 4+ (active): trend turn, sell-side sweep, demand defended, displacement, volume. Describes what buyers did — the 500-stock test found it does not predict returns"],
     ];
-    const DEF = { on: false, only: false, card: "off", entry: "limit", sides: "long", layers: { zones: true, struct: true, internal: false, swings: true, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true } };
+    const DEF = { on: false, only: false, text: "min", card: "off", entry: "limit", sides: "long", layers: { zones: true, struct: true, internal: false, swings: true, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true } };
 
     let cfg = load();
     function load() {
@@ -52692,6 +52692,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
       const queued = dopt.tctx ? [] : null;
       const label = (txt, x, y, col, opt = {}) => {
+        // "Minimal" text: only the status line, swing BOS / CHoCH, entry / stop / target, Buyers B and trade results —
+        // zones, boxes and levels are told apart by colour (key in the sidebar)
+        if (queued && cfg.text !== "all" && (opt.zone || !opt.keep)) return;
         if (queued) { queued.push({ txt, x, y, col, opt: opt.keep && !opt.prio ? Object.assign({ prio: 4 }, opt) : opt }); return; }
         if (compact) { if (!opt.keep) return; opt = Object.assign({}, opt, { size: Math.min(opt.size || 10, 8.5) }); }   // small card: only the labels that matter
         ctx.font = `${opt.w || 700} ${opt.size || 10}px ${FONT}`;
@@ -52784,7 +52787,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           : (g.inside ? (dem ? "PRICE IN DEMAND" : "PRICE IN SUPPLY") : (dem ? "DEMAND" : "SUPPLY")) + "  " + fmt(g.bottom) + " – " + fmt(g.top) + "  · " + kinds + (g.fresh ? " · fresh" : " · tested");
         // inside the band when it is tall enough, else just outside it (below demand, above supply)
         const ly = h >= 16 ? (ya + yb) / 2 : dem ? yb + 9 : ya - 9;
-        zoneLabels.push(() => label(txt, xa + 8, ly, dem ? "#04210f" : "#2a0606", { prio: 5, align: "left", size: compact ? 8.5 : 9.5, w: 800, bg: rank ? (dem ? "rgba(74,222,128,.7)" : "rgba(248,113,113,.7)") : (dem ? "#4ade80" : "#f87171"), keep: true }));
+        zoneLabels.push(() => label(txt, xa + 8, ly, dem ? "#04210f" : "#2a0606", { prio: 5, zone: true, align: "left", size: compact ? 8.5 : 9.5, w: 800, bg: rank ? (dem ? "rgba(74,222,128,.7)" : "rgba(248,113,113,.7)") : (dem ? "#4ade80" : "#f87171"), keep: true }));
       };
       const zoneLabels = [];   // drawn last, over the setup / structure labels, so a zone's range is always readable
       ZS.forEach((g, k) => band(g, false, k));
@@ -52863,7 +52866,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           const b = bars[t.i];
           tri(ctx, X(t.i), t.dir > 0 ? Y(b.low) + 12 : Y(b.high) - 12, t.dir > 0, t.dir > 0 ? C.bull : C.bear);
           ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(t.exitI), Y(t.exit), 3, 0, Math.PI * 2); ctx.fill();
-          label((t.r >= 0 ? "+" : "") + t.r.toFixed(1) + "R", X(t.exitI), Y(t.exit) + (t.dir > 0 === win ? -10 : 10), col, { size: 9, w: 800, bg: "rgba(2,6,23,.75)" });
+          label((t.r >= 0 ? "+" : "") + t.r.toFixed(1) + "R", X(t.exitI), Y(t.exit) + (t.dir > 0 === win ? -10 : 10), col, { size: 9, w: 800, bg: "rgba(2,6,23,.75)", keep: true, prio: 2 });
         }
         if (r.openTrade && r.openTrade.i >= vis0) { const t = r.openTrade, b = bars[t.i]; tri(ctx, X(t.i), t.dir > 0 ? Y(b.low) + 12 : Y(b.high) - 12, t.dir > 0, C.gold); }
       }
@@ -52974,6 +52977,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const k = b.dataset.smc;
         if (k === "master") return setOn(w, !cfg.on);
         if (k === "only") return setOnly(w, !(cfg.on && cfg.only));
+        if (k === "text") { cfg.text = b.dataset.v; save(); w.__wbSMC.sig = ""; sync(w); renderPanel(w); return; }
         if (k === "entry" || k === "sides") { cfg[k] = b.dataset.v; save(); w.__wbSMC.key = ""; w.__wbSMC.sig = ""; sync(w); renderPanel(w); return; }
         cfg.layers[k] = !cfg.layers[k]; save();
         if (!cfg.on) { cfg.on = true; save(); }
@@ -52989,6 +52993,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const S = w.__wbSMC, r = cfg.on ? S.res : null;
       const chip = (k, txt, title, on, extra = "") => `<button type="button" class="fs-ind-btn${on ? "" : " off"}${extra}" data-smc="${k}" title="${title}">${txt}</button>`;
       let h = `<div class="wbs-row">${chip("master", cfg.on ? "● SMC shown" : "○ SMC hidden", "Show / hide every SMC layer on the chart (M)", true, " wbs-master" + (cfg.on ? "" : " off"))}${chip("only", "SMC only", "Hide every other indicator (MAs, SuperTrend, index line, volume, volume profile, A/D · OBV and Deliv · MRS panes, trades, deals) and show just the candles with SMC. Your indicator settings are kept and come back when you turn this off (Shift+M)", cfg.on && cfg.only, " wbs-master" + (cfg.on && cfg.only ? "" : " off"))}</div>
+        <div class="wbs-lbl">Text on chart</div><div class="wbs-row">
+          <button type="button" class="fs-ind-btn${cfg.text !== "all" ? "" : " off"}" data-smc="text" data-v="min" title="Only the SMC status line, swing BOS / CHoCH, entry / stop / target, Buyers B and trade results. Zones and levels by colour — see the key below">Minimal</button>
+          <button type="button" class="fs-ind-btn${cfg.text === "all" ? "" : " off"}" data-smc="text" data-v="all" title="Every label: zone ranges, OB / FVG, HH / HL, premium / discount, strong / weak, sweeps, EQH / EQL, the plan title">All labels</button></div>
+        ${colourKey()}
         <div class="wbs-lbl">Layers</div><div class="wbs-row">${LAYERS.map(([k, t, tip]) => chip(k, t, tip, cfg.layers[k])).join("")}</div>
         <div class="wbs-lbl">Entry</div><div class="wbs-row">
           <button type="button" class="fs-ind-btn${cfg.entry === "limit" ? "" : " off"}" data-smc="entry" data-v="limit" title="A resting buy order at the top of the zone (sell at its bottom for shorts), placed from last week's close">Limit at zone</button>
@@ -53000,6 +53008,23 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden).</div>`;
       h += guide();
       body.innerHTML = h;
+    }
+
+    function colourKey() {
+      const sw = (bg, bd, dash) => `<i style="display:inline-block;width:18px;height:9px;margin-right:6px;vertical-align:-1px;border-radius:2px;background:${bg};border:1.5px ${dash ? "dashed" : "solid"} ${bd}"></i>`;
+      const ln = (c, dash) => `<i style="display:inline-block;width:18px;margin-right:6px;vertical-align:3px;border-top:2px ${dash ? "dashed" : "solid"} ${c}"></i>`;
+      const row = (k, t) => `<div style="white-space:nowrap">${k}${t}</div>`;
+      return `<details class="wbs-card" style="padding:6px 9px"><summary style="margin:0">Colour key</summary>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px;font-size:10px">
+          ${row(sw("rgba(34,197,94,.35)", "#22c55e"), "Demand zone")}${row(sw("rgba(239,68,68,.35)", "#ef4444"), "Supply zone")}
+          ${row(sw("rgba(34,197,94,.13)", "rgba(34,197,94,.55)"), "Bull OB")}${row(sw("rgba(239,68,68,.13)", "rgba(239,68,68,.55)"), "Bear OB")}
+          ${row(sw("rgba(45,212,191,.13)", "rgba(45,212,191,.6)", 1), "Bull FVG")}${row(sw("rgba(251,146,60,.13)", "rgba(251,146,60,.6)", 1), "Bear FVG")}
+          ${row(sw("rgba(34,197,94,.1)", "transparent"), "Discount")}${row(sw("rgba(239,68,68,.1)", "transparent"), "Premium")}
+          ${row(sw("rgba(250,204,21,.18)", "rgba(250,204,21,.5)", 1), "OTE 62–79%")}${row(ln("rgba(203,213,225,.6)", 1), "Equilibrium")}
+          ${row(ln("#22c55e"), "Strong low")}${row(ln("#ef4444"), "Strong high")}
+          ${row(ln("#22c55e", 1), "Weak low")}${row(ln("#ef4444", 1), "Weak high")}
+          ${row(ln("rgba(56,189,248,.8)", 1), "EQH / EQL")}${row(ln("rgba(226,232,240,.9)", 1), "Entry (plan)")}
+        </div><div class="mu" style="margin-top:4px">Solid band = the nearer zone, lighter = the next one.</div></details>`;
     }
 
     function buyersCard(r, bars) {
