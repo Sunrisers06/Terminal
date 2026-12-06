@@ -52392,6 +52392,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
        Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
     const KEY = "gw-smc";
     const LAYERS = [
+      ["zones", "Supply · Demand", "The nearest active zones: DEMAND below price (bullish order blocks / FVGs) and SUPPLY above it (bearish ones), the nearest two per side that do not overlap. Bold band with its price range; 'fresh' = not yet re-tested, 'price inside' = this week's close is in it"],
       ["struct", "BOS · CHoCH", "Swing structure: BOS = close beyond the last swing point in the trend's direction, CHoCH = the first close beyond it against the trend"],
       ["internal", "Internal", "Internal (short-term) structure: dashed i-BOS / i-CHoCH and their order blocks. The confirmation-close entry uses these breaks"],
       ["swings", "HH · HL", "Swing points: HH / HL in an uptrend, LH / LL in a downtrend"],
@@ -52405,7 +52406,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       ["trades", "Past trades", "Every trade the model took on this stock (no look-ahead), coloured by result"],
       ["buyers", "Buyers ▲", "Weeks where the SMC buyers score first reached 4+ (active): trend turn, sell-side sweep, demand defended, displacement, volume. Describes what buyers did — the 500-stock test found it does not predict returns"],
     ];
-    const DEF = { on: false, only: false, card: "off", entry: "limit", sides: "long", layers: { struct: true, internal: false, swings: true, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true } };
+    const DEF = { on: false, only: false, card: "off", entry: "limit", sides: "long", layers: { zones: true, struct: true, internal: false, swings: true, strongweak: true, ob: true, fvg: true, eq: false, sweep: false, pd: true, setup: true, trades: false, buyers: true } };
 
     let cfg = load();
     function load() {
@@ -52420,6 +52421,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       bull: "#22c55e", bear: "#ef4444", ibull: "rgba(134,239,172,.85)", ibear: "rgba(252,165,165,.85)",
       obBull: "rgba(34,197,94,.13)", obBullL: "rgba(34,197,94,.55)", obBear: "rgba(239,68,68,.13)", obBearL: "rgba(239,68,68,.55)",
       fvgBull: "rgba(45,212,191,.13)", fvgBullL: "rgba(45,212,191,.45)", fvgBear: "rgba(251,146,60,.13)", fvgBearL: "rgba(251,146,60,.45)",
+      dem: "rgba(34,197,94,.2)", demL: "#22c55e", sup: "rgba(239,68,68,.2)", supL: "#ef4444",
       prem: "rgba(239,68,68,.055)", disc: "rgba(34,197,94,.055)", eqLine: "rgba(203,213,225,.45)", ote: "rgba(250,204,21,.09)", oteL: "rgba(250,204,21,.5)",
       text: "rgba(226,232,240,.92)", dim: "rgba(148,163,184,.8)", liq: "rgba(56,189,248,.8)", gold: "#facc15",
     };
@@ -52607,6 +52609,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       draw(ctx, st, S.res, bars, base);
     }
 
+    /* supply / demand bands: the engine's nearest active zones per side (r.demand below price, nearest first; r.supply
+       above it) — the nearest one, then the next that does not overlap it, at most `max` a side. Each band is one real
+       zone with its exact range (joining overlapping zones made bands too wide to read); the zones skipped here still
+       show as ordinary OB / FVG boxes */
+    function zonesOf(list, max) {
+      const out = [];
+      for (const z of list || []) {
+        if (out.length >= max) break;
+        if (out.some(q => z.bottom <= q.top && z.top >= q.bottom)) continue;
+        out.push({ top: z.top, bottom: z.bottom, i: z.i, fresh: !!z.fresh, inside: !!z.inside, parts: [z] });
+      }
+      return out;
+    }
+    const zKey = z => z.kind + "|" + z.i + "|" + z.top + "|" + z.bottom;
+
     /* ---------------------------------------------------------------- drawing */
     function draw(ctx, st, r, bars, base, dopt = {}) {
       if (!r) return;
@@ -52670,11 +52687,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
       }
 
+      /* supply / demand: computed first so the OB / FVG boxes they already show are not drawn twice */
+      const ZD = Ly.zones ? zonesOf(r.demand, 2) : [], ZS = Ly.zones ? zonesOf(r.supply, 2) : [];
+      const inZone = new Set([...ZD, ...ZS].flatMap(g => g.parts.map(zKey)));
+
       /* fair value gaps (active, newest per side) */
       if (Ly.fvg) {
         for (const dir of [1, -1]) {
           const list = r.fvgs.filter(g => g.dir === dir && g.filledI == null).slice(-r.opt.keepFVG);
           for (const g of list) {
+            if (inZone.has(zKey({ kind: "FVG", i: g.i, top: g.top, bottom: g.bottom }))) continue;
             const xa = X(g.i) - half;
             if (xa > xR) continue;
             box(Math.max(x0, xa), xR, g.top, g.bottom, dir > 0 ? C.fvgBull : C.fvgBear, dir > 0 ? C.fvgBullL : C.fvgBearL, [3, 3]);
@@ -52691,6 +52713,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           for (const o of list) {
             // an internal block on the same zone as a swing block is the same thing twice
             if (shown.some(q => q.dir === o.dir && q.top >= o.bottom && q.bottom <= o.top && Math.abs(q.i - o.i) <= 2)) continue;
+            if (inZone.has(zKey({ kind: "OB", i: o.i, top: o.top, bottom: o.bottom }))) continue;
             shown.push(o);
             const xa = X(o.i) - half;
             if (xa > xR) continue;
@@ -52701,6 +52724,28 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           }
         }
       }
+
+      /* the supply / demand bands — bold, with their price range */
+      const band = (g, dem, rank) => {
+        const xa = Math.max(x0, X(g.i) - half);
+        if (xa > xR - 4) return;
+        const ya = Y(g.top), yb = Y(g.bottom), h = Math.max(2, yb - ya), col = dem ? C.demL : C.supL;
+        ctx.globalAlpha = rank ? 0.6 : 1;                      // the nearer zone is the stronger one on screen
+        ctx.fillStyle = dem ? C.dem : C.sup; ctx.fillRect(xa, ya, xR - xa, h);
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+        ctx.strokeRect(xa + .75, ya + .75, xR - xa - 1.5, h - 1.5);
+        ctx.fillStyle = col; ctx.fillRect(xa, ya, 3, h);       // a solid edge where the zone was born
+        ctx.globalAlpha = 1;
+        const kinds = [...new Set(g.parts.map(z => z.kind === "OB" && z.scope === "internal" ? "iOB" : z.kind))].join("+");
+        const txt = compact ? (dem ? "D " : "S ") + fmt(g.bottom) + "–" + fmt(g.top)
+          : (g.inside ? (dem ? "PRICE IN DEMAND" : "PRICE IN SUPPLY") : (dem ? "DEMAND" : "SUPPLY")) + "  " + fmt(g.bottom) + " – " + fmt(g.top) + "  · " + kinds + (g.fresh ? " · fresh" : " · tested");
+        // inside the band when it is tall enough, else just outside it (below demand, above supply)
+        const ly = h >= 16 ? (ya + yb) / 2 : dem ? yb + 9 : ya - 9;
+        zoneLabels.push(() => label(txt, xa + 8, ly, dem ? "#04210f" : "#2a0606", { align: "left", size: compact ? 8.5 : 9.5, w: 800, bg: rank ? (dem ? "rgba(74,222,128,.7)" : "rgba(248,113,113,.7)") : (dem ? "#4ade80" : "#f87171"), keep: true }));
+      };
+      const zoneLabels = [];   // drawn last, over the setup / structure labels, so a zone's range is always readable
+      ZS.forEach((g, k) => band(g, false, k));
+      ZD.forEach((g, k) => band(g, true, k));
 
       /* equal highs / lows */
       if (Ly.eq) {
@@ -52806,6 +52851,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         label("Stop " + fmt(stop), lx, ys, C.bear, { align: "right", size: 9, w: 800, bg: "rgba(2,6,23,.8)", keep: true });
         if (!compact) label(title, xa + 4, Math.min(ye, yt, ys) - 9, C.gold, { align: "left", size: 9, w: 800, bg: "rgba(2,6,23,.7)" });
       }
+
+      zoneLabels.forEach(f => f());
 
       /* status line, top-right of the price pane */
       const g = r.range;
@@ -52945,7 +52992,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           ? `Bullish but in premium, and no untouched demand zone below in discount — no setup. Don't chase; wait for a new order block / FVG after the next BOS.`
           : `Bullish, but no active demand zone in discount — wait.`;
       }
-      const dz = r.demand[0], sz = r.supply[0];
+      const zs = (list) => zonesOf(list, 2).map(g => `${g.inside ? "<b class=\"au\">in</b> " : ""}${f(g.bottom)}–${f(g.top)}${g.fresh ? "" : " <span class=\"mu\">tested</span>"}`).join("<br>") || "–";
       const st = r.stats, small = st.long.n + st.short.n < 10;
       const kv = (k, v) => `<div class="wbs-kv"><span>${k}</span><span>${v}</span></div>`;
       const srow = (name, s) => `<div class="wbs-st"><b>${name}</b>${s.n ? `${s.n} trade${s.n > 1 ? "s" : ""} · ${Math.round(s.winRate * 100)} % won · <span class="${s.avgR >= 0 ? "up" : "dn"}">${s.avgR >= 0 ? "+" : ""}${s.avgR.toFixed(2)} R</span> avg · ${s.totalR >= 0 ? "+" : ""}${s.totalR.toFixed(1)} R total` : `<span class="mu">no trades</span>`}</div>`;
@@ -52955,8 +53002,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           ${kv("Last break", lastEv ? `<b class="${lastEv.dir > 0 ? "up" : "dn"}">${lastEv.kind} ${lastEv.dir > 0 ? "↑" : "↓"}</b> ${f(lastEv.lvl)}` : "–")}
           ${kv("Zone", zone)}
           ${g ? kv("Range", `${f(g.bottom)} – ${f(g.top)}`) : ""}
-          ${kv("Demand", dz ? `${dz.kind} ${f(dz.bottom)}–${f(dz.top)}` : "–")}
-          ${kv("Supply", sz ? `${sz.kind} ${f(sz.bottom)}–${f(sz.top)}` : "–")}
+          ${kv("Supply", `<span class="dn">${zs(r.supply)}</span>`)}
+          ${kv("Demand", `<span class="up">${zs(r.demand)}</span>`)}
           <div class="wbs-step">${step}</div>
         </div>
         <div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">Model's past trades here · ${r.opt.entry === "limit" ? "limit" : "confirmation"}</div>
