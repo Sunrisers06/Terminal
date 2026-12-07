@@ -24251,6 +24251,7 @@
                     drawIndexOffset,
                     toY,
                     actualStart,
+                    allRaw,
                     panOffset: pOffset,
                     panFrac
                 };
@@ -40569,7 +40570,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         title="Show / hide the chart-pattern box that appears while hovering the price chart (applies to company card charts too)">🧩
                         Pattern Box: Off</button>
                     <button class="fs-draw-clear" onclick="window.fsClearDrawings()"
-                        title="Clear All Drawings (Delete / Backspace key)">🗑 Clear All</button>
+                        title="Clear this stock's drawings (Delete / Backspace key). Other stocks keep theirs.">🗑 Clear All</button>
+                    <div id="fs-draw-sync" style="margin-top:4px; font-size:9px; text-align:center; color:rgba(235,235,245,0.4);"
+                        title="Drawings are saved per stock in this browser, and to Google Sheets when DRAW_SYNC_URL is set">💾 Drawings saved here</div>
                 </div>
             </div>
 
@@ -45096,8 +45099,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             };
 
             window.fsClearDrawings = function () {
-                window._fsDrawings = [];
-                window._fsQLines = [];
+                /* Clears the drawings of the stock on screen only — the others
+                   are saved and stay. */
+                const _cst = _fsDrawState();
+                const _ctk = _cst ? String(_cst.ticker).toUpperCase() : null;
+                if (_ctk) {
+                    window._fsDrawings = window._fsDrawings.filter(d => d.tk && d.tk !== _ctk);
+                    window._fsQLines = window._fsQLines.filter(q => q.tk && q.tk !== _ctk);
+                    if (window._fsDrawSave) window._fsDrawSave(_ctk);
+                }
                 _fsDrawPending = null;
                 window._fsQTrend.state = 0;
                 window._fsQTrend.p1 = null;
@@ -45127,11 +45137,48 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const i = st.actualStart + (x - st.fractionalShift - st.PP.l) / st.barStep - 0.5 - st.drawIndexOffset;
                 const price = Math.exp(st.logMax - ((y - st.PP.t) / pH) * st.logR);
                 if (!isFinite(i) || !isFinite(price) || price <= 0) return null;
-                return { i, p: price, tk: String(st.ticker).toUpperCase() };
+                const t = _fsIdxToTime(i, st.allRaw);
+                const a = { i, p: price, tk: String(st.ticker).toUpperCase() };
+                if (t != null) { a.t = t; a._k = _fsSeriesKey(st.allRaw); }
+                return a;
+            }
+            /* ── Saved drawings: anchors keep the candle DATE (t, ms) beside the
+               index (i). When the series changes (new week, longer history,
+               re-pull) i is rebuilt from t, so a line stays on its dates. ── */
+            const _FS_WEEK = 7 * 864e5;
+            function _fsSeriesKey(raw) {
+                return raw && raw.length ? raw.length + '|' + raw[0].date.getTime() + '|' + raw[raw.length - 1].date.getTime() : '';
+            }
+            function _fsIdxToTime(i, raw) {
+                if (!raw || !raw.length || !isFinite(i)) return null;
+                const n = raw.length, k = Math.floor(i), f = i - k;
+                if (k < 0) return raw[0].date.getTime() + i * _FS_WEEK;
+                if (k >= n - 1) return raw[n - 1].date.getTime() + (i - (n - 1)) * _FS_WEEK;
+                const t0 = raw[k].date.getTime(), t1 = raw[k + 1].date.getTime();
+                return t0 + f * (t1 - t0);
+            }
+            function _fsTimeToIdx(t, raw) {
+                const n = raw.length;
+                const first = raw[0].date.getTime(), last = raw[n - 1].date.getTime();
+                if (t <= first) return (t - first) / _FS_WEEK;
+                if (t >= last) return (n - 1) + (t - last) / _FS_WEEK;
+                let lo = 0, hi = n - 1;
+                while (hi - lo > 1) { const m = (lo + hi) >> 1; if (raw[m].date.getTime() <= t) lo = m; else hi = m; }
+                const t0 = raw[lo].date.getTime(), t1 = raw[hi].date.getTime();
+                return lo + (t1 > t0 ? (t - t0) / (t1 - t0) : 0);
+            }
+            function _fsFixAnchor(a, st) {
+                if (!a || a.t == null || !st || !st.allRaw || !st.allRaw.length) return;
+                const key = _fsSeriesKey(st.allRaw);
+                if (a._k === key && a.i != null) return;
+                a.i = _fsTimeToIdx(a.t, st.allRaw);
+                a._k = key;
             }
             function _fsAnchorToPt(a, st) {
                 st = st || _fsDrawState();
                 if (!a || !st) return null;
+                _fsFixAnchor(a, st);
+                if (a.i == null || !isFinite(a.i)) return null;
                 return {
                     x: st.PP.l + (a.i - st.actualStart + st.drawIndexOffset + 0.5) * st.barStep + st.fractionalShift,
                     y: st.toY(a.p)
@@ -45167,6 +45214,141 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 return out;
             }
             // Is there anything on the draw canvas worth repainting after a chart redraw?
+            /* ══════════════════════════════════════════════════════
+               SAVED DRAWINGS — per stock, kept after the page is closed
+               • This browser: localStorage 'fsDrawStore_v1'.
+               • Every PC / browser: a Google Apps Script web app writing to a
+                 sheet (FsDrawings.gs). Paste its /exec URL in DRAW_SYNC_URL.
+                 Empty = this browser only.
+               Store: { TICKER: { u: savedAt ms, d: [items] } }; per stock the
+               newer save wins, so a clear on one PC clears it on the other.
+               Anchors are saved as { t: candle date ms, p: price }.
+               Trainer (practice) drawings are not saved.
+            ══════════════════════════════════════════════════════ */
+            (function () {
+                const DRAW_SYNC_URL = 'https://script.google.com/macros/s/AKfycbwuNi8OOHzPOspxRQzg_IGNVYnLliCeKgFi7AgUIFnHt8t6q-UVWemD05wzVS9sGIjX/exec';   // ← paste the Apps Script /exec URL here
+                const LS_KEY = 'fsDrawStore_v1', LS_PEND = 'fsDrawPending_v1';
+                const rd = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+                const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+                let store = rd(LS_KEY), pending = rd(LS_PEND);
+                const statusEl = () => document.getElementById('fs-draw-sync');
+                function status(txt, col) { const el = statusEl(); if (el) { el.textContent = txt; el.style.color = col || 'rgba(235,235,245,0.4)'; } }
+
+                const anc = a => (a && a.t != null) ? { t: Math.round(a.t), p: a.p } : null;
+                function pack(tk) {
+                    const d = [];
+                    for (const x of window._fsDrawings) {
+                        if (x.tk !== tk) continue;
+                        if (x.type === 'hline') d.push({ k: 'h', p: x.p, label: x.label });
+                        else if (x.type === 'trend') { const a1 = anc(x.a1), a2 = anc(x.a2); if (a1 && a2) d.push({ k: 't', a1, a2 }); }
+                    }
+                    for (const q of window._fsQLines) {
+                        if (q.tk !== tk) continue;
+                        const a1 = anc(q.a1), a2 = anc(q.a2);
+                        if (a1 && a2) d.push({ k: 'q', a1, a2, price1: q.price1, price2: q.price2, retPct: q.retPct });
+                    }
+                    return d;
+                }
+                const live = a => ({ t: a.t, p: a.p, i: null });
+                // Replace one stock's in-memory drawings with a stored entry
+                function apply(tk, entry) {
+                    window._fsDrawings = window._fsDrawings.filter(x => x.tk !== tk);
+                    window._fsQLines = window._fsQLines.filter(x => x.tk !== tk);
+                    for (const x of (entry && entry.d) || []) {
+                        if (x.k === 'h') window._fsDrawings.push({ type: 'hline', tk, p: x.p, label: x.label || (+x.p).toFixed(1) });
+                        else if (x.k === 't' && x.a1 && x.a2) window._fsDrawings.push({ type: 'trend', tk, a1: live(x.a1), a2: live(x.a2) });
+                        else if (x.k === 'q' && x.a1 && x.a2) window._fsQLines.push({ tk, a1: live(x.a1), a2: live(x.a2), price1: x.price1, price2: x.price2, retPct: x.retPct });
+                    }
+                }
+                function repaint() {
+                    try { if (document.getElementById('fs-draw-canvas')) _fsPaintDrawings(); } catch (e) { }
+                }
+
+                // Load this browser's copy straight away
+                Object.keys(store).forEach(tk => apply(tk, store[tk]));
+
+                window._fsDrawSave = function (tk) {
+                    if (!tk || window._fsTrainingMode) return;
+                    tk = String(tk).toUpperCase();
+                    const d = pack(tk);
+                    store[tk] = { u: Date.now(), d };
+                    wr(LS_KEY, store);
+                    if (DRAW_SYNC_URL) { pending[tk] = 1; wr(LS_PEND, pending); schedulePush(); status('💾 Saved · syncing…'); }
+                    else status('💾 Saved in this browser');
+                };
+
+                if (!DRAW_SYNC_URL) return;
+
+                let pushT = null, pushing = false, lastPull = 0, pulling = null;
+                function schedulePush(ms) { clearTimeout(pushT); pushT = setTimeout(push, ms == null ? 1500 : ms); }
+                async function call(body) {
+                    const ctrl = new AbortController();
+                    const tid = setTimeout(() => ctrl.abort(), 15000);
+                    try {
+                        const resp = body
+                            ? await fetch(DRAW_SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl.signal, redirect: 'follow' })
+                            : await fetch(DRAW_SYNC_URL + '?action=all&_=' + Date.now(), { signal: ctrl.signal, redirect: 'follow' });
+                        const data = JSON.parse(await resp.text());
+                        if (!data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + resp.status));
+                        return data;
+                    } finally { clearTimeout(tid); }
+                }
+                async function push() {
+                    if (pushing) { schedulePush(800); return; }
+                    const tks = Object.keys(pending);
+                    if (!tks.length) return;
+                    pushing = true;
+                    try {
+                        const items = {};
+                        tks.forEach(tk => { if (store[tk]) items[tk] = store[tk]; });
+                        await call({ action: 'save', items });
+                        tks.forEach(tk => { if (pending[tk]) delete pending[tk]; });
+                        wr(LS_PEND, pending);
+                        status('☁ Synced', '#34d399');
+                    } catch (e) {
+                        status('⚠ Saved here · sync failed, retrying', '#fbbf24');
+                        schedulePush(30000);
+                    } finally { pushing = false; }
+                }
+                async function pull(force) {
+                    if (pulling) return pulling;
+                    if (!force && Date.now() - lastPull < 60000) return;
+                    lastPull = Date.now();
+                    pulling = (async () => {
+                        try {
+                            const data = await call(null);
+                            const remote = data.items || {};
+                            let changed = false;
+                            Object.keys(remote).forEach(tk => {
+                                const r = remote[tk], l = store[tk];
+                                if (!r || !(r.u > 0)) return;
+                                if (!l || r.u > l.u) { store[tk] = r; apply(tk, r); delete pending[tk]; changed = true; }
+                                else if (l.u > r.u) pending[tk] = 1;
+                            });
+                            // saved here but never reached the sheet (first sync, offline edits)
+                            Object.keys(store).forEach(tk => { if (!remote[tk]) pending[tk] = 1; });
+                            wr(LS_KEY, store); wr(LS_PEND, pending);
+                            if (changed) repaint();
+                            if (Object.keys(pending).length) schedulePush(500);
+                            else status('☁ Synced', '#34d399');
+                        } catch (e) {
+                            status('⚠ Offline · saved here', '#fbbf24');
+                        } finally { pulling = null; }
+                    })();
+                    return pulling;
+                }
+                window._fsDrawPull = pull;
+                pull(true);
+                // Pick up drawings made on another PC: when this tab comes back,
+                // and every 2 minutes while it is open.
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') pull(false);
+                    else if (Object.keys(pending).length) push();
+                });
+                window.addEventListener('pagehide', () => { if (Object.keys(pending).length) push(); });
+                setInterval(() => { if (document.visibilityState === 'visible') pull(false); }, 120000);
+            })();
+
             window._fsHasDrawings = function () {
                 return (window._fsDrawings && window._fsDrawings.length) || (window._fsQLines && window._fsQLines.length) ||
                     _fsDrawPending || (window._fsQTrend && window._fsQTrend.p1);
@@ -45475,6 +45657,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                                 tk: a2.tk, a1: p1.a, a2,
                                 price1, price2, retPct
                             });
+                            if (window._fsDrawSave) window._fsDrawSave(a2.tk);
                             window._fsQTrend.state = 0;
                             window._fsQTrend.p1 = null;
                             if (qtBtn) qtBtn.textContent = '📐 Click to Anchor…';
@@ -45490,6 +45673,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         const a = _fsPtToAnchor(x, y);
                         if (!a) return;
                         window._fsDrawings.push({ type: 'hline', tk: a.tk, p: a.p, label: a.p.toFixed(1) });
+                        if (window._fsDrawSave) window._fsDrawSave(a.tk);
                         _fsPaintDrawings();
 
                     } else if (window._fsDrawMode === 'trend') {
@@ -45499,6 +45683,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             _fsDrawPending = { a1: a, x2: null, y2: null };
                         } else {
                             window._fsDrawings.push({ type: 'trend', tk: a.tk, a1: _fsDrawPending.a1, a2: a });
+                            if (window._fsDrawSave) window._fsDrawSave(a.tk);
                             _fsDrawPending = null;
                             _fsPaintDrawings();
                         }
