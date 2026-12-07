@@ -38733,6 +38733,54 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             color: rgba(255, 255, 255, 0.8);
         }
 
+        /* Drawing colours (TradingView-style palette) + selected-line toolbar */
+        .fs-draw-color-row {
+            display: flex; align-items: center; gap: 6px; margin-top: 4px;
+            font-size: 10px; color: rgba(235, 235, 245, 0.55); font-weight: 600;
+        }
+        #fs-draw-color-btn {
+            flex: 1; display: flex; align-items: center; gap: 6px; padding: 5px 7px;
+            border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 7px;
+            background: rgba(118, 118, 128, 0.18); color: rgba(235, 235, 245, 0.75);
+            font-size: 10px; font-weight: 600; cursor: pointer;
+        }
+        .fs-draw-sw {
+            width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: linear-gradient(135deg, #ff5c00 50%, #00ffff 50%);
+        }
+        .fs-pal {
+            position: fixed; z-index: 2147483000; background: #1e222d; border: 1px solid #363a45;
+            border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            display: grid; grid-template-columns: repeat(7, 22px); gap: 6px;
+        }
+        .fs-pal-sw {
+            width: 22px; height: 22px; border-radius: 4px; cursor: pointer; padding: 0;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .fs-pal-sw:hover { transform: scale(1.12); }
+        .fs-pal-sw.on { outline: 2px solid #2962ff; outline-offset: 1px; }
+        .fs-pal-wide {
+            grid-column: span 7; height: 24px; border-radius: 4px; cursor: pointer;
+            border: 1px solid #363a45; background: #2a2e39; color: #d1d4dc;
+            font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .fs-pal-wide.on { outline: 2px solid #2962ff; outline-offset: 1px; }
+        .fs-pal-wide input { width: 22px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+        #fs-draw-seltb {
+            position: absolute; z-index: 30; display: none; align-items: center; gap: 2px;
+            background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 3px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); user-select: none;
+        }
+        #fs-draw-seltb button {
+            height: 28px; min-width: 30px; border: 0; border-radius: 4px; background: transparent;
+            color: #d1d4dc; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        #fs-draw-seltb button:hover { background: #2a2e39; }
+        #fs-draw-seltb .fs-sel-sw { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.3); }
+        #fs-draw-seltb .fs-sel-del:hover { color: #f23645; }
+        #fs-chart-wrapper.fs-draw-hover, #fs-chart-wrapper.fs-draw-hover canvas { cursor: move !important; }
+
         /* Drawing overlay canvas */
         #fs-draw-canvas {
             position: absolute;
@@ -40556,6 +40604,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             title="Horizontal Level">— Level</button>
                         <button id="fs-draw-trend-btn" class="fs-draw-btn" onclick="window.fsDrawMode('trend')"
                             title="Trend Line">↗ Trend</button>
+                        <button id="fs-draw-rect-btn" class="fs-draw-btn" onclick="window.fsDrawMode('rect')"
+                            title="Zone box: click one corner, then the opposite corner">▭ Zone</button>
+                    </div>
+                    <div class="fs-draw-color-row">
+                        <span>Colour</span>
+                        <button id="fs-draw-color-btn" type="button" onclick="window.fsPickNewColor(this)"
+                            title="Colour for new Level / Trend lines. Click a line on the chart to change its own colour or delete it.">
+                            <span class="fs-draw-sw"></span><span class="fs-draw-color-name">Auto</span> ▾</button>
                     </div>
                     <button id="fs-quick-trend-btn" class="fs-draw-btn"
                         style="width:100%; margin-top:4px; font-size:10px; background:rgba(99,179,237,0.10); border-color:rgba(99,179,237,0.35); color:#63b3ed; letter-spacing:0.03em;"
@@ -40570,7 +40626,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         title="Show / hide the chart-pattern box that appears while hovering the price chart (applies to company card charts too)">🧩
                         Pattern Box: Off</button>
                     <button class="fs-draw-clear" onclick="window.fsClearDrawings()"
-                        title="Clear this stock's drawings (Delete / Backspace key). Other stocks keep theirs.">🗑 Clear All</button>
+                        title="Clear this stock's drawings. Other stocks keep theirs. (Delete key removes only a selected line.)">🗑 Clear All</button>
                     <div id="fs-draw-sync" style="margin-top:4px; font-size:9px; text-align:center; color:rgba(235,235,245,0.4);"
                         title="Drawings are saved per stock in this browser, and to Google Sheets when DRAW_SYNC_URL is set">💾 Drawings saved here</div>
                 </div>
@@ -40641,7 +40697,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     style="position: absolute; top: 12px; left: 12px; z-index: 12; display: flex; align-items: flex-start; gap: 8px; pointer-events: none;">
                     
                     <div style="display: flex; flex-direction: column; gap: 6px; pointer-events: auto;">
-                        <!-- Mini Financial Card overlay (Top 2: Quick Trendline | Bottom 2: Clear Drawings) -->
+                        <!-- Mini Financial Card overlay (Top 2: Quick Trendline | NP: Zone tool | EPS: Trend line tool) -->
                         <div id="fs-mini-financial-card"
                             style="position: relative; opacity: 1; display: none; grid-template-columns: repeat(2, 34px); gap: 4px; pointer-events: auto;">
                         </div>
@@ -42278,19 +42334,19 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     drawChartCore(tk, tf, pCv, vCv, loadEl, wrap);
                 }
 
-                // Update mini financial card in full chart (Top 2 blocks: Quick Trendline toggle | Bottom 2 blocks: Clear drawings)
+                // Update mini financial card in full chart (Top 2: Quick Trendline | NP: Zone tool | EPS: Trend line tool)
                 const cardEl = document.getElementById('fs-mini-financial-card');
                 if (cardEl && !skipChrome) {
                     cardEl.onclick = function (e) {
                         const rect = cardEl.getBoundingClientRect();
                         const clickY = e.clientY - rect.top;
-                        if (clickY < rect.height / 2) {
-                            window.fsToggleQuickTrend();
-                        } else {
-                            window.fsClearDrawings();
-                        }
+                        // top 2 blocks (EBIT / SALE): Quick Trendline on / off
+                        // bottom left (NP): Zone tool on / off · bottom right (EPS): Trend tool on / off
+                        // (Clear All is only in the side panel)
+                        if (clickY < rect.height / 2) window.fsToggleQuickTrend();
+                        else window.fsDrawMode(e.clientX - rect.left < rect.width / 2 ? 'rect' : 'trend');
                     };
-                    cardEl.title = "Top 2 blocks: Toggle Quick Trendline | Bottom 2 blocks: Clear Drawings";
+                    cardEl.title = "Top 2 blocks: Quick Trendline on / off | NP: Zone tool on / off | EPS: Trend line tool on / off";
                     cardEl.style.cursor = "pointer";
                     const r = window._fsRowIndex ? window._fsRowIndex().get(tk.toUpperCase()) : null;
                     if (r) {
@@ -42315,8 +42371,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         cardEl.innerHTML = `
                             ${r['EBITDA Performance'] ? `<div class="iscore ${getChipColor('Performance', r['EBITDA Performance'])}" onclick="event.stopPropagation(); window.fsToggleQuickTrend();" title="EBIT - Click to Select/Deselect Quick Trendline" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-start; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">EBIT</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r['EBITDA Performance']))}px; font-weight:800; line-height:1;">${fmtWhole(r['EBITDA Performance'])}</span></div>` : ''}
                             ${r['Revenue Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Revenue Performance'])}" onclick="event.stopPropagation(); window.fsToggleQuickTrend();" title="SALE - Click to Select/Deselect Quick Trendline" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-end; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">SALE</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r['Revenue Performance']))}px; font-weight:800; line-height:1;">${fmtWhole(r['Revenue Performance'])}</span></div>` : ''}
-                            ${r['Net Profit Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Net Profit Performance'])}" onclick="event.stopPropagation(); window.fsClearDrawings();" title="NP - Click to Clear All Drawings" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-start; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">NP</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r['Net Profit Performance']))}px; font-weight:800; line-height:1;">${fmtWhole(r['Net Profit Performance'])}</span></div>` : ''}
-                            ${!isNaN(r._eps) ? `<div class="iscore ${getChipColor('EPS Rank', r._eps)}" onclick="event.stopPropagation(); window.fsClearDrawings();" title="EPS - Click to Clear All Drawings" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-end; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">EPS</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r._eps))}px; font-weight:800; line-height:1;">${fmtWhole(r._eps)}</span></div>` : ''}
+                            ${r['Net Profit Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Net Profit Performance'])}" onclick="event.stopPropagation(); window.fsDrawMode('rect');" title="NP - Click: Zone tool on / off" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-start; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">NP</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r['Net Profit Performance']))}px; font-weight:800; line-height:1;">${fmtWhole(r['Net Profit Performance'])}</span></div>` : ''}
+                            ${!isNaN(r._eps) ? `<div class="iscore ${getChipColor('EPS Rank', r._eps)}" onclick="event.stopPropagation(); window.fsDrawMode('trend');" title="EPS - Click: Trend line tool on / off" style="width:${cw}px; height:${cw}px; min-width:0; padding:3px 4px; box-sizing:border-box; margin:0; justify-content:space-between; align-items:flex-end; overflow:hidden; cursor:pointer;"><span class="iscore-label" style="font-size:${lblFs}px; margin-bottom:0; font-weight:800; line-height:1;">EPS</span><span class="iscore-val" style="font-size:${fsDf(fmtWhole(r._eps))}px; font-weight:800; line-height:1;">${fmtWhole(r._eps)}</span></div>` : ''}
                             ${!isNaN(sRnk) ? `<div class="iscore ${sRnkCls}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: ${srCw}px; height: ${srCw}px; min-width: 0; box-sizing: border-box; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 1.5px solid var(--bg); border-radius: 4px; z-index: 5; box-shadow: 0 1px 3px rgba(0,0,0,0.5); pointer-events: none;" title="${sectorRankTitle(r)}">
                                 <span class="iscore-val" style="font-size: ${srFs}px; line-height: 1; margin: 0; font-weight: 800; color: #ffffff;">${sRnkDisp}</span>
                             </div>` : ''}
@@ -42325,13 +42381,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         /* These ranks are TODAY's. During a replay that is the future
                            (look-ahead), and in a trainer it hints at which company
                            it is — so blank the values. The card stays clickable
-                           (Quick Trendline / Clear Drawings). */
+                           (Quick Trendline / Trend line tool). */
                         const maskFund = !!(window._fsReplay && window._fsReplay.active);
                         cardEl.classList.toggle('fs-mini-masked', maskFund);
                         if (maskFund) {
                             cardEl.querySelectorAll('.iscore-val').forEach(v => { v.textContent = '–'; });
                             cardEl.querySelectorAll('.iscore').forEach(ch => { if (!ch.getAttribute('onclick')) ch.removeAttribute('title'); });
-                            cardEl.title = "Ranks hidden during Replay / Trainers (they are today's values, not as of the replay date). Top: Quick Trendline · Bottom: Clear Drawings";
+                            cardEl.title = "Ranks hidden during Replay / Trainers (they are today's values, not as of the replay date). Top: Quick Trendline · NP: Zone tool · EPS: Trend line tool";
                         }
                     } else {
                         cardEl.style.display = 'none';
@@ -45019,10 +45075,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const hBtn = document.getElementById('fs-draw-hline-btn');
                 const tBtn = document.getElementById('fs-draw-trend-btn');
                 const qtBtn = document.getElementById('fs-quick-trend-btn');
+                const rBtn = document.getElementById('fs-draw-rect-btn');
                 if (window._fsDrawMode === mode) {
                     window._fsDrawMode = null;
+                    _fsDrawPending = null;          // a half-drawn line goes with the tool
                     if (canvas) canvas.classList.remove('drawing');
-                    [hBtn, tBtn, qtBtn].forEach(b => b && b.classList.remove('active'));
+                    [hBtn, tBtn, qtBtn, rBtn].forEach(b => b && b.classList.remove('active'));
                 } else {
                     // Deactivate quick trendline if switching to another mode
                     if (window._fsQTrend.active) {
@@ -45033,9 +45091,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     }
                     window._fsDrawMode = mode;
                     if (canvas) canvas.classList.add('drawing');
-                    [hBtn, tBtn, qtBtn].forEach(b => b && b.classList.remove('active'));
+                    [hBtn, tBtn, qtBtn, rBtn].forEach(b => b && b.classList.remove('active'));
                     if (mode === 'hline' && hBtn) hBtn.classList.add('active');
                     if (mode === 'trend' && tBtn) tBtn.classList.add('active');
+                    if (mode === 'rect' && rBtn) rBtn.classList.add('active');
                 }
                 _fsPaintDrawings();
             };
@@ -45077,7 +45136,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const wasActive = window._fsQTrend.active;
                 // Deactivate other draw modes
                 window._fsDrawMode = null;
-                [hBtn, tBtn].forEach(b => b && b.classList.remove('active'));
+                [hBtn, tBtn, document.getElementById('fs-draw-rect-btn')].forEach(b => b && b.classList.remove('active'));
                 _fsDrawPending = null;
 
                 if (wasActive) {
@@ -45146,6 +45205,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                index (i). When the series changes (new week, longer history,
                re-pull) i is rebuilt from t, so a line stays on its dates. ── */
             const _FS_WEEK = 7 * 864e5;
+            // '#rrggbb' / '#rgb' + alpha → rgba(); anything else is returned as is
+            function _fsAlpha(c, a) {
+                let h = String(c || '').trim();
+                if (/^#[0-9a-f]{3}$/i.test(h)) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+                if (!/^#[0-9a-f]{6}$/i.test(h)) return c;
+                const n = parseInt(h.slice(1), 16);
+                return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+            }
             function _fsSeriesKey(raw) {
                 return raw && raw.length ? raw.length + '|' + raw[0].date.getTime() + '|' + raw[raw.length - 1].date.getTime() : '';
             }
@@ -45196,10 +45263,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (!_fsOwnTk(d, st)) continue;
                     if (d.type === 'hline') {
                         if (!st) continue;
-                        out.push({ type: 'hline', y: st.toY(d.p), label: d.label });
+                        out.push({ type: 'hline', y: st.toY(d.p), label: d.label, ref: d, c: d.c });
                     } else if (d.type === 'trend') {
                         const a = _fsAnchorToPt(d.a1, st), b = _fsAnchorToPt(d.a2, st);
-                        if (a && b) out.push({ type: 'trend', x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+                        if (a && b) out.push({ type: 'trend', x1: a.x, y1: a.y, x2: b.x, y2: b.y, ref: d, c: d.c });
+                    } else if (d.type === 'rect') {
+                        const a = _fsAnchorToPt(d.a1, st), b = _fsAnchorToPt(d.a2, st);
+                        if (a && b) out.push({ type: 'rect', x1: a.x, y1: a.y, x2: b.x, y2: b.y, p1: d.a1.p, p2: d.a2.p, ref: d, c: d.c });
                     }
                 }
                 return out;
@@ -45209,7 +45279,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 for (const q of (window._fsQLines || [])) {
                     if (!_fsOwnTk(q, st)) continue;
                     const a = _fsAnchorToPt(q.a1, st), b = _fsAnchorToPt(q.a2, st);
-                    if (a && b) out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, price1: q.price1, price2: q.price2, retPct: q.retPct });
+                    if (a && b) out.push({ type: 'q', x1: a.x, y1: a.y, x2: b.x, y2: b.y, price1: q.price1, price2: q.price2, retPct: q.retPct, ref: q, c: q.c });
                 }
                 return out;
             }
@@ -45239,13 +45309,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const d = [];
                     for (const x of window._fsDrawings) {
                         if (x.tk !== tk) continue;
-                        if (x.type === 'hline') d.push({ k: 'h', p: x.p, label: x.label });
-                        else if (x.type === 'trend') { const a1 = anc(x.a1), a2 = anc(x.a2); if (a1 && a2) d.push({ k: 't', a1, a2 }); }
+                        if (x.type === 'hline') d.push({ k: 'h', p: x.p, label: x.label, c: x.c });
+                        else if (x.type === 'trend') { const a1 = anc(x.a1), a2 = anc(x.a2); if (a1 && a2) d.push({ k: 't', a1, a2, c: x.c }); }
+                        else if (x.type === 'rect') { const a1 = anc(x.a1), a2 = anc(x.a2); if (a1 && a2) d.push({ k: 'r', a1, a2, c: x.c }); }
                     }
                     for (const q of window._fsQLines) {
                         if (q.tk !== tk) continue;
                         const a1 = anc(q.a1), a2 = anc(q.a2);
-                        if (a1 && a2) d.push({ k: 'q', a1, a2, price1: q.price1, price2: q.price2, retPct: q.retPct });
+                        if (a1 && a2) d.push({ k: 'q', a1, a2, price1: q.price1, price2: q.price2, retPct: q.retPct, c: q.c });
                     }
                     return d;
                 }
@@ -45255,9 +45326,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     window._fsDrawings = window._fsDrawings.filter(x => x.tk !== tk);
                     window._fsQLines = window._fsQLines.filter(x => x.tk !== tk);
                     for (const x of (entry && entry.d) || []) {
-                        if (x.k === 'h') window._fsDrawings.push({ type: 'hline', tk, p: x.p, label: x.label || (+x.p).toFixed(1) });
-                        else if (x.k === 't' && x.a1 && x.a2) window._fsDrawings.push({ type: 'trend', tk, a1: live(x.a1), a2: live(x.a2) });
-                        else if (x.k === 'q' && x.a1 && x.a2) window._fsQLines.push({ tk, a1: live(x.a1), a2: live(x.a2), price1: x.price1, price2: x.price2, retPct: x.retPct });
+                        if (x.k === 'h') window._fsDrawings.push({ type: 'hline', tk, p: x.p, label: x.label || (+x.p).toFixed(1), c: x.c });
+                        else if (x.k === 't' && x.a1 && x.a2) window._fsDrawings.push({ type: 'trend', tk, a1: live(x.a1), a2: live(x.a2), c: x.c });
+                        else if (x.k === 'r' && x.a1 && x.a2) window._fsDrawings.push({ type: 'rect', tk, a1: live(x.a1), a2: live(x.a2), c: x.c });
+                        else if (x.k === 'q' && x.a1 && x.a2) window._fsQLines.push({ tk, a1: live(x.a1), a2: live(x.a2), price1: x.price1, price2: x.price2, retPct: x.retPct, c: x.c });
                     }
                 }
                 function repaint() {
@@ -45369,19 +45441,47 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const _dst = _fsDrawState();
                 if (_dst) { ctx.beginPath(); ctx.rect(0, 0, canvas.width, _dst.PH); ctx.clip(); }
 
+                // ── Zone boxes (drawn first, under the lines) ──
+                for (const z of _fsResolvedDrawings(_dst)) {
+                    if (z.type !== 'rect') continue;
+                    const col = z.c || '#2962FF';
+                    const L = Math.min(z.x1, z.x2), T = Math.min(z.y1, z.y2);
+                    const W = Math.abs(z.x2 - z.x1), H = Math.abs(z.y2 - z.y1);
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = _fsAlpha(col, 0.16);
+                    ctx.fillRect(L, T, W, H);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = col;
+                    ctx.strokeRect(L, T, W, H);
+                    // label: top – bottom price · height %
+                    const hi = Math.max(z.p1, z.p2), lo = Math.min(z.p1, z.p2);
+                    if (W > 40 && lo > 0) {
+                        const f = v => v >= 1000 ? v.toFixed(0) : v.toFixed(1);
+                        const txt = f(hi) + ' – ' + f(lo) + ' · ' + ((hi - lo) / lo * 100).toFixed(1) + '%';
+                        ctx.font = 'bold 10px "Lexend",sans-serif';
+                        ctx.textAlign = 'left';
+                        ctx.textBaseline = 'bottom';
+                        ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
+                        ctx.fillStyle = col;
+                        ctx.fillText(txt, L + 3, T - 3);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+
                 // ── Render standard drawings (hline / trend) ──
                 ctx.setLineDash([5, 4]);
                 ctx.lineWidth = 2.0; // Thicker lines for better visibility
                 for (const d of _fsResolvedDrawings(_dst)) {
                     if (d.type === 'hline') {
-                        ctx.strokeStyle = '#ff5c00'; // Bright neon orange for Levels
+                        const _col = d.c || '#ff5c00'; // default: bright neon orange for Levels
+                        ctx.strokeStyle = _col;
                         ctx.beginPath();
                         ctx.moveTo(0, d.y);
                         ctx.lineTo(canvas.width, d.y);
                         ctx.stroke();
                         ctx.setLineDash([]);
                         ctx.font = 'bold 10px monospace';
-                        ctx.fillStyle = '#ff5c00';
+                        ctx.fillStyle = _col;
 
                         // Add high contrast text outline/shadow for label readability
                         ctx.shadowColor = '#000000';
@@ -45392,13 +45492,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                         ctx.setLineDash([5, 4]);
                     } else if (d.type === 'trend') {
-                        ctx.strokeStyle = '#00ffff'; // Bright electric cyan for Trends
+                        const _col = d.c || '#00ffff'; // default: bright electric cyan for Trends
+                        ctx.strokeStyle = _col;
                         ctx.setLineDash([]);
                         ctx.beginPath();
                         ctx.moveTo(d.x1, d.y1);
                         ctx.lineTo(d.x2, d.y2);
                         ctx.stroke();
-                        ctx.strokeStyle = 'rgba(0, 255, 255, 0.35)'; // Cyan extension line
+                        ctx.strokeStyle = _fsAlpha(_col, 0.35); // extension line
                         ctx.setLineDash([3, 6]);
                         const dx = d.x2 - d.x1, dy = d.y2 - d.y1;
                         if (dx !== 0) {
@@ -45419,7 +45520,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const isUp = ql.retPct >= 0;
                     const neonGreen = '#00ff88';
                     const neonRed = '#ff3355';
-                    const lineColor = isUp ? neonGreen : neonRed;
+                    const lineColor = ql.c || (isUp ? neonGreen : neonRed);
                     const glowColor = isUp ? 'rgba(0,255,136,0.45)' : 'rgba(255,51,85,0.45)';
                     const glowColorSoft = isUp ? 'rgba(0,255,136,0.15)' : 'rgba(255,51,85,0.15)';
 
@@ -45446,7 +45547,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     // ── Extended projection line (bright dashed) ──
                     const dx = ql.x2 - ql.x1, dy = ql.y2 - ql.y1;
                     if (Math.abs(dx) > 0.5) {
-                        ctx.strokeStyle = isUp ? 'rgba(0,255,136,0.35)' : 'rgba(255,51,85,0.35)';
+                        ctx.strokeStyle = _fsAlpha(lineColor, 0.35);
                         ctx.lineWidth = 1.5;
                         ctx.setLineDash([6, 4]);
                         const extX = ql.x2 > ql.x1 ? canvas.width : 0;
@@ -45600,14 +45701,45 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                 // Draw in-progress standard trend line
                 const _dp1 = _fsDrawPending && _fsDrawPending.x2 != null ? _fsAnchorToPt(_fsDrawPending.a1, _dst) : null;
-                if (_dp1) {
-                    ctx.strokeStyle = 'rgba(0, 255, 255, 0.60)';
+                if (_dp1 && window._fsDrawMode === 'rect') {
+                    const col = window._fsNewColor || '#2962FF';
+                    const L = Math.min(_dp1.x, _fsDrawPending.x2), T = Math.min(_dp1.y, _fsDrawPending.y2);
+                    const W = Math.abs(_fsDrawPending.x2 - _dp1.x), H = Math.abs(_fsDrawPending.y2 - _dp1.y);
+                    ctx.fillStyle = _fsAlpha(col, 0.12);
+                    ctx.fillRect(L, T, W, H);
+                    ctx.strokeStyle = _fsAlpha(col, 0.7);
+                    ctx.setLineDash([4, 4]);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(L, T, W, H);
+                    ctx.setLineDash([]);
+                } else if (_dp1) {
+                    ctx.strokeStyle = _fsAlpha(window._fsNewColor || '#00ffff', 0.6);
                     ctx.setLineDash([4, 4]);
                     ctx.lineWidth = 1.5;
                     ctx.beginPath();
                     ctx.moveTo(_dp1.x, _dp1.y);
                     ctx.lineTo(_fsDrawPending.x2, _fsDrawPending.y2);
                     ctx.stroke();
+                }
+
+                // ── Selected drawing: anchor handles ──
+                if (window._fsSel) {
+                    const all = _fsResolvedDrawings(_dst).concat(_fsResolvedQLines(_dst));
+                    const it = all.find(o => o.ref === window._fsSel);
+                    if (!it) {
+                        if (window._fsDrawSelClear) window._fsDrawSelClear(true);
+                    } else {
+                        const col = it.c || (it.type === 'hline' ? '#ff5c00' : it.type === 'trend' ? '#00ffff' : it.type === 'rect' ? '#2962FF' : (it.retPct >= 0 ? '#00ff88' : '#ff3355'));
+                        const pts = it.type === 'hline' ? [[canvas.width / 2, it.y]]
+                            : it.type === 'rect' ? [[it.x1, it.y1], [it.x2, it.y2], [it.x1, it.y2], [it.x2, it.y1]]
+                            : [[it.x1, it.y1], [it.x2, it.y2]];
+                        ctx.setLineDash([]);
+                        for (const [hx, hy] of pts) {
+                            ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
+                            ctx.fillStyle = '#131722'; ctx.fill();
+                            ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
+                        }
+                    }
                 }
                 ctx.restore();
             }
@@ -45672,17 +45804,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (window._fsDrawMode === 'hline') {
                         const a = _fsPtToAnchor(x, y);
                         if (!a) return;
-                        window._fsDrawings.push({ type: 'hline', tk: a.tk, p: a.p, label: a.p.toFixed(1) });
+                        window._fsDrawings.push({ type: 'hline', tk: a.tk, p: a.p, label: a.p.toFixed(1), c: window._fsNewColor || undefined });
                         if (window._fsDrawSave) window._fsDrawSave(a.tk);
                         _fsPaintDrawings();
 
-                    } else if (window._fsDrawMode === 'trend') {
+                    } else if (window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect') {
                         const a = _fsPtToAnchor(x, y);
                         if (!a) return;
                         if (!_fsDrawPending) {
                             _fsDrawPending = { a1: a, x2: null, y2: null };
                         } else {
-                            window._fsDrawings.push({ type: 'trend', tk: a.tk, a1: _fsDrawPending.a1, a2: a });
+                            window._fsDrawings.push({ type: window._fsDrawMode, tk: a.tk, a1: _fsDrawPending.a1, a2: a, c: window._fsNewColor || undefined });
                             if (window._fsDrawSave) window._fsDrawSave(a.tk);
                             _fsDrawPending = null;
                             _fsPaintDrawings();
@@ -45720,7 +45852,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 function onPreviewMove(e) {
                     let needsPaint = false;
                     const coords = _getCoords(e);
-                    if (_fsDrawPending && window._fsDrawMode === 'trend') {
+                    if (_fsDrawPending && (window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect')) {
                         _fsDrawPending.x2 = coords.mx;
                         _fsDrawPending.y2 = coords.my;
                         needsPaint = true;
@@ -45749,8 +45881,306 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     canvas.classList.remove('drawing');
                     document.getElementById('fs-draw-hline-btn')?.classList.remove('active');
                     document.getElementById('fs-draw-trend-btn')?.classList.remove('active');
+                    document.getElementById('fs-draw-rect-btn')?.classList.remove('active');
                     _fsPaintDrawings();
                 });
+            })();
+
+            /* ══════════════════════════════════════════════════════
+               DRAWING COLOURS + SELECT / DELETE ONE LINE (TradingView style)
+               • Sidebar "Colour": colour for new Level / Trend lines
+                 (Auto = orange levels, cyan trends). Remembered per browser.
+               • Drag a line to adjust it: an end handle moves that end, the
+                 body moves the whole line, a Level moves up / down.
+               • Click a line on the chart (no draw tool on) → it is selected
+                 (handles) and a small toolbar shows: colour · 🗑 delete.
+                 Delete / Backspace removes the selected line; Esc deselects.
+               Colour changes and deletes are saved + synced like new lines.
+            ══════════════════════════════════════════════════════ */
+            (function () {
+                const PALETTE = ['#F23645', '#FF9800', '#FFEB3B', '#4CAF50', '#089981', '#00BCD4', '#2962FF',
+                    '#673AB7', '#9C27B0', '#E91E63', '#ff5c00', '#00ffff', '#FFFFFF', '#787B86'];
+                const wrapper = document.getElementById('fs-chart-wrapper');
+                const drawCv = document.getElementById('fs-draw-canvas');
+                if (!wrapper || !drawCv) return;
+                window._fsSel = null;
+
+                // ── palette pop-up ──
+                let pal = null, palOwner = null;
+                function closePal() { if (pal) { pal.remove(); pal = null; palOwner = null; } }
+                function openPal(ownerEl, cur, allowAuto, onPick) {
+                    if (pal && palOwner === ownerEl) { closePal(); return; }
+                    closePal();
+                    pal = document.createElement('div');
+                    pal.className = 'fs-pal';
+                    palOwner = ownerEl;
+                    const curU = (cur || '').toUpperCase();
+                    if (allowAuto) {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'fs-pal-wide' + (cur ? '' : ' on');
+                        b.innerHTML = '<span class="fs-draw-sw"></span>Auto (orange level · cyan trend · blue zone)';
+                        b.onclick = () => { onPick(null); closePal(); };
+                        pal.appendChild(b);
+                    }
+                    PALETTE.forEach(c => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'fs-pal-sw' + (c.toUpperCase() === curU ? ' on' : '');
+                        b.style.background = c;
+                        b.title = c;
+                        b.onclick = () => { onPick(c); closePal(); };
+                        pal.appendChild(b);
+                    });
+                    const custom = document.createElement('label');
+                    const inPal = cur && PALETTE.some(c => c.toUpperCase() === curU);
+                    custom.className = 'fs-pal-wide' + (cur && !inPal ? ' on' : '');
+                    custom.innerHTML = '+ Custom colour <input type="color">';
+                    const inp = custom.querySelector('input');
+                    inp.value = /^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#2962ff';
+                    inp.addEventListener('input', () => onPick(inp.value));
+                    inp.addEventListener('change', () => { onPick(inp.value); closePal(); });
+                    pal.appendChild(custom);
+                    ['mousedown', 'pointerdown', 'touchstart', 'click'].forEach(ev => pal.addEventListener(ev, e => e.stopPropagation()));
+                    (document.getElementById('fs-chart-modal') || document.body).appendChild(pal);
+                    const r = ownerEl.getBoundingClientRect(), pr = pal.getBoundingClientRect();
+                    let left = r.left, top = r.bottom + 6;
+                    if (left + pr.width > window.innerWidth - 6) left = window.innerWidth - pr.width - 6;
+                    if (top + pr.height > window.innerHeight - 6) top = r.top - pr.height - 6;
+                    pal.style.left = Math.max(6, left) + 'px';
+                    pal.style.top = Math.max(6, top) + 'px';
+                }
+                document.addEventListener('pointerdown', e => {
+                    if (pal && !pal.contains(e.target) && !(palOwner && palOwner.contains(e.target))) closePal();
+                }, true);
+
+                // ── colour for new lines (sidebar) ──
+                function showNewColor() {
+                    const btn = document.getElementById('fs-draw-color-btn');
+                    if (!btn) return;
+                    const c = window._fsNewColor;
+                    const sw = btn.querySelector('.fs-draw-sw'), nm = btn.querySelector('.fs-draw-color-name');
+                    if (sw) sw.style.background = c || '';
+                    if (nm) nm.textContent = c ? c.toUpperCase() : 'Auto';
+                }
+                try { window._fsNewColor = localStorage.getItem('fsDrawColor') || null; } catch (e) { window._fsNewColor = null; }
+                showNewColor();
+                window.fsPickNewColor = function (btn) {
+                    openPal(btn, window._fsNewColor, true, c => {
+                        window._fsNewColor = c || null;
+                        try { c ? localStorage.setItem('fsDrawColor', c) : localStorage.removeItem('fsDrawColor'); } catch (e) { }
+                        showNewColor();
+                    });
+                };
+
+                // ── selected-line toolbar ──
+                const tb = document.createElement('div');
+                tb.id = 'fs-draw-seltb';
+                tb.innerHTML = '<button type="button" class="fs-sel-color" title="Line colour"><span class="fs-sel-sw"></span></button>' +
+                    '<button type="button" class="fs-sel-del" title="Delete this line (Delete key)">🗑</button>';
+                wrapper.appendChild(tb);
+                ['mousedown', 'pointerdown', 'touchstart', 'click', 'dblclick'].forEach(ev => tb.addEventListener(ev, e => e.stopPropagation()));
+                const tbSw = tb.querySelector('.fs-sel-sw');
+                const defCol = d => d.c || (d.type === 'hline' ? '#ff5c00' : d.type === 'trend' ? '#00ffff' : d.type === 'rect' ? '#2962FF' : (d.retPct >= 0 ? '#00ff88' : '#ff3355'));
+                tb.querySelector('.fs-sel-color').onclick = function () {
+                    const d = window._fsSel;
+                    if (!d) return;
+                    openPal(this, d.c || null, false, c => {
+                        if (window._fsSel !== d) return;
+                        d.c = c;
+                        tbSw.style.background = defCol(d);
+                        if (window._fsDrawSave) window._fsDrawSave(d.tk);
+                        _fsPaintDrawings();
+                    });
+                };
+                tb.querySelector('.fs-sel-del').onclick = () => { window._fsDrawDeleteSel(); };
+
+                function select(d, x, y) {
+                    window._fsSel = d;
+                    tbSw.style.background = defCol(d);
+                    tb.style.display = 'flex';
+                    const w = tb.offsetWidth || 70, h = tb.offsetHeight || 34;
+                    let left = x - w / 2, top = y - h - 14;
+                    if (top < 4) top = y + 14;
+                    left = Math.max(4, Math.min(wrapper.clientWidth - w - 4, left));
+                    tb.style.left = left + 'px';
+                    tb.style.top = top + 'px';
+                    _fsPaintDrawings();
+                }
+                // returns true when something was selected
+                window._fsDrawSelClear = function (noPaint) {
+                    const had = !!window._fsSel;
+                    window._fsSel = null;
+                    tb.style.display = 'none';
+                    closePal();
+                    if (had && !noPaint) _fsPaintDrawings();
+                    return had;
+                };
+                // returns true when a selected line was deleted
+                window._fsDrawDeleteSel = function () {
+                    const d = window._fsSel;
+                    if (!d) return false;
+                    window._fsDrawings = window._fsDrawings.filter(x => x !== d);
+                    window._fsQLines = window._fsQLines.filter(x => x !== d);
+                    window._fsDrawSelClear(true);
+                    if (window._fsDrawSave) window._fsDrawSave(d.tk);
+                    _fsPaintDrawings();
+                    return true;
+                };
+
+                // ── hit test: nearest line within 7 px ──
+                function segDist(px, py, x1, y1, x2, y2) {
+                    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+                    let t = L ? ((px - x1) * dx + (py - y1) * dy) / L : 0;
+                    t = Math.max(0, Math.min(1, t));
+                    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+                }
+                // nearest line within 7 px; an end handle (9 px) wins → { ref, handle: 'a1' | 'a2' | null }
+                function pick(x, y) {
+                    const st = _fsDrawState();
+                    const pCv = document.getElementById('fs-chart-pcv');
+                    if (!st || !pCv || pCv.offsetParent === null || y > st.PH) return null;
+                    let best = null, bestD = 7;
+                    const items = _fsResolvedDrawings(st).concat(_fsResolvedQLines(st));
+                    for (const it of items) {
+                        let dd, handle = null, inside = false;
+                        if (it.type === 'hline') dd = Math.abs(y - it.y);
+                        else if (it.type === 'rect') {
+                            // corners: a1, a2 and the two mixed ones (c3 = a1's date / a2's price, c4 = a2's date / a1's price)
+                            const cs = [['a1', it.x1, it.y1], ['a2', it.x2, it.y2], ['c3', it.x1, it.y2], ['c4', it.x2, it.y1]];
+                            let hc = null, hd = 9;
+                            for (const [k, cx, cy] of cs) { const q = Math.hypot(x - cx, y - cy); if (q <= hd) { hd = q; hc = k; } }
+                            if (hc) { dd = 0; handle = hc; }
+                            else {
+                                const L = Math.min(it.x1, it.x2), R = Math.max(it.x1, it.x2), T = Math.min(it.y1, it.y2), B = Math.max(it.y1, it.y2);
+                                dd = Math.min(segDist(x, y, L, T, R, T), segDist(x, y, L, B, R, B), segDist(x, y, L, T, L, B), segDist(x, y, R, T, R, B));
+                                if (dd > 7 && x >= L && x <= R && y >= T && y <= B) { dd = 6.99; inside = true; }   // inside: lowest priority
+                            }
+                        }
+                        else {
+                            const d1 = Math.hypot(x - it.x1, y - it.y1), d2 = Math.hypot(x - it.x2, y - it.y2);
+                            if (d1 <= 9 && d1 <= d2) { dd = 0; handle = 'a1'; }
+                            else if (d2 <= 9) { dd = 0; handle = 'a2'; }
+                            else dd = segDist(x, y, it.x1, it.y1, it.x2, it.y2);
+                        }
+                        if (dd <= bestD) { bestD = dd; best = { ref: it.ref, handle, inside }; }
+                    }
+                    return best;
+                }
+                function hitTest(x, y) { const h = pick(x, y); return h ? h.ref : null; }
+                const drawing = () => !!(window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active));
+                const coords = e => window._getRotatedCoords ? window._getRotatedCoords(e, drawCv) : (() => {
+                    const r = drawCv.getBoundingClientRect();
+                    return { mx: e.clientX - r.left, my: e.clientY - r.top };
+                })();
+
+                let downX = 0, downY = 0, drag = null, swallowClick = false, dragRaf = 0;
+                /* ── Drag to adjust (TradingView style) ──
+                   Press on a line and drag: an end handle moves that end, the
+                   line's body moves the whole line (same dates offset, same %
+                   price shift), a Level moves up / down. The chart does not pan
+                   while a line is held. Saved + synced on release. */
+                const isQ = d => window._fsQLines.indexOf(d) >= 0;
+                const copyA = a => a ? { i: a.i, p: a.p, t: a.t, _k: a._k } : a;
+                wrapper.addEventListener('pointerdown', e => {      // the chart cancels mousedown, so pointer events
+                    downX = e.clientX; downY = e.clientY;
+                    if (drawing() || tb.contains(e.target) || (pal && pal.contains(e.target)) || e.button > 0) return;
+                    const c = coords(e);
+                    const h = pick(c.mx, c.my);
+                    if (!h) return;
+                    if (h.inside && window._fsSel !== h.ref) return;   // inside a zone that is not selected: let the chart pan
+                    const a0 = _fsPtToAnchor(c.mx, c.my);
+                    if (!a0) return;
+                    e.stopPropagation();                            // no chart pan
+                    e.preventDefault();
+                    const d = h.ref;
+                    drag = { d, handle: h.handle, a0, moved: false, x0: e.clientX, y0: e.clientY, id: e.pointerId,
+                             o: { a1: copyA(d.a1), a2: copyA(d.a2) } };
+                    try { wrapper.setPointerCapture(e.pointerId); } catch (err) { }
+                }, true);
+                wrapper.addEventListener('pointermove', e => {
+                    if (!drag || e.pointerId !== drag.id) return;
+                    e.stopPropagation();
+                    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 3) return;
+                    drag.moved = true;
+                    tb.style.display = 'none';
+                    closePal();
+                    const c = coords(e);
+                    const a = _fsPtToAnchor(c.mx, c.my);
+                    if (!a) return;
+                    const d = drag.d, o = drag.o;
+                    if (d.type === 'hline') {
+                        d.p = a.p;
+                        d.label = a.p.toFixed(1);
+                    } else if (drag.handle === 'c3') {        // zone corner: a1's date + a2's price
+                        d.a1 = { i: a.i, p: d.a1.p, t: a.t, _k: a._k };
+                        d.a2 = Object.assign({}, d.a2, { p: a.p });
+                    } else if (drag.handle === 'c4') {        // zone corner: a2's date + a1's price
+                        d.a2 = { i: a.i, p: d.a2.p, t: a.t, _k: a._k };
+                        d.a1 = Object.assign({}, d.a1, { p: a.p });
+                    } else if (drag.handle) {
+                        d[drag.handle] = { i: a.i, p: a.p, t: a.t, _k: a._k };
+                    } else if (o.a1 && o.a2 && o.a1.i != null && o.a2.i != null) {
+                        const st = _fsDrawState(), raw = st && st.allRaw;
+                        const di = a.i - drag.a0.i, r = a.p / drag.a0.p;
+                        ['a1', 'a2'].forEach(k => {
+                            const i = o[k].i + di, t = _fsIdxToTime(i, raw);
+                            d[k] = { i, p: o[k].p * r };
+                            if (t != null) { d[k].t = t; d[k]._k = _fsSeriesKey(raw); }
+                        });
+                    }
+                    if (isQ(d) && d.a1 && d.a2) {
+                        d.price1 = d.a1.p; d.price2 = d.a2.p;
+                        d.retPct = d.price1 > 0 ? (d.price2 - d.price1) / d.price1 * 100 : 0;
+                    }
+                    window._fsSel = d;
+                    if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; _fsPaintDrawings(); });
+                }, true);
+                function endDrag(e) {
+                    if (!drag || (e && e.pointerId !== drag.id)) return;
+                    const g = drag;
+                    drag = null;
+                    try { wrapper.releasePointerCapture(g.id); } catch (err) { }
+                    if (!g.moved) return;                           // a plain click: the click handler selects
+                    swallowClick = true;
+                    setTimeout(() => { swallowClick = false; }, 400);
+                    if (window._fsDrawSave) window._fsDrawSave(g.d.tk);
+                    const c = e ? coords(e) : { mx: 0, my: 0 };
+                    select(g.d, c.mx, c.my);
+                }
+                wrapper.addEventListener('pointerup', endDrag, true);
+                wrapper.addEventListener('pointercancel', endDrag, true);
+                wrapper.addEventListener('click', e => {
+                    if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); return; }
+                    if (drawing() || tb.contains(e.target)) return;
+                    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) return;   // that was a drag (pan)
+                    const c = coords(e);
+                    const d = hitTest(c.mx, c.my);
+                    if (d) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        select(d, c.mx, c.my);
+                    } else if (window._fsSel) {
+                        window._fsDrawSelClear();
+                    }
+                }, true);
+                // pointer cursor over a line
+                let hoverRaf = 0, lastMove = null;
+                wrapper.addEventListener('mousemove', e => {
+                    lastMove = e;
+                    if (hoverRaf) return;
+                    hoverRaf = requestAnimationFrame(() => {
+                        hoverRaf = 0;
+                        const ev = lastMove;
+                        let on = false;
+                        if (!drag && !drawing() && !ev.buttons && (window._fsDrawings.length || window._fsQLines.length)) {
+                            const c = coords(ev), h = pick(c.mx, c.my);
+                            on = !!h && (!h.inside || window._fsSel === h.ref);
+                        }
+                        wrapper.classList.toggle('fs-draw-hover', !!on);
+                    });
+                }, { passive: true });
+                wrapper.addEventListener('mouseleave', () => wrapper.classList.remove('fs-draw-hover'));
             })();
 
             let fsResizeTimer = null;
@@ -46627,13 +47057,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
 
                 if (e.key === 'Escape') {
+                    if (window._fsDrawSelClear && window._fsDrawSelClear()) return;   // first Esc: deselect the line
                     window.closeFullScreenChart();
                     return;
                 }
 
                 if (e.key === 'Delete' || e.key === 'Backspace') {
                     e.preventDefault();
-                    window.fsClearDrawings();
+                    // deletes the selected line only; clearing all is the side-panel 🗑 Clear All button
+                    if (window._fsDrawDeleteSel) window._fsDrawDeleteSel();
                     return;
                 }
 
