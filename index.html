@@ -38889,6 +38889,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             transition: opacity .1s ease;
         }
 
+        /* Date range pill while panning: turned off (not wanted) */
+        #fs-pan-ui .fsp-range {
+            display: none !important;
+        }
+
         #fs-pan-ui .fsp-latest {
             position: absolute;
             width: 30px;
