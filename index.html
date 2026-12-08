@@ -11801,6 +11801,9 @@
         let allNewsData = [], filteredNewsData = [], currentNewsLimit = 100;
         let allInsightsData = [], filteredInsightsData = [], currentInsightsLimit = 100;
         let allNseNewsData = [], filteredNseNewsData = [], currentNseNewsLimit = 100;
+        /* An announcement's lowercase search text (ticker, title, summary) is built the first time a search needs it,
+           not at load, so ~114,000 copies are not held in memory unless announcements are searched. */
+        function _nseSearchLow(n) { return n._searchLow || (n._searchLow = [n.ticker, n.title, n.summary].join(' ').toLowerCase()); }
 
         /* ── Exact company filter for the three news panes ──
            Used while a company card is selected (the "📰 Name ×" chip). The
@@ -11918,7 +11921,7 @@
                 });
                 filteredNseNewsData = allNseNewsData.filter(n => {
                     if (matchers.length && exactTick(n)) return true;
-                    const searchText = n._searchLow || '';
+                    const searchText = _nseSearchLow(n);
                     return orGroups.some(tokens => tokens.every(tok => searchText.includes(tok)));
                 });
             }
@@ -12209,7 +12212,6 @@
                         _searchLow: ''
                     };
                 }).filter(r => (r.title || r.summary) && r.timestamp > 0)
-                    .map(r => ({ ...r, _searchLow: [r.ticker, r.title, r.summary].join(' ').toLowerCase() }))
                     .sort((a, b) => b.timestamp - a.timestamp);
                 filterBothNews();
             } catch (e) {
@@ -12444,7 +12446,7 @@
                 } else {
                     const toks = tokenize(q);
                     filteredNseNewsData = allNseNewsData.filter(n => {
-                        const searchText = n._searchLow || '';
+                        const searchText = _nseSearchLow(n);
                         return toks.every(tok => searchText.includes(tok));
                     });
                 }
