@@ -9,7 +9,7 @@
    "status": "notfound"
   },
   "ABHISHEK": {
-   "fetched": "2026-12-05T23:15:29+00:00",
+   "fetched": "2026-12-08T01:50:40+00:00",
    "last": "2026-11-16",
    "name": "Abhishek Corporation Limited",
    "status": "ok",
@@ -48,14 +48,14 @@
    "status": "notfound"
   },
   "AIFL": {
-   "fetched": "2026-12-05T23:15:30+00:00",
+   "fetched": "2026-12-08T01:50:40+00:00",
    "last": "2026-11-16",
    "name": "Ashapura Intimates Fashion Limited",
    "status": "ok",
    "symbol": "AIFL.BO"
   },
   "AJRINFRA": {
-   "fetched": "2026-12-05T23:15:30+00:00",
+   "fetched": "2026-12-08T01:50:41+00:00",
    "last": "2026-11-16",
    "name": "AJR Infra and Tolling Limited",
    "status": "ok",
@@ -70,7 +70,7 @@
    "status": "notfound"
   },
   "ALPSINDUS": {
-   "fetched": "2026-12-04T20:41:37+00:00",
+   "fetched": "2026-12-08T01:50:41+00:00",
    "last": "2026-11-30",
    "name": "Alps Industries Limited",
    "status": "ok",
@@ -113,7 +113,7 @@
    "status": "notfound"
   },
   "ARCOTECH": {
-   "fetched": "2026-12-05T23:15:31+00:00",
+   "fetched": "2026-12-08T01:50:42+00:00",
    "last": "2026-11-16",
    "name": "Arcotech Limited",
    "status": "ok",
@@ -128,7 +128,7 @@
    "status": "notfound"
   },
   "ARSSINFRA": {
-   "fetched": "2026-12-04T20:41:38+00:00",
+   "fetched": "2026-12-08T01:50:42+00:00",
    "last": "2026-11-30",
    "name": "ARSS Infrastructure Projects Limited",
    "status": "ok",
@@ -151,7 +151,7 @@
    "status": "notfound"
   },
   "ASIL": {
-   "fetched": "2026-12-05T23:15:31+00:00",
+   "fetched": "2026-12-08T01:50:43+00:00",
    "last": "2026-11-16",
    "name": "Amit Spinning Industries Limited",
    "status": "ok",
@@ -162,14 +162,14 @@
    "status": "notfound"
   },
   "ATCOM": {
-   "fetched": "2026-12-05T23:15:31+00:00",
+   "fetched": "2026-12-08T01:50:43+00:00",
    "last": "2026-08-31",
    "name": "Atcom Technologies Ltd",
    "status": "ok",
    "symbol": "ATCOM.NS"
   },
   "AURIGROW": {
-   "fetched": "2026-12-04T20:41:39+00:00",
+   "fetched": "2026-12-08T01:50:44+00:00",
    "last": "2026-11-30",
    "name": "Auri Grow India Limited",
    "status": "ok",
@@ -180,7 +180,7 @@
    "status": "notfound"
   },
   "AVAILFC": {
-   "fetched": "2026-12-05T23:15:32+00:00",
+   "fetched": "2026-12-08T01:50:44+00:00",
    "last": "2026-06-01",
    "name": "Available Finance Limited",
    "status": "ok",
@@ -219,8 +219,8 @@
    "status": "notfound"
   },
   "BCP": {
-   "fetched": "2026-12-04T20:41:40+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:50:44+00:00",
+   "last": "2026-12-07",
    "name": "B.C. Power Controls Limited",
    "status": "ok",
    "symbol": "BCP.BO"
@@ -234,7 +234,7 @@
    "status": "notfound"
   },
   "BHARATIDIL": {
-   "fetched": "2026-12-05T23:15:32+00:00",
+   "fetched": "2026-12-08T01:50:45+00:00",
    "last": "2026-11-16",
    "name": "Bharati Defence And Infrastructure Limited",
    "status": "ok",
@@ -249,14 +249,14 @@
    "status": "notfound"
   },
   "BKMINDST": {
-   "fetched": "2026-12-04T20:41:41+00:00",
+   "fetched": "2026-12-08T01:50:45+00:00",
    "last": "2026-11-30",
    "name": "BKM Industries Limited",
    "status": "ok",
    "symbol": "BKMINDST.NS"
   },
   "BLUEBLENDS": {
-   "fetched": "2026-12-05T23:15:33+00:00",
+   "fetched": "2026-12-08T01:50:46+00:00",
    "last": "2026-11-16",
    "name": "Blue Blends (India) Limited",
    "status": "ok",
@@ -283,7 +283,7 @@
    "status": "notfound"
   },
   "CANDC": {
-   "fetched": "2026-12-05T23:15:33+00:00",
+   "fetched": "2026-12-08T01:50:46+00:00",
    "last": "2026-11-16",
    "name": "C & C Constructions Limited",
    "status": "ok",
@@ -306,7 +306,7 @@
    "status": "notfound"
   },
   "CIGNITITEC": {
-   "fetched": "2026-12-05T20:20:35+00:00",
+   "fetched": "2026-12-08T01:50:47+00:00",
    "last": "2026-05-11",
    "name": "Cigniti Technologies Limited",
    "status": "ok",
@@ -317,7 +317,7 @@
    "status": "notfound"
   },
   "CMMIPL": {
-   "fetched": "2026-12-04T20:41:43+00:00",
+   "fetched": "2026-12-08T01:50:47+00:00",
    "last": "2026-11-30",
    "name": "CMM Infraprojects Limited",
    "status": "ok",
@@ -368,14 +368,14 @@
    "status": "notfound"
   },
   "DHARSUGAR": {
-   "fetched": "2026-12-05T23:15:34+00:00",
+   "fetched": "2026-12-08T01:50:47+00:00",
    "last": "2026-11-16",
    "name": "Dharani Sugars and Chemicals Limited",
    "status": "ok",
    "symbol": "DHARSUGAR.BO"
   },
   "DIL": {
-   "fetched": "2026-12-04T20:41:43+00:00",
+   "fetched": "2026-12-08T01:50:48+00:00",
    "last": "2026-11-30",
    "name": "Debock Industries Limited",
    "status": "ok",
@@ -426,7 +426,7 @@
    "status": "notfound"
   },
   "EROSMEDIA": {
-   "fetched": "2026-12-04T20:41:44+00:00",
+   "fetched": "2026-12-08T01:50:48+00:00",
    "last": "2026-11-30",
    "name": "Eros International Media Limited",
    "status": "ok",
@@ -457,14 +457,14 @@
    "status": "notfound"
   },
   "FAALCON": {
-   "fetched": "2026-12-04T20:41:44+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:50:49+00:00",
+   "last": "2026-12-07",
    "name": "Faalcon Concepts Limited",
    "status": "ok",
    "symbol": "FAALCON.BO"
   },
   "FCONSUMER": {
-   "fetched": "2026-12-04T20:41:45+00:00",
+   "fetched": "2026-12-08T01:50:49+00:00",
    "last": "2026-11-30",
    "name": "Future Consumer Limited",
    "status": "ok",
@@ -507,14 +507,14 @@
    "status": "notfound"
   },
   "GANGOTRI": {
-   "fetched": "2026-12-04T20:41:45+00:00",
+   "fetched": "2026-12-08T01:50:50+00:00",
    "last": "2026-11-30",
    "name": "Gangotri Textiles Limited",
    "status": "ok",
    "symbol": "GANGOTRI.NS"
   },
   "GBGLOBAL": {
-   "fetched": "2026-12-05T23:15:35+00:00",
+   "fetched": "2026-12-08T01:50:50+00:00",
    "last": "2026-11-16",
    "name": "GB Global Limited",
    "status": "ok",
@@ -525,7 +525,7 @@
    "status": "notfound"
   },
   "GOENKA": {
-   "fetched": "2026-12-04T20:41:46+00:00",
+   "fetched": "2026-12-08T01:50:51+00:00",
    "last": "2026-11-30",
    "name": "Goenka Diamond and Jewels Limited",
    "status": "ok",
@@ -536,7 +536,7 @@
    "status": "notfound"
   },
   "GSPL": {
-   "fetched": "2026-12-05T23:15:35+00:00",
+   "fetched": "2026-12-08T01:50:51+00:00",
    "last": "2026-05-11",
    "name": "Gujarat State Petronet Limited",
    "status": "ok",
@@ -551,21 +551,21 @@
    "status": "notfound"
   },
   "HEG": {
-   "fetched": "2026-12-04T20:41:47+00:00",
+   "fetched": "2026-12-08T01:50:51+00:00",
    "last": "2026-11-30",
    "name": "HEG Advanced Materials Ltd",
    "status": "ok",
    "symbol": "HEG.NS"
   },
   "HERCULES": {
-   "fetched": "2026-12-04T20:41:47+00:00",
+   "fetched": "2026-12-08T01:50:52+00:00",
    "last": "2026-11-30",
    "name": "Hercules Investments Limited",
    "status": "ok",
    "symbol": "HERCULES.NS"
   },
   "HINDMOTORS": {
-   "fetched": "2026-12-05T23:15:36+00:00",
+   "fetched": "2026-12-08T01:50:52+00:00",
    "last": "2025-09-29",
    "name": "Hindustan Motors Limited",
    "status": "ok",
@@ -576,7 +576,7 @@
    "status": "notfound"
   },
   "ICSA": {
-   "fetched": "2026-12-05T23:15:36+00:00",
+   "fetched": "2026-12-08T01:50:53+00:00",
    "last": "2026-11-16",
    "name": "ICSA (India) Limited",
    "status": "ok",
@@ -646,14 +646,14 @@
    "status": "notfound"
   },
   "JBCHEPHARM": {
-   "fetched": "2026-12-05T23:15:37+00:00",
+   "fetched": "2026-12-08T01:50:54+00:00",
    "last": "2026-07-13",
    "name": "J. B. Chemicals & Pharmaceuticals Limited",
    "status": "ok",
    "symbol": "JBCHEPHARM.NS"
   },
   "JBFIND": {
-   "fetched": "2026-12-05T23:15:37+00:00",
+   "fetched": "2026-12-08T01:50:54+00:00",
    "last": "2026-11-16",
    "name": "JBF Industries Limited",
    "status": "ok",
@@ -664,7 +664,7 @@
    "status": "notfound"
   },
   "JIYAECO": {
-   "fetched": "2026-12-04T20:41:50+00:00",
+   "fetched": "2026-12-08T01:50:55+00:00",
    "last": "2026-11-30",
    "name": "Jiya Eco-Products Limited",
    "status": "ok",
@@ -687,8 +687,8 @@
    "status": "notfound"
   },
   "KEL": {
-   "fetched": "2026-12-04T20:41:51+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:50:55+00:00",
+   "last": "2026-12-07",
    "name": "Kotia Enterprises Limited",
    "status": "ok",
    "symbol": "KEL.BO"
@@ -706,7 +706,7 @@
    "status": "notfound"
   },
   "KSERASERA": {
-   "fetched": "2026-12-05T23:15:38+00:00",
+   "fetched": "2026-12-08T01:50:55+00:00",
    "last": "2026-11-16",
    "name": "KSS Limited",
    "status": "ok",
@@ -725,7 +725,7 @@
    "status": "notfound"
   },
   "LEEL": {
-   "fetched": "2026-12-05T23:15:38+00:00",
+   "fetched": "2026-12-08T01:50:56+00:00",
    "last": "2026-11-16",
    "name": "LEEL Electricals Limited",
    "status": "ok",
@@ -820,7 +820,7 @@
    "status": "notfound"
   },
   "NITINFIRE": {
-   "fetched": "2026-12-05T23:15:39+00:00",
+   "fetched": "2026-12-08T01:50:56+00:00",
    "last": "2026-11-16",
    "name": "Nitin Fire Protection Industries Limited",
    "status": "ok",
@@ -843,7 +843,7 @@
    "status": "notfound"
   },
   "OMKARCHEM": {
-   "fetched": "2026-12-04T20:41:52+00:00",
+   "fetched": "2026-12-08T01:50:57+00:00",
    "last": "2026-11-30",
    "name": "Omkar Speciality Chemicals Limited",
    "status": "ok",
@@ -870,8 +870,8 @@
    "status": "notfound"
   },
   "PADMALAYAT": {
-   "fetched": "2026-12-04T20:41:53+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:50:57+00:00",
+   "last": "2026-12-07",
    "name": "Padmalaya Telefilms Limited",
    "status": "ok",
    "symbol": "PADMALAYAT.BO"
@@ -961,8 +961,8 @@
    "status": "notfound"
   },
   "RAMGOPOLY": {
-   "fetched": "2026-12-04T20:41:53+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:50:58+00:00",
+   "last": "2026-12-07",
    "name": "Ramgopal Polytex Limited",
    "status": "ok",
    "symbol": "RAMGOPOLY.BO"
@@ -1007,7 +1007,7 @@
    "status": "notfound"
   },
   "ROADSTAR": {
-   "fetched": "2026-12-04T20:41:54+00:00",
+   "fetched": "2026-12-08T01:50:58+00:00",
    "last": "2026-11-30",
    "name": "Roadstar Infra Investment Trust Fund",
    "status": "ok",
@@ -1026,7 +1026,7 @@
    "status": "notfound"
   },
   "SABEVENTS": {
-   "fetched": "2026-12-04T20:41:54+00:00",
+   "fetched": "2026-12-08T01:50:59+00:00",
    "last": "2026-11-30",
    "name": "SAB Events & Governance Now Media Limited",
    "status": "ok",
@@ -1053,14 +1053,14 @@
    "status": "notfound"
   },
   "SANCO": {
-   "fetched": "2026-12-04T20:41:55+00:00",
+   "fetched": "2026-12-08T01:50:59+00:00",
    "last": "2026-11-30",
    "name": "Sanco Industries Limited",
    "status": "ok",
    "symbol": "SANCO.NS"
   },
   "SANGHIIND": {
-   "fetched": "2026-12-05T23:15:40+00:00",
+   "fetched": "2026-12-08T01:51:00+00:00",
    "last": "2026-03-30",
    "name": "Sanghi Industries Limited",
    "status": "ok",
@@ -1102,7 +1102,7 @@
    "status": "notfound"
   },
   "SECL": {
-   "fetched": "2026-12-04T20:41:56+00:00",
+   "fetched": "2026-12-08T01:51:01+00:00",
    "last": "2026-11-30",
    "name": "Salasar Exteriors and Contour Limited",
    "status": "ok",
@@ -1192,8 +1192,8 @@
    "status": "notfound"
   },
   "SPICEJET": {
-   "fetched": "2026-12-04T20:41:57+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:51:02+00:00",
+   "last": "2026-12-07",
    "name": "SpiceJet Limited",
    "status": "ok",
    "symbol": "SPICEJET.BO"
@@ -1207,14 +1207,14 @@
    "status": "notfound"
   },
   "SRIRAM": {
-   "fetched": "2026-12-04T20:41:58+00:00",
+   "fetched": "2026-12-08T01:51:02+00:00",
    "last": "2026-11-30",
    "name": "Shri Ram Switchgears Limited",
    "status": "ok",
    "symbol": "SRIRAM.NS"
   },
   "SRPL": {
-   "fetched": "2026-12-04T20:41:58+00:00",
+   "fetched": "2026-12-08T01:51:02+00:00",
    "last": "2026-11-30",
    "name": "Shree Ram Proteins Limited",
    "status": "ok",
@@ -1245,7 +1245,7 @@
    "status": "notfound"
   },
   "TALWALKARS": {
-   "fetched": "2026-12-05T23:15:41+00:00",
+   "fetched": "2026-12-08T01:51:03+00:00",
    "last": "2026-11-16",
    "name": "Talwalkars Better Value Fitness Limited",
    "status": "ok",
@@ -1268,7 +1268,7 @@
    "status": "notfound"
   },
   "TECHIN": {
-   "fetched": "2026-12-04T20:41:59+00:00",
+   "fetched": "2026-12-08T01:51:03+00:00",
    "last": "2026-11-30",
    "name": "Techindia Nirman Limited",
    "status": "ok",
@@ -1335,8 +1335,8 @@
    "status": "notfound"
   },
   "VIKASWSP": {
-   "fetched": "2026-12-04T20:41:59+00:00",
-   "last": "2026-11-30",
+   "fetched": "2026-12-08T01:51:04+00:00",
+   "last": "2026-12-07",
    "name": "Vikas WSP Limited",
    "status": "ok",
    "symbol": "VIKASWSP.BO"
@@ -1366,7 +1366,7 @@
    "status": "notfound"
   },
   "WINSOME": {
-   "fetched": "2026-12-04T20:42:00+00:00",
+   "fetched": "2026-12-08T01:51:04+00:00",
    "last": "2026-11-30",
    "name": "Winsome Yarns Limited",
    "status": "ok",
@@ -1381,5 +1381,5 @@
    "status": "notfound"
   }
  },
- "updated": "2026-12-05T23:15:41+00:00"
+ "updated": "2026-12-08T01:51:04+00:00"
 }
