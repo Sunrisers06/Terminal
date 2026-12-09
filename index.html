@@ -53747,4 +53747,113 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     else startSMC();
     })();
     </script>
+    <!-- ══════════════════════════════════════════════════════════════════════
+         RESUME WATCHING — the full chart keeps your place.
+         • Each watchlist remembers the stock you were on (localStorage gw-tech-bygroup): W1 → Nifty 50 → W1 lands on
+           the stock you left in W1, not its first row. Only a change made in the watchlist menu does this, drawn once.
+         • Opened on its own (not inside the workbook): the full chart's place — open or not, watchlist, stock, period,
+           charts per screen — is saved (gw-tech-pos) and the chart reopens there after a reload or a restart.
+           Inside the workbook, the workbook does this part (and the Worksheet "↩ Back" pill), so it is skipped here.
+         ══════════════════════════════════════════════════════════════════════ -->
+    <script>
+    (function () {
+    'use strict';
+    if (window.__tmResume) return;
+    window.__tmResume = true;
+    var POS = 'gw-tech-pos', BYG = 'gw-tech-bygroup';
+    var standalone = (function () { try { return window.top === window; } catch (e) { return false; } })();
+    var restoring = false;
+    var $ = function (id) { return document.getElementById(id); };
+    var rd = function (k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+    var wr = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+    var ready = function () { return !!(window.allData && allData.length && window._ohlcvTickers && window._ohlcvTickers.size && typeof window.openFullScreenChart === 'function'); };
+    var modalOpen = function () { var m = $('fs-chart-modal'); return !!(m && m.style.display === 'flex'); };
+    var has = function (el, v) { return [].some.call(el.options, function (o) { return o.value === v; }); };
+
+    /* ── each watchlist keeps its own place ── */
+    function wireGroups() {
+        var origSync = window.syncFSTickerListSelected;
+        window.syncFSTickerListSelected = function () {
+            var r = origSync.apply(this, arguments);
+            try {
+                var g = $('fs-group-select'), s = $('fs-ticker-select');
+                if (g && s && g.value && s.value && !restoring) {
+                    var m = rd(BYG, {});
+                    if (m[g.value] !== s.value) { m[g.value] = s.value; wr(BYG, m); }
+                }
+            } catch (e) { }
+            return r;
+        };
+        var origUpd = window.updateFSTickers;
+        window.updateFSTickers = function (preserve) {
+            var ev = window.event;
+            var fromMenu = !preserve && ev && ev.type === 'change' && ev.target && ev.target.id === 'fs-group-select';
+            if (!fromMenu) return origUpd.apply(this, arguments);
+            var g = $('fs-group-select'), s = $('fs-ticker-select');
+            var want = rd(BYG, {})[g.value], render = window.renderFullScreenChart, before = s.value, out;
+            window.renderFullScreenChart = function () { };   // the rebuild would draw the first row: skip it, draw once below
+            try { out = origUpd.apply(this, arguments); } finally { window.renderFullScreenChart = render; }
+            if (want && want !== s.value && has(s, want)) { s.value = want; window.syncFSTickerListSelected(); }
+            if (s.value !== before) window.renderFullScreenChart();
+            return out;
+        };
+        window.__tmGroupMem = true;   // the workbook sees this and does not add its own copy
+    }
+
+    /* ── on its own: save the full chart's place, reopen it after a reload ── */
+    function capture() {
+        var m = $('fs-chart-modal'), g = $('fs-group-select'), s = $('fs-ticker-select'), d = $('fs-duration-select');
+        if (!g || !s) return null;
+        var lay = 1; try { lay = parseInt(localStorage.getItem('fs_grid_layout'), 10) || 1; } catch (e) { }
+        var o = g.selectedIndex >= 0 ? g.options[g.selectedIndex] : null;
+        return { open: !!(m && m.style.display === 'flex'), group: g.value || 'all', label: o ? o.textContent.trim() : '', ticker: s.value || '', dur: d ? d.value : '', layout: lay };
+    }
+    function save() {
+        if (restoring || !ready()) return;
+        var p = capture(); if (!p || (!p.open && !p.ticker)) return;   // the chart never opened in this load: keep what was saved
+        var old = rd(POS, {});
+        p.resume = old.resume || null; p.visit = old.visit || null; p.at = Date.now();
+        wr(POS, p);
+    }
+    function known(gk) {
+        return gk === 'all' || gk === 'main_filter' || gk === 'index_main'
+            || (gk.indexOf('idx_') === 0 && !!(window.indexDataMap && window.indexDataMap[gk.slice(4)]))
+            || ((gk === 'favorites' || gk === 'holdings') && !!window._fhLoaded)
+            || (gk.indexOf('fh_') === 0 && !!window._fhLoaded && (window.FH_FAV_KEYS || []).indexOf(gk.slice(3)) >= 0);
+    }
+    function restore() {
+        var p = rd(POS, null);
+        if (!p || !p.open) return;
+        restoring = true;
+        var n = 0;
+        (function step() {
+            if (modalOpen()) { restoring = false; return; }   // you opened a chart yourself first: leave it
+            var gk = p.group || 'all';
+            if (!ready() || (!known(gk) && n < 60)) { if (++n < 600) setTimeout(step, 500); else restoring = false; return; }
+            if (!known(gk)) gk = 'all';   // a watchlist that has not loaded in ~30 s: All Tickers instead
+            var g = $('fs-group-select'), sel = $('fs-ticker-select'), d = $('fs-duration-select');
+            var add = function (el, v) { if (!has(el, v)) { var o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); } el.value = v; };
+            /* set before opening, so the modal builds this watchlist and draws this stock once (it keeps both values) */
+            if (g) add(g, gk);
+            if (sel && p.ticker && (typeof window._hasChart !== 'function' || window._hasChart(p.ticker))) add(sel, p.ticker);
+            if (d && p.dur) d.value = p.dur;
+            if (p.layout && typeof window.setFsGridLayout === 'function') window.setFsGridLayout(p.layout);   // modal closed: stores it
+            window.openFullScreenChart();
+            restoring = false;
+        })();
+    }
+
+    function init() {
+        if (typeof window.updateFSTickers !== 'function' || typeof window.syncFSTickerListSelected !== 'function') return setTimeout(init, 300);
+        wireGroups();
+        if (!standalone) return;
+        restore();
+        setInterval(function () { if (!document.hidden) save(); }, 1500);
+        window.addEventListener('pagehide', save);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+    })();
+    </script>
 </body>
