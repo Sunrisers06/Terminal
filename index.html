@@ -52402,7 +52402,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
        What it finds
          • Swing points  HH / HL / LH / LL — swing scope (len 5 ≈ 11-week window) and internal scope (len 2)
          • Structure     BOS (break in the trend's direction) and CHoCH (first break against it), by close
-         • Order blocks  the last opposite candle before the leg that broke structure; active until a close through it
+         • Order blocks  ONE candle: the last opposite-colour candle before the move that broke structure (ICT); active
+                         until a close through it
+         • Clean history  a candle whose high / low does not cover its open / close is widened to; a price-history jump
+                         (a week opening < 0.7× or > 1.4× the last close — a demerger, relisting or unadjusted split) starts
+                         the analysis after it, so it cannot fake a break (result: cut)
+         • Unfinished week  with opt.partialLast, everything that depends on the last candle's close is flagged prov: true
+                         (a BOS / CHoCH, an order block born or broken, an FVG, a sweep, a swing point confirmed by it)
          • Fair value gaps  3-candle imbalances ≥ 0.25 ATR; shrink as price fills them, gone when filled
          • Liquidity     equal highs / lows (EQH / EQL) and sweeps (wick through a swing point, close back inside)
          • Range         trailing swing high / low → strong / weak, premium / discount, equilibrium, OTE (62–79 %)
@@ -52425,6 +52431,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       keepFVG: 4,         // active FVGs drawn per side
       freshOnly: true,    // trade a zone on its first touch only
       sides: "both",      // "long" = long trades only (cash equity) · "both"
+      jumpLo: 0.7,        // a week opening below this × the last close …
+      jumpHi: 1.4,        // … or above this × it is a break in the price history: the analysis starts after it
+      partialLast: false, // the last candle is still forming (this week): flag what depends on its close
       entry: "confirm",   // "confirm" = close of a rejection candle / internal break · "limit" = resting order at the zone
     };
 
@@ -52433,22 +52442,36 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const n = bars.length;
       const H = new Float64Array(n), L = new Float64Array(n), O = new Float64Array(n), C = new Float64Array(n);
       for (let i = 0; i < n; i++) { const b = bars[i]; H[i] = +b.high; L[i] = +b.low; O[i] = +b.open; C[i] = +b.close; }
+      // a candle whose high / low does not cover its open / close (a data slip) is widened to cover them
+      let repaired = 0;
+      for (let i = 0; i < n; i++) {
+        const hi = Math.max(H[i], O[i], C[i]), lo = Math.min(L[i], O[i], C[i]);
+        if (hi !== H[i] || lo !== L[i]) { H[i] = hi; L[i] = lo; repaired++; }
+      }
+      // the last break in the price history (demerger, relisting, unadjusted split): everything starts after it
+      let start = 0, cut = null;
+      for (let i = 1; i < n; i++) {
+        const q = C[i - 1] > 0 ? O[i] / C[i - 1] : 1;
+        if (q < o.jumpLo || q > o.jumpHi) { start = i; cut = { i, ratio: q, from: C[i - 1], to: O[i] }; }
+      }
 
       // ATR (Wilder)
       const atr = new Float64Array(n);
       for (let i = 0; i < n; i++) {
-        const tr = i ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i];
-        atr[i] = i < o.atrLen ? (i ? (atr[i - 1] * i + tr) / (i + 1) : tr) : (atr[i - 1] * (o.atrLen - 1) + tr) / o.atrLen;
+        const k = i - start;   // ATR restarts at the cut (a jump is not volatility)
+        if (k < 0) { atr[i] = NaN; continue; }
+        const tr = k ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i];
+        atr[i] = k < o.atrLen ? (k ? (atr[i - 1] * k + tr) / (k + 1) : tr) : (atr[i - 1] * (o.atrLen - 1) + tr) / o.atrLen;
       }
 
       const isPH = (p, len) => {
-        if (p - len < 0 || p + len >= n) return false;
+        if (p - len < start || p + len >= n) return false;
         for (let j = p - len; j < p; j++) if (H[j] >= H[p]) return false;
         for (let j = p + 1; j <= p + len; j++) if (H[j] > H[p]) return false;
         return true;
       };
       const isPL = (p, len) => {
-        if (p - len < 0 || p + len >= n) return false;
+        if (p - len < start || p + len >= n) return false;
         for (let j = p - len; j < p; j++) if (L[j] <= L[p]) return false;
         for (let j = p + 1; j <= p + len; j++) if (L[j] < L[p]) return false;
         return true;
@@ -52469,14 +52492,27 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const untested = (p, t) => !o.freshOnly || (p.kind === "OB" ? p.ref.testedI == null || p.ref.testedI >= t : p.ref.touchI == null || p.ref.touchI >= t);
       const fresh = [];               // internal breaks on this bar (trigger)
 
+      /* the order block is ONE candle (ICT): the last opposite-colour candle before the move that broke structure. The move
+         starts at the leg's extreme (the lowest low before a bullish break, the highest high before a bearish one).
+         Latest first: an opposite candle up to 2 bars after the extreme while price is still in the base (nothing has closed
+         beyond the extreme candle's other side yet), the extreme candle itself, then up to 3 bars before it. With no
+         opposite candle there, the extreme candle (textbook: false). Its own high – low is the zone. */
       function findOB(fromI, t, dir) {
-        const a = Math.max(0, Math.min(fromI, t - 1)), b = t - 1;
+        const a = Math.max(start, Math.min(fromI, t - 1)), b = t - 1;
         if (b < a) return null;
         let m = a;
         for (let j = a; j <= b; j++) if (dir > 0 ? L[j] < L[m] : H[j] > H[m]) m = j;
-        let k = m;
-        for (let j = m; j >= Math.max(a, m - 3); j--) if (dir > 0 ? C[j] < O[j] : C[j] > O[j]) { k = j; break; }
-        return dir > 0 ? { i: k, top: H[k], bottom: Math.min(L[k], L[m]) } : { i: k, top: Math.max(H[k], H[m]), bottom: L[k] };
+        const opp = j => (dir > 0 ? C[j] < O[j] : C[j] > O[j]);
+        let k = -1;
+        for (let j = m + 1; j <= Math.min(b, m + 2); j++) {
+          if (dir > 0 ? C[j] > H[m] : C[j] < L[m]) break;   // the move has begun
+          if (opp(j)) k = j;
+        }
+        if (k < 0 && opp(m)) k = m;
+        if (k < 0) for (let j = m - 1; j >= Math.max(a, m - 3); j--) if (opp(j)) { k = j; break; }
+        const textbook = k >= 0;
+        if (k < 0) k = m;
+        return { i: k, top: H[k], bottom: L[k], textbook, extI: m };
       }
 
       const activePOIs = (dir, t) => {
@@ -52492,7 +52528,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         trades.push(trade); trade = null;
       }
 
-      for (let t = 0; t < n; t++) {
+      for (let t = start; t < n; t++) {
         const A = atr[t] || (H[t] - L[t]) || 1;
 
         /* 0 — last week's resting limit order (placed from the state at last week's close) */
@@ -52519,7 +52555,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           if (g.dir > 0) { if (L[t] < g.top) { if (g.touchI == null) g.touchI = t; g.top = Math.max(g.bottom, L[t]); } if (L[t] <= g.bottom) g.filledI = t; }
           else { if (H[t] > g.bottom) { if (g.touchI == null) g.touchI = t; g.bottom = Math.min(g.top, H[t]); } if (H[t] >= g.top) g.filledI = t; }
         }
-        if (t >= 2) {
+        if (t >= start + 2) {
           const m = t - 1, minGap = o.fvgMinAtr * (atr[m] || A);
           if (L[t] > H[t - 2] && C[m] > H[t - 2] && L[t] - H[t - 2] >= minGap) fvgs.push({ dir: 1, i: m, top: L[t], bottom: H[t - 2], top0: L[t], bottom0: H[t - 2], touchI: null, filledI: null });
           if (H[t] < L[t - 2] && C[m] < L[t - 2] && L[t - 2] - H[t] >= minGap) fvgs.push({ dir: -1, i: m, top: L[t - 2], bottom: H[t], top0: L[t - 2], bottom0: H[t], touchI: null, filledI: null });
@@ -52573,7 +52609,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             s.trend = 1; s.hi.crossed = true;
             events.push({ scope: key, kind, dir: 1, lvl: s.hi.lvl, fromI: s.hi.i, toI: t });
             const ob = findOB(s.hi.i, t, 1);
-            if (ob) obs.push({ dir: 1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, createdI: t, testedI: null, brokenI: null });
+            if (ob) obs.push({ dir: 1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, textbook: ob.textbook, extI: ob.extI, createdI: t, testedI: null, brokenI: null });
             if (key === "internal") fresh.push(1);
             if (key === "swing" && kind === "CHoCH") swingFlip = 1;
           }
@@ -52582,7 +52618,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             s.trend = -1; s.lo.crossed = true;
             events.push({ scope: key, kind, dir: -1, lvl: s.lo.lvl, fromI: s.lo.i, toI: t });
             const ob = findOB(s.lo.i, t, -1);
-            if (ob) obs.push({ dir: -1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, createdI: t, testedI: null, brokenI: null });
+            if (ob) obs.push({ dir: -1, scope: key, i: ob.i, top: ob.top, bottom: ob.bottom, textbook: ob.textbook, extI: ob.extI, createdI: t, testedI: null, brokenI: null });
             if (key === "internal") fresh.push(-1);
             if (key === "swing" && kind === "CHoCH") swingFlip = -1;
           }
@@ -52699,13 +52735,38 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         low: { lvl: range.bottom, i: range.bottomI, strong: bias > 0 },
       } : null;
 
+      /* the unfinished week: what its close decided can still change before the week ends */
+      const partial = !!o.partialLast && n > 0;
+      if (partial) {
+        for (const e of events) if (e.toI === last) e.prov = true;
+        for (const p of pivots) if (p.confI === last) p.prov = true;
+        for (const b of obs) { if (b.createdI === last) b.prov = true; if (b.brokenI === last) b.breakProv = true; }
+        for (const g of fvgs) if (g.i === last - 1) g.prov = true;
+        for (const w of sweeps) if (w.i === last) w.prov = true;
+        for (const e of eqs) if (e.i2 + o.internalLen === last) e.prov = true;
+      }
+      const lastSwing = [...events].reverse().find(e => e.scope === "swing");
       const out = {
+        partial, biasProv: !!(lastSwing && lastSwing.prov), cut, start, repaired,
         n, atr, bias, ibias, trendAt, itrendAt, pivots, events, obs, fvgs, eqs, sweeps, range, strongWeak,
         demand, supply, armed: armed ? { dir: armed.dir, i: armed.i, poi: poiOf(armed.poi) } : null,
         openTrade: trade, plan, nearMiss, trades, stats: { long: stats(1), short: stats(-1) }, opt: o, lastClose: lastC,
       };
       out.buyers = n ? buyersAt(out, bars, n - 1) : null;
       return out;
+    }
+
+    /** is this weekly candle (dated its Monday) still forming? Until the close of its Friday session: 15:30 IST = 10:00 UTC.
+        (A Friday holiday ends the week on Thursday; it then counts as open until Friday 10:00 UTC: harmless.) */
+    function weekStillOpen(bar, now = Date.now()) {
+      if (!bar || bar.date == null) return false;
+      const d = new Date(bar.date);
+      if (isNaN(d)) return false;
+      let y, m, day;
+      if (d.getUTCDay() === 1) { y = d.getUTCFullYear(); m = d.getUTCMonth(); day = d.getUTCDate(); }
+      else if (d.getDay() === 1) { y = d.getFullYear(); m = d.getMonth(); day = d.getDate(); }
+      else { const k = (d.getUTCDay() + 6) % 7; y = d.getUTCFullYear(); m = d.getUTCMonth(); day = d.getUTCDate() - k; }
+      return now < Date.UTC(y, m, day + 4, 10, 0);
     }
 
     /* "Buyers active" — SMC evidence that buyers stepped in during the last `look` weeks (as of bar t, nothing later).
@@ -52944,10 +53005,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
       function resFor(tk, bars) {
         const lb = bars[bars.length - 1], c = api.cfg();
-        const key = [bars.length, +new Date(lb.date), lb.close, c.entry, c.sides].join("|");
+        const open = weekStillOpen(lb), key = [bars.length, +new Date(lb.date), lb.close, c.entry, c.sides, open].join("|");
         let e = S.res.get(tk);
         if (!e || e.key !== key) {
-          const res = computeSMC(bars, { entry: c.entry, sides: c.sides });
+          const res = computeSMC(bars, { entry: c.entry, sides: c.sides, partialLast: open });
           const marks = []; let prev = 0;
           for (let t = 30; t < bars.length; t++) { const b = buyersAt(res, bars, t).score; if (b >= 4 && prev < 4) marks.push({ i: t, score: b }); prev = b; }
           res.buyerMarks = marks;
@@ -53195,18 +53256,19 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       if (!full && cache && cache.forEach) cache.forEach(v => { if (v && v.ticker === UC && v.fullProcessed) full = v.fullProcessed; });
       if (!full || !full.length || !st.raw || !st.raw.length) return null;
       const rp = w._fsReplay;
-      let bars = full;
+      let bars = full, replayPart = false;
       if (!cardMode && rp && rp.active && rp.currentMaxDate) {
         let k = full.length - 1;
         while (k >= 0 && full[k].date.getTime() > rp.currentMaxDate) k--;
         bars = full.slice(0, k + 1);
         const lr = st.raw[st.raw.length - 1];   // the part-formed replay candle
-        if (bars.length && lr && lr.date.getTime() === bars[bars.length - 1].date.getTime()) bars[bars.length - 1] = lr;
+        if (bars.length && lr && lr.date.getTime() === bars[bars.length - 1].date.getTime()) { bars[bars.length - 1] = lr; replayPart = true; }
       }
       const t0 = st.raw[0].date.getTime();
       let base = st.actualStart;
       if (!(bars[base] && bars[base].date.getTime() === t0)) { base = bars.findIndex(b => b.date.getTime() === t0); if (base < 0) return null; }
-      return { bars, base };
+      // partial: the last candle is still forming — the replay's part-formed candle, or this week before Friday's close
+      return { bars, base, partial: !cardMode && rp && rp.active && rp.currentMaxDate ? replayPart : weekStillOpen(bars[bars.length - 1]) };
     }
 
     function sync(w) {
@@ -53222,11 +53284,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       if (!visible) { hide(); S.sig = ""; return; }
       const src = barsFor(w, st);
       if (!src) { hide(); return; }
-      const { bars, base } = src;
+      const { bars, base, partial } = src;
       const lb = bars[bars.length - 1];
-      const key = [st.ticker, bars.length, lb.date.getTime(), lb.open, lb.high, lb.low, lb.close, cfg.entry, cfg.sides].join("|");
+      const key = [st.ticker, bars.length, lb.date.getTime(), lb.open, lb.high, lb.low, lb.close, cfg.entry, cfg.sides, partial].join("|");
       if (S.key !== key) {
-        S.key = key; S.res = computeSMC(bars, { entry: cfg.entry, sides: cfg.sides }); S.ticker = String(st.ticker).toUpperCase(); S.bars = bars;
+        S.key = key; S.res = computeSMC(bars, { entry: cfg.entry, sides: cfg.sides, partialLast: partial }); S.ticker = String(st.ticker).toUpperCase(); S.bars = bars;
         // weeks where buyers first turned "active" (score ≥ 4 after a week below), for the Buyers ▲ markers
         const on = []; let prev = 0;
         for (let t = 30; t < bars.length; t++) { const b = buyersAt(S.res, bars, t).score; if (b >= 4 && prev < 4) on.push({ i: t, score: b }); prev = b; }
@@ -53378,6 +53440,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const ZD = Ly.zones ? zonesOf(r.demand, 2) : [], ZS = Ly.zones ? zonesOf(r.supply, 2) : [];
       const inZone = new Set([...ZD, ...ZS].flatMap(g => g.parts.map(zKey)));
 
+      /* the analysis starts after a break in the price history (demerger, relisting, unadjusted split) */
+      if (r.cut && r.cut.i >= vis0 && r.cut.i <= vis1) {
+        const xc = X(r.cut.i) - half;
+        ctx.beginPath(); ctx.setLineDash([4, 4]); ctx.strokeStyle = C.gold; ctx.lineWidth = 1; ctx.moveTo(xc, y0); ctx.lineTo(xc, yB); ctx.stroke(); ctx.setLineDash([]);
+        label("SMC starts here · price jump ×" + r.cut.ratio.toFixed(2), xc + 4, y0 + 30, C.gold, { align: "left", size: 9, w: 800, keep: true, prio: 5 });
+      }
+
       /* fair value gaps (active, newest per side) */
       if (Ly.fvg) {
         for (const dir of [1, -1]) {
@@ -53387,7 +53456,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const xa = X(g.i) - half;
             if (xa > xR) continue;
             box(Math.max(x0, xa), xR, g.top, g.bottom, dir > 0 ? C.fvgBull : C.fvgBear, dir > 0 ? C.fvgBullL : C.fvgBearL, [3, 3]);
-            label("FVG", Math.max(x0, xa) + 4, (Y(g.top) + Y(g.bottom)) / 2, dir > 0 ? "rgba(94,234,212,.95)" : "rgba(253,186,116,.95)", { align: "left", size: 9 });
+            label(g.prov ? "FVG?" : "FVG", Math.max(x0, xa) + 4, (Y(g.top) + Y(g.bottom)) / 2, dir > 0 ? "rgba(94,234,212,.95)" : "rgba(253,186,116,.95)", { align: "left", size: 9 });
           }
         }
       }
@@ -53396,7 +53465,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       if (Ly.ob) {
         const shown = [];
         for (const scope of Ly.internal ? ["swing", "internal"] : ["swing"]) for (const dir of [1, -1]) {
-          const list = r.obs.filter(o => o.dir === dir && o.scope === scope && o.brokenI == null).slice(-(scope === "swing" ? r.opt.keepOB : 2));
+          const list = r.obs.filter(o => o.dir === dir && o.scope === scope && (o.brokenI == null || o.breakProv)).slice(-(scope === "swing" ? r.opt.keepOB : 2));
           for (const o of list) {
             // an internal block on the same zone as a swing block is the same thing twice
             if (shown.some(q => q.dir === o.dir && q.top >= o.bottom && q.bottom <= o.top && Math.abs(q.i - o.i) <= 2)) continue;
@@ -53405,8 +53474,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const xa = X(o.i) - half;
             if (xa > xR) continue;
             const sw = scope === "swing";
-            box(Math.max(x0, xa), xR, o.top, o.bottom, dir > 0 ? C.obBull : C.obBear, sw ? (dir > 0 ? C.obBullL : C.obBearL) : null);
-            const tag = (sw ? "" : "i") + (dir > 0 ? "Bull OB" : "Bear OB") + (o.testedI != null ? " · tested" : "");
+            box(Math.max(x0, xa), xR, o.top, o.bottom, dir > 0 ? C.obBull : C.obBear, sw || o.prov || o.breakProv ? (dir > 0 ? C.obBullL : C.obBearL) : null, o.prov || o.breakProv ? [4, 3] : null);
+            const tag = (sw ? "" : "i") + (dir > 0 ? "Bull OB" : "Bear OB") + (o.prov ? "?" : "") + (o.breakProv ? " · breaking?" : o.testedI != null ? " · tested" : "");
             label(tag, Math.max(x0, xa) + 4, dir > 0 ? Y(o.bottom) - 7 : Y(o.top) + 7, dir > 0 ? "rgba(134,239,172,.95)" : "rgba(252,165,165,.95)", { align: "left", size: 9 });
           }
         }
@@ -53440,7 +53509,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           if (e.i2 < vis0 - 60 || e.i1 > vis1) continue;
           const xe = e.takenI != null ? X(e.takenI) : xR, y = Y(e.lvl);
           hline(X(e.i1), xe, y, e.takenI != null ? "rgba(56,189,248,.35)" : C.liq, 1, [1, 3]);
-          label(e.dir > 0 ? "EQH" : "EQL", (X(e.i1) + X(e.i2)) / 2, y + (e.dir > 0 ? -8 : 8), e.takenI != null ? "rgba(56,189,248,.45)" : C.liq, { size: 9 });
+          label((e.dir > 0 ? "EQH" : "EQL") + (e.prov ? "?" : ""), (X(e.i1) + X(e.i2)) / 2, y + (e.dir > 0 ? -8 : 8), e.takenI != null ? "rgba(56,189,248,.45)" : C.liq, { size: 9 });
         }
       }
 
@@ -53451,8 +53520,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           if (e.scope !== scope || e.toI < vis0 || e.fromI > vis1) continue;
           const sw = scope === "swing", col = e.dir > 0 ? (sw ? C.bull : C.ibull) : (sw ? C.bear : C.ibear);
           const xa = X(e.fromI), xb = X(e.toI), y = Y(e.lvl);
-          hline(xa, xb, y, col, sw ? 1.4 : 1, sw ? [] : [4, 3]);
-          label(sw ? e.kind : (e.kind === "CHoCH" ? "i-CHoCH" : "i-BOS"), (xa + xb) / 2, y + (e.dir > 0 ? -7 : 8), col, { size: sw ? 10 : 8.5, w: sw ? 800 : 600, keep: sw });
+          hline(xa, xb, y, col, sw ? 1.4 : 1, e.prov ? [6, 4] : sw ? [] : [4, 3]);
+          label((sw ? e.kind : (e.kind === "CHoCH" ? "i-CHoCH" : "i-BOS")) + (e.prov ? "?" : ""), (xa + xb) / 2, y + (e.dir > 0 ? -7 : 8), col, { size: sw ? 10 : 8.5, w: sw ? 800 : 600, keep: sw });
         }
       };
       struct("internal", Ly.internal);
@@ -53463,7 +53532,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         for (const p of r.pivots) {
           if (p.scope !== "swing" || p.i < vis0 || p.i > vis1 || p.label.length < 2) continue;
           const up = p.dir > 0, good = p.label === "HH" || p.label === "HL";
-          label(p.label, X(p.i), up ? Y(p.price) - 9 : Y(p.price) + 10, good ? C.bull : C.bear, { size: 9, w: 800 });
+          label(p.label + (p.prov ? "?" : ""), X(p.i), up ? Y(p.price) - 9 : Y(p.price) + 10, good ? C.bull : C.bear, { size: 9, w: 800 });
         }
       }
 
@@ -53475,7 +53544,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           hline(X(s.pivI), X(s.i), y, col, 1, [1, 2]);
           const b = bars[s.i], yy = s.dir > 0 ? Y(b.low) + 9 : Y(b.high) - 9;
           label("✕", X(s.i), yy, col, { size: 10, w: 800 });
-          label(s.dir > 0 ? "SSL swept" : "BSL swept", X(s.i), yy + (s.dir > 0 ? 11 : -11), col, { size: 8.5, w: 600 });
+          label((s.dir > 0 ? "SSL swept" : "BSL swept") + (s.prov ? "?" : ""), X(s.i), yy + (s.dir > 0 ? 11 : -11), col, { size: 8.5, w: 600 });
         }
       }
 
@@ -53547,7 +53616,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const bias = r.bias > 0 ? "▲ Bullish" : r.bias < 0 ? "▼ Bearish" : "– No bias";
       const by = r.buyers && r.buyers.level ? (compact ? " · B " : " · buyers " + r.buyers.level + " ") + r.buyers.score + "/10" : "";
       const txt = compact ? "SMC " + (r.bias > 0 ? "▲" : r.bias < 0 ? "▼" : "–") + " · " + (g ? (g.pos > 0.5 ? "prem " : "disc ") + Math.round(Math.max(0, Math.min(1, g.pos)) * 100) + "%" : "–") + by
-        : "SMC · weekly · " + bias + " · " + zone + by;
+        : "SMC · weekly · " + bias + (r.biasProv ? "? (week not closed)" : "") + " · " + zone + by;
       label(txt, xR - (compact ? 4 : 8), y0 + (compact ? 8 : 12), r.bias > 0 ? C.bull : r.bias < 0 ? C.bear : C.dim, { prio: 6, align: "right", size: 10, w: 800, bg: "rgba(2,6,23,.85)", keep: true });
       ctx.restore();
       if (queued) {
@@ -53680,6 +53749,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         <div class="mu" style="margin-top:4px">Describes what buyers did, not what price will do next: across 500 stocks, weeks scored 4+ did no better than the median stock over the next 4–26 weeks. 6+ often comes after a run-up.</div></div>`;
     }
 
+    /* warnings above the read-out: a cut price history, and a week that has not closed yet */
+    function smcNotes(r) {
+      const f = v => v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+      const dt = i => r._bars && r._bars[i] ? new Date(r._bars[i].date).toISOString().slice(0, 10) : "";
+      let h = "";
+      if (r.cut) h += `<div class="wbs-card"><b class="au">⚠ Price history jumps ×${r.cut.ratio.toFixed(2)}</b> on ${dt(r.cut.i)} (${f(r.cut.from)} → ${f(r.cut.to)}): a demerger, relisting or unadjusted split. SMC starts after it (dashed gold line), so structure from before it is not used.</div>`;
+      if (r.partial) h += `<div class="wbs-card mu">This week's candle has not closed. Breaks count on the <b>weekly close</b>, so anything marked <b>?</b> (dashed) can still change before Friday's close.</div>`;
+      return h;
+    }
+
     function readout(r, tk) {
       const f = v => v == null || !isFinite(v) ? "–" : v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
       const g = r.range, pos = g ? Math.max(0, Math.min(1, g.pos)) : null;
@@ -53712,7 +53791,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const st = r.stats, small = st.long.n + st.short.n < 10;
       const kv = (k, v) => `<div class="wbs-kv"><span>${k}</span><span>${v}</span></div>`;
       const srow = (name, s) => `<div class="wbs-st"><b>${name}</b>${s.n ? `${s.n} trade${s.n > 1 ? "s" : ""} · ${Math.round(s.winRate * 100)} % won · <span class="${s.avgR >= 0 ? "up" : "dn"}">${s.avgR >= 0 ? "+" : ""}${s.avgR.toFixed(2)} R</span> avg · ${s.totalR >= 0 ? "+" : ""}${s.totalR.toFixed(1)} R total` : `<span class="mu">no trades</span>`}</div>`;
-      return buyersCard(r, r._bars) + `<div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">${tk || ""} · weekly</div>
+      return smcNotes(r) + buyersCard(r, r._bars) + `<div class="wbs-card"><div class="wbs-lbl" style="margin-top:0">${tk || ""} · weekly</div>
           ${kv("Bias", bias)}
           ${kv("Internal", ib)}
           ${kv("Last break", lastEv ? `<b class="${lastEv.dir > 0 ? "up" : "dn"}">${lastEv.kind} ${lastEv.dir > 0 ? "↑" : "↓"}</b> ${f(lastEv.lvl)}` : "–")}
@@ -53734,11 +53813,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           <li><b>Bias</b> from swing structure on weekly bars: a close above the last swing high is a BOS up (trend continues) or a CHoCH up (trend turns). Trade only with the bias.</li>
           <li><b>Range</b>: from the swing low to the swing high. Buy only in <b>discount</b> (below 50 %); best in the <b>OTE</b> band (62–79 % retracement). Sell only in premium.</li>
           <li><b>Point of interest</b>: an untouched bullish order block or fair value gap inside discount — the first touch only.</li>
+          <li><b>Order block</b> = one candle: the last down candle before the up-move that broke structure (an up candle before a down-move), from its high to its low.</li>
+          <li><b>Weekly close</b>: a break counts only when a week closes beyond the level. Until this week closes, what depends on its close is marked <b>?</b> and drawn dashed.</li>
           <li><b>Entry</b>: <i>Limit at zone</i> = buy at the top of the zone; <i>Confirmation close</i> = wait for a weekly close that rejects the zone or breaks internal structure up.</li>
           <li><b>Stop</b>: below the zone (or the sweep low) − 0.25 ATR. <b>Target</b>: the weak high (external liquidity). Skip if the target pays less than 2 × the risk.</li>
           <li><b>Exit</b>: stop, target, or a swing CHoCH against the trade.</li>
         </ol>
-        <b>Honest check</b> (500 NSE stocks, weekly, 2019–2026, no look-ahead): long trades averaged about <b>+0.46 R</b> (limit) and <b>+0.35 R</b> (confirmation). But random long entries taken in the same uptrend with the same stop and target distances averaged <b>+0.45 R</b> and <b>+0.68 R</b>. So the profit came from trading with the trend at 2 : 1 or better, <b>not from the SMC zones themselves</b>. Shorts lost money (about −0.15 R), which is why <i>Long only</i> is the default. It was a strong bull market, and costs are not included. Use the zones to place entries and stops, not as an edge on their own.
+        <b>Honest check</b> (Nifty 500 stocks, weekly, 2019–2026, no look-ahead, single-candle order blocks, Dec 2026): long trades averaged <b>+0.47 R</b> (limit, 2,373 trades) and <b>+0.48 R</b> (confirmation, 527 trades). Random long entries taken in the same uptrend with the same stop and target distances averaged <b>+0.40 R</b> and <b>+0.51 R</b>. So limit entries at the zones did only slightly better than random (+0.07 R) and confirmation entries did not: most of the profit came from trading with the trend at 2 : 1 or better, <b>not from the SMC zones themselves</b>. Shorts lost money (about −0.3 to −0.4 R), which is why <i>Long only</i> is the default. It was a strong bull market, and costs are not included. Use the zones to place entries and stops, not as an edge on their own.
       </details>`;
     }
 
