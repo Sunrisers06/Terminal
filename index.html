@@ -53012,7 +53012,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
          • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
            entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
          • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden);
-         hold Right Shift = SMC shown only while held
+         hold Z = SMC shown only while held (was Right Shift: holding Shift 8 s sets off Windows Filter Keys)
          • a small "SMC" pill at the chart's top-left, under the score card: click turns it on / off (same as M); while SMC is off,
            resting the mouse on the pill previews it on the chart and moving away clears it back to the plain chart
        Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
@@ -53083,16 +53083,19 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         if (e.shiftKey) setOnly(w, !(cfg.on && cfg.only));   // Shift+M: SMC only (other indicators hidden) ⇄ back
         else setOn(w, !cfg.on);
       }, true);
-      // hold Right Shift = SMC preview (like hovering the pill): drawn while held, gone on release; nothing saved
+      // hold Z = SMC preview (like hovering the pill): drawn while held, gone on release; nothing saved.
+      // Not Right Shift: Windows turns on Filter Keys when Shift is held 8 s (and Sticky Keys on 5 presses).
       const keyPeek = v => { const S = w.__wbSMC; if (!!S.peekKey === v) return; S.peekKey = v; S.sig = ""; sync(w); pillState(w); };
       w.addEventListener("keydown", e => {
-        if (w.__wbSMC.peekKey && !e.shiftKey) keyPeek(false);   // a missed key-up
-        if (e.code !== "ShiftRight" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (w.__wbSMC.peekKey && e.code !== "KeyZ") keyPeek(false);   // another key (or a missed key-up) ends it
+        if (e.code !== "KeyZ" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-        if (modalOpen(w) && !cfg.on) keyPeek(true);
+        if (!modalOpen(w)) return;
+        e.preventDefault();
+        if (!e.repeat && !cfg.on) keyPeek(true);
       }, true);
-      w.addEventListener("keyup", e => { if (e.code === "ShiftRight" || !e.shiftKey) keyPeek(false); }, true);
+      w.addEventListener("keyup", e => { if (e.code === "KeyZ") keyPeek(false); }, true);
       w.addEventListener("blur", () => keyPeek(false));
     }
 
@@ -53124,7 +53127,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       if (!b) return;
       const S = w.__wbSMC, cls = cfg.on ? "on" : (S.peek || S.peekKey) ? "peek" : "";
       if (b.className !== cls) b.className = cls;
-      const tip = cfg.on ? "Smart Money (SMC) on — click to turn off (M)" : "Smart Money (SMC) off — hover or hold Right Shift to preview, click to turn on (M)";
+      const tip = cfg.on ? "Smart Money (SMC) on — click to turn off (M)" : "Smart Money (SMC) off — hover or hold Z to preview, click to turn on (M)";
       if (b.title !== tip) b.title = tip;
     }
 
@@ -53643,7 +53646,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           <button type="button" class="fs-ind-btn${cfg.sides === "long" ? "" : " off"}" data-smc="sides" data-v="long" title="Buy setups only (cash equity). In a bearish bias the model stands aside">Long only</button>
           <button type="button" class="fs-ind-btn${cfg.sides === "both" ? "" : " off"}" data-smc="sides" data-v="both" title="Also sell setups in a bearish bias (F&O only). Shorts lost money in the 500-stock test">Long + short</button></div>`;
       if (r) { r._bars = S.bars; h += readout(r, S.ticker); }
-      else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden). Hold <b>Right Shift</b> to see it only while held.</div>`;
+      else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden). Hold <b>Z</b> to see it only while held.</div>`;
       h += guide();
       body.innerHTML = h;
     }
