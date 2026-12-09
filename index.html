@@ -53011,7 +53011,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
            toX / toY (pCv._chartState), so it pans, zooms and replays with the candles
          • a "Smart Money (SMC)" section in the chart's sidebar, under Indicators: on/off, one chip per layer,
            entry style, the read-out (bias, zone, plan, open trade) and this stock's back-test
-         • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden)
+         • M (no modifier, chart open, not typing) turns it on / off; Shift+M = SMC only (every other indicator hidden);
+         hold Right Shift = SMC shown only while held
          • a small "SMC" pill at the chart's top-left, under the score card: click turns it on / off (same as M); while SMC is off,
            resting the mouse on the pill previews it on the chart and moving away clears it back to the plain chart
        Off by default; the choice is remembered (localStorage gw-smc). Engine: src/smc.js.                              */
@@ -53082,6 +53083,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         if (e.shiftKey) setOnly(w, !(cfg.on && cfg.only));   // Shift+M: SMC only (other indicators hidden) ⇄ back
         else setOn(w, !cfg.on);
       }, true);
+      // hold Right Shift = SMC preview (like hovering the pill): drawn while held, gone on release; nothing saved
+      const keyPeek = v => { const S = w.__wbSMC; if (!!S.peekKey === v) return; S.peekKey = v; S.sig = ""; sync(w); pillState(w); };
+      w.addEventListener("keydown", e => {
+        if (w.__wbSMC.peekKey && !e.shiftKey) keyPeek(false);   // a missed key-up
+        if (e.code !== "ShiftRight" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (modalOpen(w) && !cfg.on) keyPeek(true);
+      }, true);
+      w.addEventListener("keyup", e => { if (e.code === "ShiftRight" || !e.shiftKey) keyPeek(false); }, true);
+      w.addEventListener("blur", () => keyPeek(false));
     }
 
     /* ---------------------------------------------------------------- the small SMC pill on the chart
@@ -53110,9 +53122,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     function pillState(w) {
       const b = w.document.getElementById("wb-smc-pill");
       if (!b) return;
-      const S = w.__wbSMC, cls = cfg.on ? "on" : S.peek ? "peek" : "";
+      const S = w.__wbSMC, cls = cfg.on ? "on" : (S.peek || S.peekKey) ? "peek" : "";
       if (b.className !== cls) b.className = cls;
-      const tip = cfg.on ? "Smart Money (SMC) on — click to turn off (M)" : "Smart Money (SMC) off — hover to preview, click to turn on (M)";
+      const tip = cfg.on ? "Smart Money (SMC) on — click to turn off (M)" : "Smart Money (SMC) off — hover or hold Right Shift to preview, click to turn on (M)";
       if (b.title !== tip) b.title = tip;
     }
 
@@ -53201,7 +53213,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
       const group = d.getElementById("fs-group-select");
       const st = pCv && pCv._chartState;
       pillState(w);
-      const visible = (cfg.on || S.peek) && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
+      const visible = (cfg.on || S.peek || S.peekKey) && modalOpen(w) && pCv && pCv.style.display !== "none" && !(grid && !grid.hidden) && !(group && group.value === "index_main") && st && st.raw && st.raw.length;
       let cv = S.cv;
       const hide = () => { if (cv) cv.style.display = "none"; if (S.tx) S.tx.style.display = "none"; };
       if (!visible) { hide(); S.sig = ""; return; }
@@ -53631,7 +53643,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
           <button type="button" class="fs-ind-btn${cfg.sides === "long" ? "" : " off"}" data-smc="sides" data-v="long" title="Buy setups only (cash equity). In a bearish bias the model stands aside">Long only</button>
           <button type="button" class="fs-ind-btn${cfg.sides === "both" ? "" : " off"}" data-smc="sides" data-v="both" title="Also sell setups in a bearish bias (F&O only). Shorts lost money in the 500-stock test">Long + short</button></div>`;
       if (r) { r._bars = S.bars; h += readout(r, S.ticker); }
-      else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden).</div>`;
+      else if (!cfg.on) h += `<div class="wbs-card mu">Off. Turn it on here or press <b>M</b> on the chart — <b>Shift+M</b> for SMC only (other indicators hidden). Hold <b>Right Shift</b> to see it only while held.</div>`;
       h += guide();
       body.innerHTML = h;
     }
