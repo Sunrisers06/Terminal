@@ -3417,6 +3417,9 @@
             max-width: 100%;
         }
 
+        /* EBIT · SALE · NP · EPS wrapper: no box of its own; the Trade Desk card outlines it */
+        .iscore-fin { display: contents; }
+
         .iscore {
             display: flex;
             flex-direction: column;
@@ -11588,10 +11591,15 @@
         ${r['Trendlyne Balance Sheet Score'] ? `<div class="iscore ${getChipColor('Balance Sheet', r['Trendlyne Balance Sheet Score'])}"><span class="iscore-label">Bal</span><span class="iscore-val">${fmtWhole(r['Trendlyne Balance Sheet Score'])}</span></div>` : ''}
         ${r['Trendlyne Valuation Score'] ? `<div class="iscore ${getChipColor('Valuation', r['Trendlyne Valuation Score'])}"><span class="iscore-label">Val</span><span class="iscore-val">${fmtAbs(r['Trendlyne Valuation Score'])}</span></div>` : ''}
         ${!isNaN(r._smr) ? `<div class="iscore ${getChipColor('SMR_Strength', r._smr)}"><span class="iscore-label">SMR</span><span class="iscore-val">${fmtWhole(r._smr)}</span></div>` : ''}
-        ${r['EBITDA Performance'] ? `<div class="iscore ${getChipColor('Performance', r['EBITDA Performance'])}"><span class="iscore-label">EBIT</span><span class="iscore-val">${fmtWhole(r['EBITDA Performance'])}</span></div>` : ''}
-        ${r['Revenue Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Revenue Performance'])}"><span class="iscore-label">SALE</span><span class="iscore-val">${fmtWhole(r['Revenue Performance'])}</span></div>` : ''}
-        ${r['Net Profit Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Net Profit Performance'])}"><span class="iscore-label">NP</span><span class="iscore-val">${fmtWhole(r['Net Profit Performance'])}</span></div>` : ''}
-        ${!isNaN(r._eps) ? `<div class="iscore ${getChipColor('EPS Rank', r._eps)}"><span class="iscore-label">EPS</span><span class="iscore-val">${fmtWhole(r._eps)}</span></div>` : ''}
+        ${(() => {
+            /* EBIT · SALE · NP · EPS as one group: invisible on the home card
+               (display: contents), boxed in the Trade Desk card (#fsd-card). */
+            const fin = (r['EBITDA Performance'] ? `<div class="iscore ${getChipColor('Performance', r['EBITDA Performance'])}"><span class="iscore-label">EBIT</span><span class="iscore-val">${fmtWhole(r['EBITDA Performance'])}</span></div>` : '') +
+                (r['Revenue Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Revenue Performance'])}"><span class="iscore-label">SALE</span><span class="iscore-val">${fmtWhole(r['Revenue Performance'])}</span></div>` : '') +
+                (r['Net Profit Performance'] ? `<div class="iscore ${getChipColor('Performance', r['Net Profit Performance'])}"><span class="iscore-label">NP</span><span class="iscore-val">${fmtWhole(r['Net Profit Performance'])}</span></div>` : '') +
+                (!isNaN(r._eps) ? `<div class="iscore ${getChipColor('EPS Rank', r._eps)}"><span class="iscore-label">EPS</span><span class="iscore-val">${fmtWhole(r._eps)}</span></div>` : '');
+            return fin ? `<div class="iscore-fin">${fin}</div>` : '';
+        })()}
         ${!isNaN(r._cfoPat) ? `<div class="iscore ${parseFloat(r._cfoPat) < 0 ? 'dark-red' : getChipColor('CFO/P', r._cfoPat)}"><span class="iscore-label">CFO/P</span><span class="iscore-val">${fmtAbs(r._cfoPat)}</span></div>` : ''}
         ${!isNaN(r._pledged) ? `<div class="iscore ${getChipColor('Plg%', r._pledged)}"><span class="iscore-label">Plg%</span><span class="iscore-val">${r._pledged}</span></div>` : ''}
         ${!isNaN(r._str) ? `<div class="iscore ${getChipColor('Price Strength', r._str)}"><span class="iscore-label">RS</span><span class="iscore-val">${fmtWhole(r._str)}</span></div>` : ''}
@@ -11604,10 +11612,10 @@
         <div class="card-action-btns">
           <a class="investor-link-btn" href="https://ticker.finology.in/company/${r._ticker}?mode=C" target="_blank" rel="noopener" onclick="event.stopPropagation()">Investor</a>
           ${(!window._ohlcvTickers || window._hasChart(r._ticker)) ? `<span class="chart-c-btn"
-            onclick="event.stopPropagation(); openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(r._coName).replace(/'/g, "\\'")}',event)"
-            onmouseenter="openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(r._coName).replace(/'/g, "\\'")}',event)"
+            onclick="event.stopPropagation(); openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(String(r._coName ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}',event)"
+            onmouseenter="openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(String(r._coName ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}',event)"
             onmouseleave="scheduleCandleClose()"
-            ontouchstart="event.stopPropagation(); openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(r._coName).replace(/'/g, "\\'")}',event)"
+            ontouchstart="event.stopPropagation(); openCandleChart('${r._ticker.replace(/'/g, "\\'")}','${escHtml(String(r._coName ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}',event)"
             title="">Chart</span>` : ''}
           ${r._sec ? `<span class="peer-btn${r._secRank ? ' has-rank' : ''}" onmouseenter="showPeerChart(event,'${r._ticker.replace(/'/g, "\\'")}','${r._sec.replace(/'/g, "\\'")}','sec')" onmouseleave="schedulePeerClose()" onclick="event.stopPropagation();showPeerChart(event,'${r._ticker.replace(/'/g, "\\'")}','${r._sec.replace(/'/g, "\\'")}','sec')" title="Sector Peer Comparison"><span class="pr-lbl">Sector</span>${peerRankBadge(r, 'sec')}</span>` : ''}
           ${r._ind ? `<span class="peer-btn${r._indRank ? ' has-rank' : ''}" onmouseenter="showPeerChart(event,'${r._ticker.replace(/'/g, "\\'")}','${r._ind.replace(/'/g, "\\'")}','ind')" onmouseleave="schedulePeerClose()" onclick="event.stopPropagation();showPeerChart(event,'${r._ticker.replace(/'/g, "\\'")}','${r._ind.replace(/'/g, "\\'")}','ind')" title="Industry Peer Comparison"><span class="pr-lbl">Industry</span>${peerRankBadge(r, 'ind')}</span>` : ''}
@@ -22153,12 +22161,21 @@
             function drawCrosshairLines(ctx, hx, hy, pad, W, H, withHorizontal) {
                 if (hx === undefined || hx === null) return;
                 ctx.save();
-                ctx.strokeStyle = 'rgba(118, 118, 128, 0.9)';
-                ctx.lineWidth = 1.6;
-                ctx.setLineDash([]);
-                ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, H - pad.b); ctx.stroke();
+                // thin dotted lines, snapped to the device pixel grid so they stay crisp
+                const dpr = (ctx.getTransform && ctx.getTransform().a) || 1;
+                const devW = Math.max(1, Math.round(dpr));              // ~1 CSS px, in whole device pixels
+                const lw = devW / dpr;
+                const half = devW % 2 ? 0.5 : 0;                        // odd widths sit on pixel centres
+                const snap = v => (Math.round(v * dpr - half) + half) / dpr;
+                ctx.strokeStyle = 'rgba(150, 150, 162, 0.85)';
+                ctx.lineWidth = lw;
+                ctx.lineCap = 'butt';
+                ctx.setLineDash([lw * 2, lw * 3]);
+                const x = snap(hx);
+                ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
                 if (withHorizontal && hy !== undefined && hy !== null && hy >= pad.t && hy <= H - pad.b) {
-                    ctx.beginPath(); ctx.moveTo(pad.l, hy); ctx.lineTo(W - pad.r, hy); ctx.stroke();
+                    const y = snap(hy);
+                    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
                 }
                 ctx.restore();
             }
@@ -22927,6 +22944,11 @@
                 _fsDealIdx = map; _fsDealSrc = d; _fsDealLen = len;
                 return map;
             }
+            // Trade Desk deals panel: the same events the chart's Deals strip uses, oldest first.
+            window._fsDealEventsFor = function (UC) {
+                const m = _fsDealIndex();
+                return (m && m.get(String(UC || '').toUpperCase())) || [];
+            };
 
             // Intraday round trips inside the visible range, newest first
             function _fsIntraFor(UC, raw, maxTs) {
@@ -23931,7 +23953,26 @@
                 // n = standardSlots: the canvas is divided into exactly this many columns.
                 // This makes barStep = pW/standardSlots IDENTICAL for all tickers on
                 // the same timeframe — whether they have full history or not.
-                const n = standardSlots;
+                /* Wheel zoom (full chart, its grid boxes, home page cards and the
+                   hover pop-up): pCv._zoomN, set by the vertical-wheel handlers,
+                   replaces the period's slot count —
+                   fewer slots = zoomed in, more = zoomed out (down to the whole
+                   history). It belongs to the period it was made on, so a
+                   duration pill opens at that period's own span again. */
+                let n = standardSlots;
+                let _zoomed = false;
+                if (pCv && pCv._zoomN) {
+                    if (pCv._zoomKey === period) {
+                        const zMin = Math.min(standardSlots, 10);
+                        const zMax = Math.max(standardSlots, currentData.length);
+                        pCv._zoomN = Math.max(zMin, Math.min(zMax, pCv._zoomN));
+                        n = Math.round(pCv._zoomN);
+                        _zoomed = n !== standardSlots;
+                    } else {
+                        pCv._zoomN = 0;
+                        pCv._zoomKey = null;
+                    }
+                }
 
                 // Pan offset: how many candles the user has scrolled backward in time
                 /* The window keeps the size the period gives it at rest and slides
@@ -23941,7 +23982,9 @@
                    candle) is the sub-candle part of a drag: everything shifts right
                    by that much and one extra older candle fills the gap it opens on
                    the left, so the drag tracks the pointer pixel for pixel. */
-                const restStart = Math.max(defaultStartIdx, currentData.length - standardSlots);
+                const restStart = _zoomed
+                    ? Math.max(0, currentData.length - n)
+                    : Math.max(defaultStartIdx, currentData.length - standardSlots);
                 let pOffset = (pCv && pCv._panOffset !== undefined) ? pCv._panOffset : 0;
                 /* Panned back while candles arrive at the right edge (replay
                    ticks, a data refresh): stay on the same dates, like
@@ -23993,7 +24036,7 @@
 
                 // drawIndexOffset: left-side empty slots for tickers with less history.
                 // Candles are RIGHT-ALIGNED so their dates match the timeline exactly.
-                const drawIndexOffset = standardSlots - raw.length;
+                const drawIndexOffset = n - raw.length;
 
                 if (!raw.length) {
                     loadEl.innerHTML = '<span style="color:#f43f5e;font-size:11px;">No ' + period.toUpperCase() + ' data for ' + ticker + '</span>';
@@ -24054,6 +24097,8 @@
                 let fsCompact = false;
                 if (pCv.id === 'fs-chart-pcv') {
                     const parentH = (widthEl && widthEl.parentElement) ? widthEl.parentElement.clientHeight : window.innerHeight;
+                    // the size this chart is drawn for — the resize watcher below compares against it
+                    pCv._fsLayoutKey = W + 'x' + parentH;
                     fsCompact = parentH < 520;
                     // Indexed lookup, not a walk of all ~280,000 deal rows.
                     // This one decides a 12px height, and it ran on every frame.
@@ -24219,7 +24264,8 @@
                 };
 
                 const barStep = pW / n;
-                const bW = Math.max(0.5, Math.min(isFs ? 10 : 6, barStep * 0.65));
+                // zoomed in, candles may grow wider than the usual cap
+                const bW = Math.max(0.5, Math.min(_zoomed ? 28 : (isFs ? 10 : 6), barStep * 0.65));
 
                 // Ensure compatibility with array lookups if needed elsewhere
                 const xPositions = raw.map((_, i) => toX(i));
@@ -24249,6 +24295,10 @@
                     xPositions,
                     barStep,
                     maxPanOffset: maxOffset,
+                    // wheel-zoom limits (visible candle count) and history length
+                    zoomMin: Math.min(standardSlots, 10),
+                    zoomMax: Math.max(standardSlots, currentData.length),
+                    totalLen: currentData.length,
                     fractionalShift,
                     drawIndexOffset,
                     toY,
@@ -24446,13 +24496,17 @@
                         }
                     }
 
-                    // Micro "VOL PROFILE" label
-                    pc.globalAlpha = 0.35;
-                    pc.font = 'bold 6px "Lexend",monospace';
-                    pc.fillStyle = '#94a3b8';
-                    pc.textAlign = 'left';
-                    pc.textBaseline = 'top';
-                    pc.fillText('VOL PROFILE', PP.l + 2, PP.t + 2);
+                    // Micro "VOL PROFILE" label — not in Trade Desk, where the SMC
+                    // pill sits on that corner and the label showed through it.
+                    const _vpFsd = isFs && document.getElementById('fs-chart-modal')?.classList.contains('fsd-on');
+                    if (!_vpFsd) {
+                        pc.globalAlpha = 0.35;
+                        pc.font = 'bold 6px "Lexend",monospace';
+                        pc.fillStyle = '#94a3b8';
+                        pc.textAlign = 'left';
+                        pc.textBaseline = 'top';
+                        pc.fillText('VOL PROFILE', PP.l + 2, PP.t + 2);
+                    }
 
                     pc.globalAlpha = 1;
                     pc.restore();
@@ -40322,6 +40376,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     <span id="fs-view-chip-txt">3Y · 1 chart · Candles</span>
                     <span class="fs-view-chip-chev" aria-hidden="true">▾</span>
                 </button>
+                <!-- Trade Desk: chart + News (bottom) + Deals (right) on one screen. -->
+                <button type="button" id="fs-desk-btn" onclick="window.fsToggleDesk()" aria-pressed="false"
+                    title="Trade Desk — chart, news and deals on one screen (Alt + D)">
+                    <span class="fsd-btn-ico" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="fsd-btn-txt">Trade Desk</span>
+                    <span class="fsd-btn-key">⌥D</span>
+                </button>
+                <div class="fs-sel-wrap" id="fs-desk-theme-wrap" title="Trade Desk theme">
+                    <select id="fs-desk-theme" class="fs-sel" onchange="window.fsSetDeskTheme(this.value)">
+                        <option value="graphite">🎨 Graphite</option>
+                        <option value="midnight">🎨 Midnight</option>
+                        <option value="amber">🎨 Amber Terminal</option>
+                        <option value="vivid">🎨 Vivid</option>
+                    </select>
+                </div>
                 <div id="fs-view-opts" hidden>
                 <div class="fs-period-pills">
                     <input type="hidden" id="fs-duration-select" value="3y">
@@ -42197,7 +42266,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         ? `<li class="na"><b>–</b>${e(l)} (not counted)</li>`
                         : `<li class="${it.pass[i] ? 'ok' : 'no'}"><b>${it.pass[i] ? '✓' : '✗'}</b>${e(l)}</li>`).join('');
                     return `<details class="fs-guru-item" data-name="${e(it.name)}"${_fsGuruOpen.has(it.name) ? ' open' : ''}>` +
-                        `<summary><span class="fs-guru-name">${score === max ? '★ ' : ''}${e(it.name)}</span><span class="fs-guru-score ${cls}">${score}/${max}</span>` +
+                        `<summary><span class="fs-guru-name">${score === max ? '<span class="fs-guru-star">★ </span>' : ''}${e(it.name)}</span><span class="fs-guru-score ${cls}">${score}/${max}</span>` +
                         `<span class="fs-guru-bar ${cls}"><i style="width:${Math.round(pct * 100)}%"></i></span></summary><ul>${lis}</ul></details>`;
                 }).join('');
                 body.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => {
@@ -46191,6 +46260,43 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             })();
 
             let fsResizeTimer = null;
+            // Full redraw at the current size, drawings included (Trade Desk panel resizes).
+            window._fsRedrawFull = function () {
+                window.renderFullScreenChart();
+                _fsPaintDrawings();
+            };
+            /* The chart area can change size without the window resizing: the
+               modal opening (display:none → flex), the sidebar, the Trade Desk
+               panels. Until now the chart was only redrawn by whoever moved it,
+               so opening the full chart showed the last canvas — drawn for an
+               older size — in the top-left corner until the first proper draw
+               two frames later. This watches the chart area itself: when its
+               size differs from the size the chart was drawn for, it redraws at
+               once — inside the observer, i.e. before the frame is painted, so
+               a wrong-sized chart is never seen. Drags and slides that already
+               redraw every frame keep the key current, so they cost nothing. */
+            (function () {
+                const wrapEl = document.getElementById('fs-chart-wrapper');
+                if (!wrapEl || typeof ResizeObserver !== 'function') return;
+                let inDraw = false;
+                new ResizeObserver(function () {
+                    if (inDraw) return;
+                    const modal = document.getElementById('fs-chart-modal');
+                    if (!modal || modal.style.display !== 'flex') return;
+                    const g = document.getElementById('fs-grid');
+                    if (g && !g.hidden) return;                       // the grid redraws its own boxes
+                    const pCv = document.getElementById('fs-chart-pcv');
+                    if (!pCv || !pCv._chartState) return;            // nothing drawn yet: the open path draws it
+                    const w = wrapEl.offsetWidth;
+                    const h = wrapEl.parentElement ? wrapEl.parentElement.clientHeight : 0;
+                    if (!w || !h || (w + 'x' + h) === pCv._fsLayoutKey) return;
+                    inDraw = true;
+                    try {
+                        window.renderFullScreenChart({ skipChrome: true });
+                        _fsPaintDrawings();
+                    } catch (e) { } finally { inDraw = false; }
+                }).observe(wrapEl);
+            })();
             window.addEventListener('resize', function () {
                 const modal = document.getElementById('fs-chart-modal');
                 if (modal && modal.style.display === 'flex') {
@@ -46435,6 +46541,25 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 return _fsGridOn() ? _fsPanAllToLatest() : window._fsPanToLatest();
             };
             window._fsPanToOldest = function () { return _fsPanGlideTo(_fsPanMaxOf(_fsPanTargets())); };
+            /* Glide so the candle holding time `t` (ms) sits mid-chart (Trade Desk:
+               click a deal or a headline). Candle i is (len - 1 - i) back from the
+               latest; centring it puts it n/2 candles further back. */
+            window._fsPanToTs = function (t) {
+                const ts = _fsPanTargets();
+                if (!ts.length || !t) return false;
+                const st = ts[0]._chartState, arr = st.allRaw;
+                if (!arr || !arr.length) return false;
+                const tOf = r => (r.date instanceof Date ? r.date.getTime() : +new Date(r.date));
+                let lo = 0, hi = arr.length - 1, idx = 0;
+                while (lo <= hi) {                    // last candle starting at or before t
+                    const mid = (lo + hi) >> 1;
+                    if (tOf(arr[mid]) <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+                }
+                const len = st.totalLen || arr.length;
+                idx = Math.min(idx, len - 1);         // replay: nothing past the last revealed candle
+                const target = len - 1 - idx - Math.floor(st.n / 2);
+                return _fsPanGlideTo(Math.max(0, Math.min(_fsPanMaxOf(ts), target)));
+            };
             window._fsPanReset = function () {
                 _fsPanStop();
                 clearTimeout(_fsPan.wheelT);
@@ -46577,6 +46702,60 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
             };
 
+            /* ── Full chart: vertical wheel = zoom ──
+               Changes the visible candle count (cv._zoomN, read by drawChartCore)
+               and moves the pan position so the candle under the pointer keeps
+               its place. Rides the pan machinery: the chart is busy while the
+               wheel turns (price scale eases), then settles on a whole candle. */
+            function _fsZoomWheel(ts, e) {
+                const cv = ts[0], st = cv && cv._chartState;
+                if (!st || !st.n || !st.pW) return;
+                let dy = e.deltaY;
+                if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= 400;
+                dy = Math.max(-300, Math.min(300, dy));
+                // one mouse notch (~100px) ≈ 17% of the span; trackpads scale smoothly
+                const n0 = (cv._zoomN && cv._zoomKey === st.period) ? cv._zoomN : st.n;
+                const n1 = Math.max(st.zoomMin, Math.min(st.zoomMax, n0 * Math.exp(dy * 0.0016)));
+                if (Math.abs(n1 - n0) < 1e-6) return;   // already at the zoom limit
+                // Pointer position across the plot, 0 = left edge, 1 = right edge.
+                const xy = window._getRotatedCoords
+                    ? window._getRotatedCoords(e, cv)
+                    : (r => ({ mx: e.clientX - r.left }))(cv.getBoundingClientRect());
+                const fx = Math.max(0, Math.min(1, (xy.mx - st.PP.l) / st.pW));
+                _fsPanSync(ts);
+                const P0 = _fsPan.anim ? _fsPan.anim.to : _fsPan.pos;
+                _fsPanStop();
+                // the candle at fx is P0 + (1 - fx)·n candles back: hold it there
+                const maxNew = Math.max(0, (st.totalLen || 0) - Math.round(n1));
+                const P1 = Math.max(0, Math.min(maxNew, P0 + (1 - fx) * (st.n - Math.round(n1))));
+                ts.forEach(c => {
+                    c._zoomN = n1;
+                    c._zoomKey = st.period;
+                    // the next draw sets the real limit; until then don't clamp to the old one
+                    if (c._chartState) c._chartState.maxPanOffset = Math.max(c._chartState.maxPanOffset || 0, maxNew);
+                });
+                _fsPan.pos = P1;
+                _fsPan.settle = true;                 // redraw even when the position is unchanged
+                clearTimeout(_fsPan.wheelT);
+                _fsPan.wheelT = setTimeout(function () {
+                    _fsPan.wheelT = 0;
+                    _fsPanAnimTo(_fsPan.pos, 110);
+                }, 140);
+                _fsPanQueue();
+            }
+            // Double-click / double-tap: back to the period's own span and the latest candle.
+            function _fsZoomReset() {
+                let had = false;
+                _fsPanTargets().forEach(c => { if (c._zoomN) had = true; c._zoomN = 0; c._zoomKey = null; });
+                return had;
+            }
+            function _fsResetView() {
+                const zoomed = _fsZoomReset();
+                // already at the latest (or nothing to pan): still redraw at the period's span
+                if (!window._fsPanToLatest() && zoomed) _fsPanQueue();
+            }
+            window._fsResetView = _fsResetView;
+
             /* Pointer / wheel / double-click handling for one pan surface (the
                full chart wrapper, or the grid). `skip` lists elements that keep
                their own pointer behaviour. */
@@ -46585,28 +46764,48 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 surf._fsPanWired = true;
                 const mainCv = document.getElementById('fs-chart-pcv');
                 const isGrid = surf.id === 'fs-grid-cells';
+                let wheelAxis = '', wheelAxisT = 0;      // axis lock for one wheel gesture
 
-                /* Every wheel pans, never zooms (the span comes from the duration
-                   pills). Wheel down / swipe left = newer candles, wheel up /
-                   swipe right = back in time. A mouse-wheel notch glides a few
-                   candles; trackpad deltas follow the fingers 1:1. */
+                /* Vertical wheel zooms, horizontal wheel pans.
+                   Wheel up = zoom in (fewer, wider candles), wheel down = zoom
+                   out, down to the whole history; the candle under the pointer
+                   stays put. A horizontal swipe (or Shift + wheel) slides the
+                   chart: swipe left = newer candles, swipe right = back in time,
+                   following the fingers 1:1. A duration pill brings back that
+                   period's own span; double-click resets zoom and position. */
                 surf.addEventListener('wheel', function (e) {
                     if (e.ctrlKey) return;            // pinch / browser zoom stays the browser's
-                    if (isGrid) {                     // the box under the pointer pans alone
+                    if (isGrid) {                     // the box under the pointer moves alone
                         if (_fsPan.dragging) return;
                         const b = _fsPanBoxAt(e.target);
                         if (!b) return;
                         _fsPanFocus(b);
                     }
                     const ts = _fsPanTargets();
-                    if (!ts.length || !_fsPanMaxOf(ts)) return;
-                    const vertical = Math.abs(e.deltaY) > Math.abs(e.deltaX);
-                    if (vertical && skip && e.target.closest && e.target.closest(skip)) return;
-                    let dx = vertical ? e.deltaY : e.deltaX;
+                    if (!ts.length) return;
+                    /* One gesture keeps one axis: a slightly diagonal trackpad
+                       swipe must not flip between zooming and panning midway. */
+                    const tNow = performance.now();
+                    let horizontal = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+                    if (wheelAxis && tNow - wheelAxisT < 200) horizontal = wheelAxis === 'x';
+                    else wheelAxis = horizontal ? 'x' : 'y';
+                    wheelAxisT = tNow;
+                    if (!horizontal) {
+                        if (!e.deltaY) return;
+                        if (skip && e.target.closest && e.target.closest(skip)) return;
+                        e.preventDefault();
+                        if (_fsPan.dragging) return;
+                        _fsZoomWheel(ts, e);
+                        return;
+                    }
+                    if (!_fsPanMaxOf(ts)) return;
+                    // Shift + mouse wheel: some browsers keep the delta on Y
+                    let dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+                    if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx)) dx = 0;   // stray vertical in a locked-x swipe
                     if (!dx) return;
                     e.preventDefault();
-                    // Mouse wheel notch (line/page mode, or a big pixel jump): glide.
-                    if (vertical && (e.deltaMode !== 0 || Math.abs(dx) >= 40)) {
+                    // Shift + mouse-wheel notch (line/page mode, or a big pixel jump): glide.
+                    if (e.shiftKey && (e.deltaMode !== 0 || Math.abs(dx) >= 40)) {
                         if (_fsPan.dragging) return;
                         _fsPanSync(ts);
                         clearTimeout(_fsPan.wheelT);
@@ -46702,7 +46901,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
                                 lastTap = null;
                                 touchDblT = now;
-                                window._fsPanToLatest();
+                                _fsResetView();
                             } else {
                                 lastTap = { t: now, x: e.clientX, y: e.clientY };
                             }
@@ -46795,7 +46994,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         if (performance.now() - touchDblT < 700) return;   // touch double-tap already handled
                         if (window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active)) return;
                         if (e.target && e.target.closest && e.target.closest(skip)) return;
-                        window._fsPanToLatest();
+                        _fsResetView();
                     });
                 }
             }
@@ -46817,19 +47016,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
             /* ── Home page charts (company cards + hover pop-up): drag to pan ──
                Same feel as the full chart — follows the pointer pixel for
-               pixel, flings with momentum, rests on a whole candle — but drag
-               only: no wheel (the page scrolls with it) and, on touch, only a
-               sideways drag (a vertical swipe still scrolls the page). Each
-               chart pans on its own and opens on the latest candle; once it
-               leaves the screen (card scrolled away, pop-up closed) it is put
-               back on the latest. */
+               pixel, flings with momentum, rests on a whole candle. On touch
+               only a sideways drag pans (a vertical swipe still scrolls the
+               page). The wheel works as on the full chart: vertical = zoom
+               around the pointer, horizontal = pan — except while the page is
+               already scrolling, when a chart sliding under the pointer lets
+               the scroll carry on. Each chart pans / zooms on its own and opens
+               on the latest candle at the period's span; once it leaves the
+               screen (card scrolled away, pop-up closed) it is put back. */
             (function () {
                 const SEL = '.card-chart-canvas-price, .card-chart-canvas-vol, #csph-canvas-price, #csph-canvas-vol';
                 const LONG_PRESS_MS = 380;
                 const ownerOf = cv => (cv._chartState ? cv : cv._ownerPCv) || null;
                 const maxOf = pc => (pc._chartState && pc._chartState.maxPanOffset) || 0;
                 const stepOf = pc => Math.max(0.5, (pc._chartState && pc._chartState.barStep) || 6);
-                const stateOf = pc => pc._mp || (pc._mp = { pos: 0, lastP: null, anim: null, raf: 0, dragging: false, settle: false, t0: 0 });
+                const stateOf = pc => pc._mp || (pc._mp = { pos: 0, lastP: null, anim: null, raf: 0, dragging: false, settle: false, t0: 0, wheeling: false, wheelT: 0 });
                 const isPopup = pc => pc.id === 'csph-canvas-price';
 
                 function render(pc, P) {
@@ -46859,7 +47060,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     let P = Math.max(0, Math.min(maxOf(pc), m.pos));
                     if (Math.abs(P - Math.round(P)) < 1e-3) P = Math.round(P);
                     m.pos = P;
-                    const moving = !!m.anim || m.dragging;
+                    const moving = !!m.anim || m.dragging || m.wheeling;
                     if (!moving && pc._fsPanBusy) { m.settle = true; m.t0 = performance.now(); }
                     pc._fsPanBusy = moving;
                     if (moving) pc._fsScaleEase = true;
@@ -46890,10 +47091,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const m = stateOf(pc);
                     if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
                     m.anim = null; m.dragging = false; m.pos = 0; m.lastP = null;
+                    clearTimeout(m.wheelT); m.wheelT = 0; m.wheeling = false;
                     const was = (pc._panOffset || 0) + (pc._panFrac || 0);
+                    const zoomed = !!pc._zoomN;
+                    pc._zoomN = 0; pc._zoomKey = null;
                     pc._panOffset = 0; pc._panFrac = 0;
                     pc._fsPanBusy = false; pc._fsScaleEase = false;
-                    if (redraw && was > 0 && pc.isConnected && pc._chartState) render(pc, 0);
+                    if (redraw && (was > 0 || zoomed) && pc.isConnected && pc._chartState) render(pc, 0);
                 }
 
                 // Off screen → latest. Only charts that were actually moved are watched.
@@ -46984,6 +47188,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const m = stateOf(pc);
                     if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
                     m.anim = null;
+                    clearTimeout(m.wheelT); m.wheelT = 0; m.wheeling = false;
                     m.pos = Math.min(max, (pc._panOffset || 0) + (pc._panFrac || 0));
                     m.lastP = m.pos;
                     const touch = e.pointerType !== 'mouse';
@@ -47008,6 +47213,102 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         e.stopImmediatePropagation(); e.preventDefault(); justDragged = false;
                     }
                 }, true);
+
+                /* ── Wheel: vertical = zoom, horizontal = pan ── */
+                // The chart is busy while the wheel turns (price scale eases), then
+                // settles on a whole candle 140ms after the last wheel event.
+                function wheelHold(pc) {
+                    const m = stateOf(pc);
+                    m.wheeling = true;
+                    clearTimeout(m.wheelT);
+                    m.wheelT = setTimeout(function () {
+                        m.wheelT = 0;
+                        m.wheeling = false;
+                        animTo(pc, m.pos, 110);
+                    }, 140);
+                    if (io) io.observe(pc);                // off screen → latest, period's span
+                    queue(pc);
+                }
+                // Where the chart is now (mid-glide, mid-wheel or at rest).
+                function livePos(pc) {
+                    const m = stateOf(pc);
+                    if (m.anim) return m.anim.to;
+                    if (m.wheeling) return m.pos;
+                    return Math.min(maxOf(pc), (pc._panOffset || 0) + (pc._panFrac || 0));
+                }
+                function zoomWheel(pc, e) {
+                    const st = pc._chartState;
+                    if (!st || !st.n || !st.pW || !st.zoomMax) return;
+                    let dy = e.deltaY;
+                    if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= 400;
+                    dy = Math.max(-300, Math.min(300, dy));
+                    // one mouse notch (~100px) ≈ 17% of the span; wheel up = zoom in
+                    const n0 = (pc._zoomN && pc._zoomKey === st.period) ? pc._zoomN : st.n;
+                    const n1 = Math.max(st.zoomMin, Math.min(st.zoomMax, n0 * Math.exp(dy * 0.0016)));
+                    if (Math.abs(n1 - n0) < 1e-6) return;          // at the zoom limit
+                    const m = stateOf(pc);
+                    const P0 = livePos(pc);
+                    if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
+                    m.anim = null;
+                    // keep the candle under the pointer where it is
+                    const r = pc.getBoundingClientRect();
+                    const fx = Math.max(0, Math.min(1, (e.clientX - r.left - st.PP.l) / st.pW));
+                    const maxNew = Math.max(0, (st.totalLen || 0) - Math.round(n1));
+                    m.pos = Math.max(0, Math.min(maxNew, P0 + (1 - fx) * (st.n - Math.round(n1))));
+                    pc._zoomN = n1;
+                    pc._zoomKey = st.period;
+                    // the next draw sets the real limit; until then don't clamp to the old one
+                    st.maxPanOffset = Math.max(st.maxPanOffset || 0, maxNew);
+                    m.settle = true;                               // redraw even if the position is unchanged
+                    wheelHold(pc);
+                }
+                function panWheel(pc, e, dx) {
+                    const max = maxOf(pc);
+                    const m = stateOf(pc);
+                    const P0 = livePos(pc);
+                    if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
+                    m.anim = null;
+                    if (e.deltaMode === 1) dx *= 16; else if (e.deltaMode === 2) dx *= pc.clientWidth;
+                    // swipe left (dx > 0) brings newer candles in
+                    m.pos = Math.max(0, Math.min(max, P0 - dx / stepOf(pc)));
+                    wheelHold(pc);
+                }
+
+                let pageScrollT = 0, wheelAxis = '', wheelAxisT = 0, wheelPc = null;
+                document.addEventListener('wheel', function (e) {
+                    if (e.ctrlKey) return;                         // pinch / browser zoom stays the browser's
+                    const now = performance.now();
+                    const cv = e.target && e.target.closest && e.target.closest(SEL);
+                    if (!cv || cv.closest('#fs-chart-modal')) {    // the full chart has its own
+                        if (!cv) pageScrollT = now;
+                        return;
+                    }
+                    const pc = ownerOf(cv);
+                    if (!pc || !pc._chartState || down) return;
+                    const sameGesture = pc === wheelPc && now - wheelAxisT < 200;
+                    /* The page was scrolling when this chart slid under the
+                       pointer: let the scroll (and its momentum) carry on. */
+                    if (!sameGesture && now - pageScrollT < 350) { pageScrollT = now; return; }
+                    // one gesture keeps one axis (diagonal trackpad swipes)
+                    let horizontal = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+                    if (sameGesture && wheelAxis) horizontal = wheelAxis === 'x';
+                    else wheelAxis = horizontal ? 'x' : 'y';
+                    wheelPc = pc;
+                    wheelAxisT = now;
+                    if (isPopup(pc) && typeof window.cancelCandleClose === 'function') window.cancelCandleClose();
+                    if (!horizontal) {
+                        if (!e.deltaY) return;
+                        e.preventDefault();
+                        zoomWheel(pc, e);
+                        return;
+                    }
+                    let dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+                    if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx)) dx = 0;   // stray vertical in a locked-x swipe
+                    if (!dx) { e.preventDefault(); return; }
+                    if (!maxOf(pc)) return;                        // nothing older to show: leave it to the page
+                    e.preventDefault();
+                    panWheel(pc, e, dx);
+                }, { passive: false });
             })();
 
             // Global helper to extract coordinates, accounting for CSS rotation on mobile
@@ -47570,9 +47871,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         if (type === 'price') _drawCandles(ctx2, W, H, valid, lbl);
                         else _drawLine(ctx2, W, H, valid, lbl, type);
                         const hx = toX(idx), hy = toY(val);
-                        ctx2.strokeStyle = 'rgba(118, 118, 128, 0.9)'; ctx2.lineWidth = 1.6; ctx2.setLineDash([]);
-                        ctx2.beginPath(); ctx2.moveTo(hx, P.t); ctx2.lineTo(hx, H - P.b); ctx2.stroke();
-                        ctx2.beginPath(); ctx2.moveTo(P.l, hy); ctx2.lineTo(W - P.r, hy); ctx2.stroke(); ctx2.setLineDash([]);
+                        // thin dotted crosshair, like the candle charts
+                        ctx2.strokeStyle = 'rgba(150, 150, 162, 0.85)'; ctx2.lineWidth = 1; ctx2.setLineDash([2, 3]);
+                        const sx = Math.round(hx) + 0.5, sy = Math.round(hy) + 0.5;
+                        ctx2.beginPath(); ctx2.moveTo(sx, P.t); ctx2.lineTo(sx, H - P.b); ctx2.stroke();
+                        ctx2.beginPath(); ctx2.moveTo(P.l, sy); ctx2.lineTo(W - P.r, sy); ctx2.stroke(); ctx2.setLineDash([]);
                         ctx2.beginPath(); ctx2.arc(hx, hy, 5, 0, Math.PI * 2); ctx2.fillStyle = lc; ctx2.fill();
                         ctx2.strokeStyle = '#fff'; ctx2.lineWidth = 1.5; ctx2.stroke();
                         const tl = [_fd(row.date), (LBLS[type] || 'Val') + ': ' + _fn(val, 2)];
@@ -53935,6 +54238,1867 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
+    })();
+    </script>
+    <!-- ═══ FULL CHART — TRADE DESK ═══
+         One dense screen: the chart; under it the three news feeds (News ·
+         Insights · NSE) and the Guru Checklist; on the right the company card
+         (the home page's own card, shrunk) over the Deals table. Sidebar →
+         "Trade Desk" (or Alt + D) switches it on / off; the dividers drag to
+         resize and every size is remembered. The chart area itself is what
+         shrinks, so everything anchored to it (overlays, the grid, pan / zoom,
+         drawings) keeps working unchanged. -->
+    <style id="fsd-style">
+        #fs-desk-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            padding: 6px 10px;
+            font: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #d1d5db;
+            background: rgba(118, 118, 128, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 7px;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+        }
+        #fs-desk-btn:hover { background: rgba(118, 118, 128, 0.22); }
+        #fs-desk-btn[aria-pressed="true"] {
+            color: #fff;
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(16, 185, 129, 0.5);
+        }
+        #fs-desk-btn.fsd-nope { border-color: rgba(248, 113, 113, 0.6); }
+        .fsd-btn-ico {
+            display: grid;
+            grid-template-columns: 9px 5px;
+            grid-template-rows: 7px 4px;
+            gap: 1.5px;
+            flex: 0 0 auto;
+        }
+        .fsd-btn-ico i { background: currentColor; opacity: 0.5; border-radius: 1px; }
+        .fsd-btn-ico i:nth-child(1) { grid-column: 1; grid-row: 1; opacity: 0.95; }
+        .fsd-btn-ico i:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+        .fsd-btn-ico i:nth-child(3) { grid-column: 1; grid-row: 2; }
+        #fs-desk-btn[aria-pressed="true"] .fsd-btn-ico i:nth-child(1) { color: #34d399; }
+        .fsd-btn-txt { flex: 1 1 auto; text-align: left; }
+        .fsd-btn-key { flex: 0 0 auto; font-size: 9.5px; font-weight: 700; opacity: 0.45; }
+
+        /* ── layout ── */
+        #fs-desk-col {
+            --fsd-num: "SF Mono", "JetBrains Mono", Menlo, Consolas, "Roboto Mono", monospace;
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 0;
+            min-width: 0;
+            height: 100%;
+            position: relative;
+        }
+        #fsd-side { --fsd-num: "SF Mono", "JetBrains Mono", Menlo, Consolas, "Roboto Mono", monospace; }
+        #fs-desk-col > #fs-chart-area {
+            flex: 1 1 0 !important;
+            height: auto !important;
+            min-height: 0;
+        }
+        #fsd-bottom {
+            flex: 0 0 var(--fsd-bottom-h, 250px);
+            display: flex;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #fsd-side {
+            flex: 0 0 var(--fsd-side-w, 330px);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .fsd-panel {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            background: #0b0b10;
+            font-size: 10.5px;
+            color: #d1d5db;
+        }
+        #fsd-news { flex: 1 1 0; }
+        #fsd-gcol {
+            flex: 0 0 var(--fsd-guru-w, 280px);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+        }
+        #fsd-guru { flex: 1 1 0; }
+        #fsd-ssp { flex: 0 0 var(--fsd-ss-h, 110px); }
+        #fsd-card { flex: 0 0 var(--fsd-card-h, 300px); }
+        #fsd-deals { flex: 1 1 0; }
+        #fs-chart-modal.fsd-on #fs-sec-guru { display: none; }
+        /* Chart top-left in Trade Desk: only the SMC pill. The score card
+           (EBIT / SALE / NP / EPS + sector rank), F / H and the SuperStar
+           circle are hidden — the company card beside the chart has them.
+           !important: the chart's render code sets these displays inline. */
+        #fs-chart-modal.fsd-on #fs-mini-financial-card,
+        #fs-chart-modal.fsd-on #fs-fh-actions-left { display: none !important; }
+        #fs-chart-modal.fsd-on #fs-chart-wrapper > div:has(#wb-smc-pill) {
+            top: 6px !important;
+            left: 6px !important;
+        }
+        /* Ticker / company watermark: smaller in the denser Trade Desk chart. */
+        #fs-chart-modal.fsd-on #fs-bg-ticker-name {
+            top: 6px !important;
+            font-size: 20px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.8px !important;
+            max-width: 55% !important;
+        }
+
+        /* dividers: a 5px grab strip, a hairline at rest, accent while hovered / dragged */
+        .fsd-sash { flex: 0 0 5px; position: relative; z-index: 3; background: var(--bg); touch-action: none; }
+        .fsd-sash.h { cursor: row-resize; }
+        .fsd-sash.v { cursor: col-resize; }
+        .fsd-sash::after { content: ''; position: absolute; background: var(--border2); transition: background-color 0.12s; }
+        .fsd-sash.h::after { left: 0; right: 0; top: 2px; height: 1px; }
+        .fsd-sash.v::after { top: 0; bottom: 0; left: 2px; width: 1px; }
+        .fsd-sash:hover::after, .fsd-sash.drag::after { background: #0a84ff; }
+        .fsd-sash.h:hover::after, .fsd-sash.h.drag::after { top: 1px; height: 3px; }
+        .fsd-sash.v:hover::after, .fsd-sash.v.drag::after { left: 1px; width: 3px; }
+        html.fsd-resizing, html.fsd-resizing * { user-select: none !important; }
+        html.fsd-resizing-h, html.fsd-resizing-h * { cursor: row-resize !important; }
+        html.fsd-resizing-v, html.fsd-resizing-v * { cursor: col-resize !important; }
+
+        /* ── panel chrome (terminal density) ── */
+        .fsd-head {
+            flex: 0 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 6px 0 9px;
+            border-bottom: 1px solid var(--border2);
+            background: #101017;
+            white-space: nowrap;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        .fsd-title {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+            color: #8e8e9a;
+        }
+        .fsd-title b { color: #e5e7eb; font-weight: 800; letter-spacing: 0.3px; overflow: hidden; text-overflow: ellipsis; }
+        .fsd-count {
+            font: 700 9px/14px var(--fsd-num);
+            letter-spacing: 0;
+            padding: 0 5px;
+            border-radius: 7px;
+            background: rgba(118, 118, 128, 0.2);
+            color: #d1d5db;
+        }
+        .fsd-count:empty { display: none; }
+        .fsd-bar {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 6px;
+            border-bottom: 1px solid var(--border);
+            overflow: hidden;
+            flex-wrap: wrap;
+            row-gap: 3px;
+        }
+        .fsd-tabs {
+            display: flex;
+            gap: 1px;
+            padding: 1px;
+            border-radius: 5px;
+            background: rgba(118, 118, 128, 0.14);
+            flex: 0 0 auto;
+        }
+        .fsd-tabs.end { margin-left: auto; }
+        .fsd-tab {
+            font: inherit;
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: #8e8e9a;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .fsd-tab:hover { color: #e5e7eb; }
+        .fsd-tab.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+        .fsd-tab.sm.on { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
+        .fsd-tab.prom.on { background: rgba(244, 114, 182, 0.2); color: #f9a8d4; }
+        .fsd-tab i { font-style: normal; font-family: var(--fsd-num); font-size: 8.5px; opacity: 0.7; margin-left: 2px; }
+        .fsd-x {
+            margin-left: auto;
+            font: inherit;
+            font-size: 11px;
+            line-height: 1;
+            width: 20px;
+            height: 20px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: #8e8e9a;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+        .fsd-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+        .fsd-body {
+            flex: 1 1 0;
+            min-height: 0;
+            overflow: auto;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+        }
+        .fsd-note { padding: 14px 10px; color: var(--text3); font-size: 10.5px; text-align: center; line-height: 1.5; }
+        .fsd-more {
+            display: block;
+            margin: 6px auto 10px;
+            font: inherit;
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 5px;
+            border: 1px solid var(--border2);
+            background: rgba(255, 255, 255, 0.04);
+            color: #d1d5db;
+            cursor: pointer;
+        }
+        .fsd-more:hover { background: rgba(255, 255, 255, 0.09); }
+        .fsd-src {
+            display: inline-block;
+            font-size: 8px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            padding: 0 3px;
+            border-radius: 2px;
+            line-height: 13px;
+            white-space: nowrap;
+        }
+        .fsd-src.I { color: #fbbf24; background: rgba(251, 191, 36, 0.13); }
+        .fsd-src.BULK { color: #22d3ee; background: rgba(34, 211, 238, 0.13); }
+        .fsd-src.BLOCK { color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
+        .fsd-src.SAST { color: #f472b6; background: rgba(244, 114, 182, 0.13); }
+        .fsd-src.gen { color: #cbd5e1; background: rgba(203, 213, 225, 0.12); }
+        .fsd-src.ins { color: #c084fc; background: rgba(168, 85, 247, 0.15); }
+        .fsd-src.nse { color: #60a5fa; background: rgba(59, 130, 246, 0.15); }
+        .fsd-src.tag { color: #9ca3af; background: rgba(156, 163, 175, 0.12); max-width: 90px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+        .fsd-src.tag-buy { color: #34d399; background: rgba(52, 211, 153, 0.13); }
+        .fsd-src.tag-sell { color: #f87171; background: rgba(248, 113, 113, 0.13); }
+        .fsd-src.tag-order { color: #60a5fa; background: rgba(96, 165, 250, 0.13); }
+        .fsd-src.tag-capex { color: #fbbf24; background: rgba(251, 191, 36, 0.13); }
+        .fsd-src.tag-tax { color: #fb923c; background: rgba(251, 146, 60, 0.13); }
+        .fsd-loc {
+            font: inherit;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 2px 6px;
+            border: 1px solid var(--border2);
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.04);
+            color: #9ca3af;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .fsd-loc:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+
+        /* ── news feeds: one line per item, click to read ── */
+        .fsd-nrow {
+            display: grid;
+            grid-template-columns: 54px 34px minmax(0, 1fr) auto;
+            gap: 0 7px;
+            padding: 3px 8px 3px 9px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            cursor: pointer;
+            line-height: 15px;
+            content-visibility: auto;
+            contain-intrinsic-size: auto 22px;
+        }
+        .fsd-nrow.alt { background: rgba(255, 255, 255, 0.04); }
+        .fsd-nrow:hover { background: rgba(255, 255, 255, 0.05); }
+        .fsd-nrow.open { background: rgba(10, 132, 255, 0.08); }
+        .fsd-ntime, .fsd-ddate { font: 500 9px/15px var(--fsd-num); color: #a1a1aa; white-space: nowrap; letter-spacing: -0.2px; }
+        .fsd-ntime b, .fsd-ddate b { font-weight: 700; color: #e4e4e7; }
+        .fsd-nsrc { line-height: 15px; }
+        .fsd-ntitle { font-size: 10.5px; color: #e5e7eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fsd-ntitle .fsd-src { margin-right: 5px; vertical-align: 1px; }
+        .fsd-ntag { justify-self: end; align-self: start; line-height: 15px; max-width: 120px; overflow: hidden; }
+        .fsd-ntag .fsd-src { max-width: 120px; }
+        .fsd-nmore { display: none; grid-column: 3 / span 2; padding: 3px 0 4px; }
+        .fsd-nrow.open .fsd-ntitle { white-space: normal; }
+        .fsd-nrow.open .fsd-nmore { display: block; }
+        .fsd-nsum { font-size: 10px; color: #9ca3af; line-height: 1.45; margin-bottom: 5px; }
+        .fsd-nsum:empty { display: none; }
+        .fsd-nact { display: flex; gap: 5px; }
+        .fsd-nfull { font: 500 9px var(--fsd-num); color: #6b7280; margin-left: auto; align-self: center; }
+
+        /* ── deals: a dense table ── */
+        .fsd-dsum { padding: 4px 8px 5px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
+        .fsd-dsum-row { display: flex; justify-content: space-between; gap: 8px; font: 600 9.5px/13px var(--fsd-num); color: #8e8e9a; white-space: nowrap; }
+        .fsd-buy { color: #34d399; }
+        .fsd-sell { color: #f87171; }
+        .fsd-dbar { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(248, 113, 113, 0.6); }
+        .fsd-dbar.none { background: rgba(118, 118, 128, 0.25); }
+        .fsd-dbar i { display: block; height: 100%; background: #34d399; transition: width 0.25s; }
+        /* column widths are user-sized (drag the header edges) and remembered */
+        .fsd-dgrid {
+            display: grid;
+            grid-template-columns: 5px var(--fsd-c-date, 54px) var(--fsd-c-seg, 32px) minmax(0, 1fr) var(--fsd-c-qty, 52px) var(--fsd-c-amt, 46px);
+            align-items: center;
+        }
+        .fsd-dhead > span { position: relative; }
+        .fsd-cr { position: absolute; top: 0; bottom: 0; width: 7px; padding: 0 !important; cursor: col-resize; z-index: 2; touch-action: none; }
+        .fsd-cr.r { right: 0; }
+        .fsd-cr.l { left: 0; }
+        .fsd-cr::after { content: ''; position: absolute; top: 4px; bottom: 4px; width: 1px; background: rgba(255, 255, 255, 0.14); }
+        .fsd-cr.r::after { right: 0; }
+        .fsd-cr.l::after { left: 0; }
+        .fsd-cr:hover::after, .fsd-cr.drag::after { top: 0; bottom: 0; width: 2px; background: #0a84ff; }
+        .fsd-dhead .fsd-count { margin-left: 4px; font-size: 8.5px; line-height: 13px; }
+        .fsd-dn { font: 700 8.5px/13px var(--fsd-num); margin-left: 4px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); color: #d4d4d8; }
+        .fsd-src.MIX { color: #e5e7eb; background: rgba(255, 255, 255, 0.1); }
+        .fsd-tab.grp.on { background: rgba(10, 132, 255, 0.25); color: #93c5fd; }
+        .fsd-opts { display: flex; gap: 3px; margin-left: auto; flex: 0 0 auto; }
+        .fsd-opts .fsd-tabs { margin: 0; }
+        .fsd-dhead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #101017;
+            border-bottom: 1px solid var(--border2);
+            font-size: 8.5px;
+            font-weight: 800;
+            letter-spacing: 0.7px;
+            color: #6b7280;
+            text-transform: uppercase;
+            height: 18px;
+        }
+        .fsd-dhead > span, .fsd-drow > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fsd-r { text-align: right; }
+        .fsd-drow {
+            height: 21px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            cursor: pointer;
+            content-visibility: auto;
+            contain-intrinsic-size: auto 21px;
+        }
+        .fsd-drow.alt { background: rgba(255, 255, 255, 0.04); }
+        .fsd-drow:hover { background: rgba(255, 255, 255, 0.05); }
+        .fsd-drow.open { background: rgba(10, 132, 255, 0.10); }
+        .fsd-drow.sub { background: rgba(10, 132, 255, 0.045); }
+        .fsd-drow.sub:hover { background: rgba(10, 132, 255, 0.10); }
+        .fsd-drow.sub .fsd-dwho { color: #a1a1aa; padding-left: 14px; }
+        .fsd-drow.sub:last-of-type, .fsd-drow.sub.last { border-bottom-color: rgba(10, 132, 255, 0.25); }
+        .fsd-chev { display: inline-block; width: 9px; font-size: 8px; color: #8e8e9a; margin-right: 2px; }
+        .fsd-drow.on { background: rgba(10, 132, 255, 0.16); }
+        /* intraday rows: dim the text, keep the side chip at full colour */
+        .fsd-drow.intra > span:not(.fsd-dside) { opacity: 0.55; }
+        /* side chip: the same bright buy/sell colours as the card chart's deal tags */
+        .fsd-drow > .fsd-dside { padding: 0; width: 4px; height: 70%; margin-left: 1px; border-radius: 2px; background: #9ca3af; }
+        .fsd-drow.B > .fsd-dside { background: #00e676; box-shadow: 0 0 5px rgba(0, 230, 118, 0.65); }
+        .fsd-drow.S > .fsd-dside { background: #ff1744; box-shadow: 0 0 5px rgba(255, 23, 68, 0.65); }
+        .fsd-drow.M > .fsd-dside { background: #f59e0b; box-shadow: 0 0 5px rgba(245, 158, 11, 0.6); }
+        .fsd-dqty, .fsd-damt { font: 500 9.5px var(--fsd-num); color: #9ca3af; }
+        .fsd-dwho { font-size: 10.5px; color: #e5e7eb; }
+        .fsd-dwho .fsd-dmark { font-size: 9px; margin-right: 3px; }
+        .fsd-damt { font-weight: 700; color: #d1d5db; }
+        .fsd-drow.B .fsd-damt { color: #34d399; }
+        .fsd-drow.S .fsd-damt { color: #f87171; }
+
+        /* ── company card: the home page card, shrunk to fit — every field kept ── */
+        #fsd-card .fsd-body { padding: 3px; }
+        #fsd-card .stock-card {
+            cursor: default;
+            content-visibility: visible;
+            contain: none;
+            transform: none !important;
+            border-radius: 8px;
+        }
+        /* text parts scale down; the card chart (if the home page shows charts)
+           keeps real pixels so its crosshair stays under the pointer */
+        #fsd-card .stock-card > :not(.card-chart-wrap) { zoom: 0.84; }
+        /* EBIT · SALE · NP · EPS: one outlined box (elsewhere the group is display: contents) */
+        #fsd-card .iscore-fin {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 3px;
+            padding: 3px;
+            border: 2px solid #22d3ee;
+            border-radius: 8px;
+            background: rgba(34, 211, 238, 0.12);
+            box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25), 0 0 10px rgba(34, 211, 238, 0.45);
+        }
+
+        /* ── guru checklist (the sidebar's own list, moved in), compact ── */
+        /* one line per guru — ▸ name · bar · score — striped like News / Deals;
+           opened criteria flow into columns and wrap, so no label is cut */
+        #fsd-guru { --fsd-k: 1; }
+        #fsd-guru .fs-guru-body { padding: 0; gap: 0; }
+        #fsd-guru .fs-guru-item {
+            border: 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 0;
+            background: transparent;
+        }
+        #fsd-guru .fs-guru-item:nth-child(even) { background: rgba(255, 255, 255, 0.04); }
+        #fsd-guru .fs-guru-item[open] { background: rgba(10, 132, 255, 0.07); }
+        #fsd-guru .fs-guru-item summary {
+            grid-template-columns: minmax(0, 1fr) calc(34px * var(--fsd-k)) calc(30px * var(--fsd-k));
+            gap: 0 6px;
+            padding: calc(3px * var(--fsd-k)) 8px;
+            font-size: calc(10.5px * var(--fsd-k));
+            line-height: calc(14px * var(--fsd-k));
+            color: #e5e7eb;
+        }
+        #fsd-guru .fs-guru-item summary:hover { background: rgba(255, 255, 255, 0.04); }
+        #fsd-guru .fs-guru-item summary::before { content: none; display: none; }
+        #fsd-guru .fs-guru-item.fs-guru-nodata summary { color: var(--text3); }
+        #fsd-guru .fs-guru-name { grid-column: 1; grid-row: 1; }
+        #fsd-guru .fs-guru-star { display: none; }
+        #fsd-guru .fs-guru-bar { grid-column: 2; grid-row: 1; height: calc(4px * var(--fsd-k)); }
+        #fsd-guru .fs-guru-score {
+            grid-column: 3;
+            grid-row: 1;
+            text-align: right;
+            font: 800 calc(9.5px * var(--fsd-k)) / calc(14px * var(--fsd-k)) var(--fsd-num);
+        }
+        #fsd-guru .fs-guru-item ul {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(calc(130px * var(--fsd-k)), 1fr));
+            gap: 1px 12px;
+            padding: calc(2px * var(--fsd-k)) 8px calc(6px * var(--fsd-k)) 14px;
+            font-size: calc(9.5px * var(--fsd-k));
+            line-height: calc(13px * var(--fsd-k));
+            color: #a1a1aa;
+        }
+        #fsd-guru .fs-guru-item li { display: flex; gap: 4px; }
+        #fsd-guru .fs-guru-item li b { width: auto; flex: 0 0 calc(9px * var(--fsd-k)); }
+        #fsd-guru .fs-guru-item li.ok { color: #d4d4d8; }
+        #fsd-guru .fs-guru-note { font-size: calc(10px * var(--fsd-k)); padding: 10px; font-style: normal; }
+        #fsd-guru-sum {
+            padding: 0 5px;
+            border-radius: 7px;
+            font: 800 9px/14px var(--fsd-num);
+            letter-spacing: 0;
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+        }
+        #fsd-guru-sum:empty { display: none; }
+        .fsd-ss-head {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            height: 22px;
+            padding: 0 8px;
+            background: #101017;
+            border-bottom: 1px solid var(--border);
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+            color: #fbbf24;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        .fsd-ss-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            font-size: 10.5px;
+            line-height: 14px;
+            color: #e5e7eb;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            text-decoration: none;
+        }
+        .fsd-ss-row.alt { background: rgba(255, 255, 255, 0.04); }
+        a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.08); color: #fff; }
+        .fsd-ss-row .fsd-ss-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fsd-ss-row .fsd-ss-go { flex: 0 0 auto; font-size: 9px; color: #6b7280; }
+        .fsd-ss-none { padding: 6px 8px 8px; font-size: 10px; color: var(--text3); }
+        /* holding change in the latest filing: up / down / unchanged */
+        .fsd-ss-row .fsd-ss-c { flex: 0 0 auto; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+        .fsd-ss-row.up .fsd-ss-n, .fsd-ss-row.up .fsd-ss-c { color: #34d399; }
+        .fsd-ss-row.dn .fsd-ss-n, .fsd-ss-row.dn .fsd-ss-c { color: #f87171; }
+        .fsd-ss-row.eq .fsd-ss-n { color: #cbd5e1; }
+        .fsd-ss-row.eq .fsd-ss-c { color: #6b7280; }
+        .fsd-ss-row.up .fsd-ss-c.new { color: #052e1c; background: #34d399; border-radius: 3px; padding: 0 3px; font-weight: 700; font-size: 8.5px; }
+
+        /* ── text size (A / A in News and Deals): everything there scales with --fsd-k ── */
+        #fsd-news, #fsd-deals { --fsd-k: 1; }
+        .fsd-fz .fsd-tab { padding: 1px 5px; font-weight: 800; }
+        .fsd-fz .fsd-tab small { font-size: 8px; }
+        #fsd-news .fsd-nrow {
+            grid-template-columns: calc(54px * var(--fsd-k)) calc(34px * var(--fsd-k)) minmax(0, 1fr) auto;
+            line-height: calc(15px * var(--fsd-k));
+            contain-intrinsic-size: auto calc(22px * var(--fsd-k));
+        }
+        #fsd-news .fsd-ntime, #fsd-deals .fsd-ddate { font-size: calc(9px * var(--fsd-k)); line-height: calc(15px * var(--fsd-k)); }
+        #fsd-news .fsd-nsrc, #fsd-news .fsd-ntag { line-height: calc(15px * var(--fsd-k)); }
+        #fsd-news .fsd-ntitle { font-size: calc(10.5px * var(--fsd-k)); }
+        #fsd-news .fsd-nsum { font-size: calc(10px * var(--fsd-k)); }
+        #fsd-news .fsd-src, #fsd-deals .fsd-src { font-size: calc(8px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
+        #fsd-news .fsd-loc { font-size: calc(10px * var(--fsd-k)); }
+        #fsd-news .fsd-nfull { font-size: calc(9px * var(--fsd-k)); }
+        #fsd-news .fsd-note, #fsd-deals .fsd-note { font-size: calc(10.5px * var(--fsd-k)); }
+        #fsd-deals .fsd-dgrid {
+            grid-template-columns: 5px calc(var(--fsd-c-date, 54px) * var(--fsd-k)) calc(var(--fsd-c-seg, 32px) * var(--fsd-k)) minmax(0, 1fr) calc(var(--fsd-c-qty, 52px) * var(--fsd-k)) calc(var(--fsd-c-amt, 46px) * var(--fsd-k));
+        }
+        #fsd-deals .fsd-drow { height: calc(21px * var(--fsd-k)); contain-intrinsic-size: auto calc(21px * var(--fsd-k)); }
+        #fsd-deals .fsd-dhead { height: calc(18px * var(--fsd-k)); font-size: calc(8.5px * var(--fsd-k)); }
+        #fsd-deals .fsd-dwho { font-size: calc(10.5px * var(--fsd-k)); }
+        #fsd-deals .fsd-dqty, #fsd-deals .fsd-damt { font-size: calc(9.5px * var(--fsd-k)); }
+        #fsd-deals .fsd-dsum-row { font-size: calc(9.5px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
+        #fsd-deals .fsd-dn, #fsd-deals .fsd-dhead .fsd-count { font-size: calc(8.5px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
+        #fsd-deals .fsd-dmark { font-size: calc(9px * var(--fsd-k)); }
+        #fsd-deals .fsd-chev { font-size: calc(8px * var(--fsd-k)); width: calc(9px * var(--fsd-k)); }
+
+        /* ── boxes + themes (sidebar → Desk theme) ──
+           Every panel is its own box; each has an identity colour (--acc:
+           News blue · Guru green · SuperStar gold · Company purple · Deals
+           amber) that a theme shows as a title marker or as a full tint. The
+           dividers are the gaps between the boxes. Theme values live on the
+           modal as variables; a theme only swaps them. */
+        #fsd-news { --acc: #3b82f6; }
+        #fsd-guru { --acc: #10b981; }
+        #fsd-ssp { --acc: #fbbf24; }
+        #fsd-card { --acc: #a855f7; }
+        #fsd-deals { --acc: #f59e0b; }
+        /* thin 3px gaps (max room for data); each divider still grabs over 9px */
+        #fsd-bottom { padding: 0 3px 3px 3px; box-sizing: border-box; background: var(--fsd-gap); }
+        #fsd-side { padding: 3px 3px 3px 0; box-sizing: border-box; background: var(--fsd-gap); }
+        .fsd-sash { flex-basis: 3px; background: var(--fsd-gap); }
+        .fsd-sash::before { content: ''; position: absolute; z-index: 4; }
+        .fsd-sash.h::before { left: 0; right: 0; top: -3px; bottom: -3px; }
+        .fsd-sash.v::before { top: 0; bottom: 0; left: -3px; right: -3px; }
+        .fsd-sash::after { background: transparent; }
+        .fsd-sash.h::after { top: 1px; height: 1px; }
+        .fsd-sash.v::after { left: 1px; width: 1px; }
+        .fsd-sash.h:hover::after, .fsd-sash.h.drag::after { top: 0; height: 3px; }
+        .fsd-sash.v:hover::after, .fsd-sash.v.drag::after { left: 0; width: 3px; }
+        .fsd-panel {
+            background: var(--fsd-panel);
+            border: 1px solid var(--fsd-line);
+            border-radius: var(--fsd-radius);
+            box-shadow: var(--fsd-shadow);
+        }
+        .fsd-panel .fsd-head,
+        #fsd-deals .fsd-bar {
+            background: var(--fsd-head);
+            border-bottom: 1px solid var(--fsd-line);
+        }
+        .fsd-panel .fsd-title { color: var(--fsd-titlec); }
+        .fsd-panel .fsd-title b { color: #f4f4f5; }
+        .fsd-panel .fsd-title::before {
+            content: '';
+            display: var(--fsd-marker, none);
+            flex: 0 0 auto;
+            width: 3px;
+            height: 11px;
+            margin-right: 2px;
+            border-radius: 2px;
+            background: var(--acc);
+            box-shadow: 0 0 6px color-mix(in srgb, var(--acc) 60%, transparent);
+        }
+        #fsd-deals .fsd-dhead { background: var(--fsd-dhead); border-bottom-color: var(--fsd-line); }
+        #fsd-deals .fsd-dsum { background: var(--fsd-panel); }
+        .fsd-nrow.alt, .fsd-drow.alt, .fsd-ss-row.alt,
+        #fsd-guru .fs-guru-item:nth-child(even) { background: var(--fsd-alt); }
+        /* row states sit above the stripes */
+        .fsd-nrow:hover, .fsd-drow:hover { background: rgba(255, 255, 255, 0.06); }
+        a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.09); }
+        .fsd-nrow.open, .fsd-drow.open { background: rgba(10, 132, 255, 0.10); }
+        .fsd-drow.sub { background: rgba(10, 132, 255, 0.045); }
+        .fsd-drow.sub:hover { background: rgba(10, 132, 255, 0.10); }
+        .fsd-drow.on { background: rgba(10, 132, 255, 0.16); }
+        #fsd-guru .fs-guru-item[open] { background: rgba(10, 132, 255, 0.07); }
+
+        /* Graphite (default) — quiet neutral boxes; colour only as the title marker */
+        #fs-chart-modal, #fs-chart-modal.fsd-th-graphite {
+            --fsd-gap: #050506;
+            --fsd-panel: #111114;
+            --fsd-head: #18181c;
+            --fsd-dhead: #151519;
+            --fsd-line: #27272d;
+            --fsd-titlec: #a1a1aa;
+            --fsd-radius: 5px;
+            --fsd-shadow: none;
+            --fsd-alt: rgba(255, 255, 255, 0.035);
+            --fsd-marker: block;
+        }
+        /* Midnight — deep navy glass, rounder, soft depth */
+        #fs-chart-modal.fsd-th-midnight {
+            --fsd-gap: #040812;
+            --fsd-panel: #0a1222;
+            --fsd-head: linear-gradient(#132039, #0e182c);
+            --fsd-dhead: #0e1830;
+            --fsd-line: #1b2946;
+            --fsd-titlec: #93a8d4;
+            --fsd-radius: 7px;
+            --fsd-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(147, 168, 212, 0.06);
+            --fsd-alt: rgba(147, 168, 212, 0.05);
+            --fsd-marker: block;
+        }
+        /* Amber Terminal — black, square, single amber colour, mono titles */
+        #fs-chart-modal.fsd-th-amber {
+            --fsd-gap: #000000;
+            --fsd-panel: #000000;
+            --fsd-head: #0c0903;
+            --fsd-dhead: #090702;
+            --fsd-line: #3a2c0f;
+            --fsd-titlec: #f5b041;
+            --fsd-radius: 0;
+            --fsd-shadow: none;
+            --fsd-alt: rgba(245, 176, 65, 0.045);
+            --fsd-marker: none;
+        }
+        #fs-chart-modal.fsd-th-amber .fsd-panel .fsd-title { font-family: var(--fsd-num); letter-spacing: 1.2px; }
+        /* Vivid — every box tinted in its own colour */
+        #fs-chart-modal.fsd-th-vivid {
+            --fsd-gap: var(--bg);
+            --fsd-panel: #0b0b10;
+            --fsd-dhead: #0f0f15;
+            --fsd-radius: 8px;
+            --fsd-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            --fsd-alt: rgba(255, 255, 255, 0.04);
+            --fsd-marker: none;
+        }
+        #fs-chart-modal.fsd-th-vivid .fsd-panel {
+            border: 1px solid color-mix(in srgb, var(--acc) 26%, transparent);
+            border-top: 2px solid var(--acc);
+        }
+        #fs-chart-modal.fsd-th-vivid .fsd-panel .fsd-head,
+        #fs-chart-modal.fsd-th-vivid #fsd-deals .fsd-bar {
+            background: linear-gradient(color-mix(in srgb, var(--acc) 15%, #101017), color-mix(in srgb, var(--acc) 6%, #0d0d13));
+            border-bottom-color: color-mix(in srgb, var(--acc) 28%, transparent);
+        }
+        #fs-chart-modal.fsd-th-vivid .fsd-panel .fsd-title { color: color-mix(in srgb, var(--acc) 70%, #ffffff); }
+        #fs-chart-modal.fsd-th-vivid #fsd-deals .fsd-dhead { background: color-mix(in srgb, var(--acc) 7%, #0f0f15); }
+
+        /* sidebar: theme picker, shown while the Desk is on */
+        #fs-desk-theme-wrap { display: none; }
+        #fs-chart-modal.fsd-on #fs-desk-theme-wrap { display: block; }
+
+        /* ── Desk tooltip (half-second hold) ── */
+        #fsd-tip {
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 2147483000;
+            max-width: 380px;
+            padding: 6px 9px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(17, 17, 24, 0.97);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            color: #e5e7eb;
+            font: 500 11px/1.5 'Lexend', sans-serif;
+            white-space: pre-line;
+            word-break: break-word;
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(3px);
+            transition: opacity 0.12s, transform 0.12s, visibility 0s linear 0.12s;
+        }
+        #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
+    </style>
+    <script>
+    (function () {
+        'use strict';
+        const $ = id => document.getElementById(id);
+        const KEY = 'fs-desk-v1';
+        const COLS = { date: 54, seg: 32, qty: 52, amt: 46 };
+        const DEF = {
+            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, newsSrc: 'all', dealTab: 'all',
+            whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, theme: 'graphite'
+        };
+        const S = Object.assign({}, DEF, (function () {
+            try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+        })());
+        // older saves had one Superman-or-Promoter choice; now they are two switches
+        if (S.dealWho === 'sm') S.whoSm = true;
+        if (S.dealWho === 'prom') S.whoProm = true;
+        delete S.dealWho;
+        S.cols = Object.assign({}, COLS, S.cols && typeof S.cols === 'object' ? S.cols : {});
+        const clampK = k => Math.max(0.8, Math.min(1.6, Math.round((+k || 1) * 10) / 10));
+        S.newsK = clampK(S.newsK);
+        S.dealK = clampK(S.dealK);
+        const THEMES = ['graphite', 'midnight', 'amber', 'vivid'];
+        if (THEMES.indexOf(S.theme) === -1) S.theme = 'graphite';
+        delete S.guruK;
+        const FZ = '<button type="button" class="fsd-tab" data-d="-1" title="Smaller text"><small>A</small></button>' +
+            '<button type="button" class="fsd-tab" data-d="1" title="Larger text">A</button>';
+        if (['all', 'gen', 'ins', 'nse'].indexOf(S.newsSrc) === -1) S.newsSrc = 'all';
+        const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+        const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const MOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const modalOpen = () => { const m = $('fs-chart-modal'); return !!(m && m.style.display === 'flex'); };
+        const gridOn = () => { const g = $('fs-grid'); return !!(g && !g.hidden); };
+        const tooNarrow = () => window.innerWidth < 900 ||
+            (window.innerWidth <= 1024 && window.innerHeight > window.innerWidth);   // phones, incl. the rotated layout
+        const curTicker = () => String((($('fs-ticker-select') || {}).value) || '').trim();
+        const normTk = t => String(t || '').trim().toUpperCase().replace(/\.NS$/, '');
+
+        let built = false, on = false, busyAnim = 0, _hideTip = null;
+        let col, side, sashSide, guruHome = null;
+
+        /* ═════════ markup ═════════ */
+        // One news panel: the three feeds merged, newest first; tabs narrow it to one source.
+        const NEWS_TABS = [['all', 'All'], ['gen', 'News'], ['ins', 'Insights'], ['nse', 'NSE']];
+        function newsHtml() {
+            return '<section class="fsd-panel" id="fsd-news">' +
+                '<div class="fsd-head"><span class="fsd-title">News <b id="fsd-news-tk"></b><span class="fsd-count" id="fsd-news-n"></span></span>' +
+                '<div class="fsd-tabs end" data-group="news">' + NEWS_TABS.map(t =>
+                    '<button type="button" class="fsd-tab' + (t[0] === S.newsSrc ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] +
+                    '<i id="fsd-news-n-' + t[0] + '"></i></button>').join('') + '</div>' +
+                '<div class="fsd-tabs fsd-fz" data-fz="newsK">' + FZ + '</div></div>' +
+                '<div class="fsd-body" id="fsd-news-body"></div></section>';
+        }
+        function build() {
+            if (built) return;
+            built = true;
+            col = document.createElement('div');
+            col.id = 'fs-desk-col';
+            col.innerHTML =
+                '<div class="fsd-sash h" data-sash="bottom" title="Drag to resize · double-click to reset"></div>' +
+                '<div id="fsd-bottom">' + newsHtml() +
+                    '<div class="fsd-sash v" data-sash="guru" title="Drag to resize · double-click to reset"></div>' +
+                    '<div id="fsd-gcol">' +
+                        '<section class="fsd-panel" id="fsd-guru">' +
+                            '<div class="fsd-head"><span class="fsd-title">Guru Checklist <span id="fsd-guru-sum"></span></span></div>' +
+                            '<div class="fsd-body" id="fsd-guru-body"></div>' +
+                        '</section>' +
+                        '<div class="fsd-sash h" data-sash="ss" title="Drag to resize · double-click to reset"></div>' +
+                        '<section class="fsd-panel" id="fsd-ssp">' +
+                            '<div class="fsd-head"><span class="fsd-title">SuperStar<span class="fsd-count" id="fsd-ss-n"></span></span></div>' +
+                            '<div class="fsd-body" id="fsd-ss"></div>' +
+                        '</section>' +
+                    '</div>' +
+                '</div>';
+            sashSide = document.createElement('div');
+            sashSide.className = 'fsd-sash v';
+            sashSide.dataset.sash = 'side';
+            sashSide.title = 'Drag to resize · double-click to reset';
+            side = document.createElement('div');
+            side.id = 'fsd-side';
+            side.innerHTML =
+                '<section class="fsd-panel" id="fsd-card">' +
+                    '<div class="fsd-body" id="fsd-card-body"></div>' +
+                '</section>' +
+                '<div class="fsd-sash h" data-sash="card" title="Drag to resize · double-click to reset"></div>' +
+                '<section class="fsd-panel" id="fsd-deals">' +
+                    '<div class="fsd-bar">' +
+                        '<div class="fsd-tabs" data-group="deal">' +
+                            [['all', 'All'], ['I', 'Ins'], ['BULK', 'Bulk'], ['BLOCK', 'Block'], ['SAST', 'SAST']].map(t =>
+                                '<button type="button" class="fsd-tab' + (t[0] === S.dealTab ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>').join('') +
+                        '</div>' +
+                        '<div class="fsd-opts">' +
+                        '<div class="fsd-tabs" data-group="opt">' +
+                            '<button type="button" class="fsd-tab sm' + (S.whoSm ? ' on' : '') + '" data-v="whoSm" title="Superman — known institutional / HNI investors (LIC, BlackRock, Jhunjhunwala, Damani …), the Deals → Analysis list.\nOn with 👔: Superman OR Promoter.">🦸<i id="fsd-sm-n"></i></button>' +
+                            '<button type="button" class="fsd-tab prom' + (S.whoProm ? ' on' : '') + '" data-v="whoProm" title="Promoter — insider filings by Promoter, Promoter Group, Promoter &amp; Director and their relatives, as in Deals → Analysis.\nOn with 🦸: Superman OR Promoter.">👔<i id="fsd-prom-n"></i></button>' +
+                        '</div>' +
+                        '<div class="fsd-tabs" data-group="opt">' +
+                            '<button type="button" class="fsd-tab grp' + (S.dealGroup ? ' on' : '') + '" data-v="dealGroup" title="One row per party per year: all of a party\'s trades in a calendar year merged into one line (qty, ₹ and count added up, average price; dated by the latest trade). Buys and sells stay separate. Click a merged row to list its trades.">Σ 1/yr</button>' +
+                        '</div>' +
+                        '<div class="fsd-tabs fsd-fz" data-fz="dealK">' + FZ + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="fsd-body" id="fsd-deals-body"></div>' +
+                '</section>';
+
+            col.querySelectorAll('.fsd-sash').forEach(wireSash);
+            side.querySelectorAll('.fsd-sash').forEach(wireSash);
+            wireSash(sashSide);
+
+            // deal filters: segment and who (Superman / Promoter)
+            side.querySelector('.fsd-bar').addEventListener('click', function (e) {
+                const b = e.target.closest && e.target.closest('.fsd-tab');
+                if (!b || b.parentNode.dataset.fz) return;
+                if (b.parentNode.dataset.group === 'deal') {          // segment: one of
+                    b.parentNode.querySelectorAll('.fsd-tab').forEach(x => x.classList.toggle('on', x === b));
+                    S.dealTab = b.dataset.v;
+                } else {                                               // switches: any together
+                    const k = b.dataset.v;
+                    S[k] = !S[k];
+                    b.classList.toggle('on', S[k]);
+                }
+                dealLimit = PAGE;
+                save();
+                lastKey = '';
+                refresh();
+            });
+
+            // news source tabs
+            col.querySelector('#fsd-news .fsd-tabs[data-group="news"]').addEventListener('click', function (e) {
+                const b = e.target.closest && e.target.closest('.fsd-tab');
+                if (!b) return;
+                this.querySelectorAll('.fsd-tab').forEach(x => x.classList.toggle('on', x === b));
+                S.newsSrc = b.dataset.v;
+                newsLimit = PAGE;
+                save();
+                lastKey = '';
+                refresh();
+            });
+            // news rows: click → read it, Chart → that date on the chart, Open → the source
+            col.querySelector('#fsd-news-body').addEventListener('click', function (e) {
+                const more = e.target.closest('.fsd-more');
+                if (more) { newsLimit += PAGE; lastKey = ''; refresh(); return; }
+                if (e.target.closest('a')) return;
+                const loc = e.target.closest('.fsd-loc[data-ts]');
+                if (loc) { locate(+loc.dataset.ts); return; }
+                const row = e.target.closest('.fsd-nrow');
+                if (row) row.classList.toggle('open');
+            });
+            applyCols();
+            applyK();
+            /* Tooltips in the Desk: shown after a half-second hold, by our own
+               layer (the browser's title tooltip waits ~1.5s and cannot be
+               sped up). Two sources: any title="" in the panels (row details,
+               full dates …) is taken over on first hover, and cut-off text
+               (an ellipsis) gets its full wording — checked at hover time, so
+               it follows every resize. A cell's own tooltip beats the row's. */
+            const TIP_MS = 500;
+            let tipT = 0, tipFor = null, tipX = 0, tipY = 0, tipEl = null;
+            const tipLayer = () => {
+                if (tipEl) return tipEl;
+                tipEl = document.createElement('div');
+                tipEl.id = 'fsd-tip';
+                tipEl.setAttribute('role', 'tooltip');
+                document.body.appendChild(tipEl);
+                return tipEl;
+            };
+            const hideTip = () => {
+                clearTimeout(tipT);
+                tipT = 0;
+                tipFor = null;
+                if (tipEl) tipEl.classList.remove('show');
+            };
+            const placeTip = () => {
+                const t = tipLayer();
+                const w = t.offsetWidth, h = t.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+                let x = tipX + 12, y = tipY + 18;
+                if (x + w > vw - 6) x = Math.max(6, tipX - w - 12);
+                if (y + h > vh - 6) y = Math.max(6, tipY - h - 12);
+                t.style.left = x + 'px';
+                t.style.top = y + 'px';
+            };
+            // which element's tooltip applies under the pointer (nearest wins)
+            const tipTarget = function (start, root) {
+                let el = start;
+                for (let d = 0; el && d < 8; d++, el = el.parentElement) {
+                    if (el.nodeType !== 1) continue;
+                    const own = el.getAttribute('title');
+                    if (own) { el.setAttribute('data-fsd-tip', own); el.removeAttribute('title'); }
+                    // cut-off text: its full wording
+                    const cs = getComputedStyle(el);
+                    if (cs.textOverflow === 'ellipsis') {
+                        const cut = el.scrollWidth > el.clientWidth + 1;
+                        const mine = el._fsdTip && el.getAttribute('data-fsd-tip') === el._fsdTip;
+                        if (cut && (!el.getAttribute('data-fsd-tip') || mine)) {
+                            const full = (el.dataset.full || el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^★\s*/, '');
+                            if (full) { el.setAttribute('data-fsd-tip', full); el._fsdTip = full; }
+                        } else if (!cut && mine) {
+                            el.removeAttribute('data-fsd-tip');
+                            el._fsdTip = '';
+                        }
+                    }
+                    if (el.getAttribute('data-fsd-tip')) return el;
+                    if (el === root) break;
+                }
+                return null;
+            };
+            const onOver = function (e) {
+                const t = tipTarget(e.target, this);
+                if (t === tipFor) return;
+                hideTip();
+                if (!t) return;
+                tipFor = t;
+                tipT = setTimeout(function () {
+                    tipT = 0;
+                    if (!tipFor || !tipFor.isConnected) return;
+                    const L = tipLayer();
+                    L.textContent = tipFor.getAttribute('data-fsd-tip');
+                    placeTip();
+                    L.classList.add('show');
+                }, TIP_MS);
+            };
+            const onMove = function (e) {
+                tipX = e.clientX;
+                tipY = e.clientY;
+                if (tipEl && tipEl.classList.contains('show')) placeTip();
+            };
+            [col.querySelector('#fsd-bottom'), side].forEach(root => {
+                root.addEventListener('mouseover', onOver);
+                root.addEventListener('mousemove', onMove, { passive: true });
+                root.addEventListener('mouseleave', hideTip);
+                root.addEventListener('pointerdown', hideTip);
+                root.addEventListener('wheel', hideTip, { passive: true });
+            });
+            window.addEventListener('blur', hideTip);
+            _hideTip = hideTip;
+            const onFz = function (e) {
+                const b = e.target.closest && e.target.closest('.fsd-fz .fsd-tab');
+                if (!b) return;
+                e.stopPropagation();
+                const key = b.parentNode.dataset.fz;
+                S[key] = clampK(S[key] + 0.1 * (+b.dataset.d));
+                applyK();
+                save();
+            };
+            col.addEventListener('click', onFz, true);
+            side.addEventListener('click', onFz, true);
+            /* Deals columns: drag a header edge to size the column, double-click
+               it for the default. Party takes whatever is left. */
+            const dBody = side.querySelector('#fsd-deals-body');
+            dBody.addEventListener('pointerdown', function (e) {
+                const h = e.target.closest && e.target.closest('.fsd-cr');
+                if (!h || e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const c = h.dataset.col, dir = h.classList.contains('r') ? 1 : -1;
+                const x0 = e.clientX, w0 = S.cols[c];
+                try { h.setPointerCapture(e.pointerId); } catch (err) { }
+                h.classList.add('drag');
+                document.documentElement.classList.add('fsd-resizing', 'fsd-resizing-v');
+                const move = ev => {
+                    // widths are stored at 100% text size; the grid scales them with --fsd-k
+                    S.cols[c] = Math.round(Math.max(24, Math.min(220, w0 + dir * (ev.clientX - x0) / S.dealK)));
+                    applyCols();
+                };
+                const up = () => {
+                    h.removeEventListener('pointermove', move);
+                    h.removeEventListener('pointerup', up);
+                    h.removeEventListener('pointercancel', up);
+                    h.classList.remove('drag');
+                    document.documentElement.classList.remove('fsd-resizing', 'fsd-resizing-v');
+                    save();
+                };
+                h.addEventListener('pointermove', move);
+                h.addEventListener('pointerup', up);
+                h.addEventListener('pointercancel', up);
+            });
+            dBody.addEventListener('dblclick', function (e) {
+                const h = e.target.closest && e.target.closest('.fsd-cr');
+                if (!h) return;
+                S.cols[h.dataset.col] = COLS[h.dataset.col];
+                applyCols();
+                save();
+            });
+            // deals: row → highlight it (merged rows open / close); the chart does not move
+            dBody.addEventListener('click', function (e) {
+                const more = e.target.closest('.fsd-more');
+                if (more) { dealLimit += PAGE; lastKey = ''; refresh(); return; }
+                const row = e.target.closest('.fsd-drow');
+                if (!row) return;
+                if (row.dataset.g) {                      // merged row: open / close its trades
+                    const gk = row.dataset.g;
+                    if (openGroups.has(gk)) openGroups.delete(gk); else openGroups.add(gk);
+                    activeDeal = row.dataset.k;
+                    lastKey = '';
+                    refresh();
+                    return;
+                }
+                // a click only marks the row; the chart stays where it is
+                side.querySelectorAll('.fsd-drow.on').forEach(r => r.classList.remove('on'));
+                row.classList.add('on');
+                activeDeal = row.dataset.k;
+            });
+        }
+        function applyK() {
+            const n = col && col.querySelector('#fsd-news'), d = side && side.querySelector('#fsd-deals');
+            if (n) n.style.setProperty('--fsd-k', S.newsK);
+            if (d) d.style.setProperty('--fsd-k', S.dealK);
+            [[col, 'newsK'], [side, 'dealK']].forEach(p => {
+                const box = p[0] && p[0].querySelector('.fsd-fz[data-fz="' + p[1] + '"]');
+                if (box) box.title = 'Text size ' + Math.round(S[p[1]] * 100) + '%';
+            });
+        }
+        function applyCols() {
+            const d = side && side.querySelector('#fsd-deals');      // works before the panel is on the page
+            if (!d) return;
+            Object.keys(COLS).forEach(k => d.style.setProperty('--fsd-c-' + k, S.cols[k] + 'px'));
+        }
+        function locate(ts) {
+            if (!ts || typeof window._fsPanToTs !== 'function') return;
+            window._fsPanToTs(ts);
+        }
+
+        /* ═════════ sizes ═════════ */
+        // Keep every panel and the chart at a usable size on the screen we have.
+        function clampAll() {
+            const W = window.innerWidth, H = window.innerHeight;
+            const sb = $('fs-sidebar');
+            const sbW = sb ? sb.getBoundingClientRect().width : 0;
+            S.sideW = Math.round(Math.max(260, Math.min(S.sideW, W * 0.5, W - sbW - 420)));
+            S.bottomH = Math.round(Math.max(100, Math.min(S.bottomH, H - 220)));
+            const bottomW = W - sbW - S.sideW - 5;
+            S.guruW = Math.round(Math.max(190, Math.min(S.guruW, bottomW - 320)));
+            S.cardH = Math.round(Math.max(110, Math.min(S.cardH, H - 26 - 160)));
+            // SuperStar: at least a header and two names; the Guru list keeps ≥ 60px
+            S.ssH = Math.round(Math.max(60, Math.min(+S.ssH || DEF.ssH, S.bottomH - 3 - 3 - 60)));
+        }
+        // f: 0..1 while opening / closing; the two outer bands grow from nothing.
+        function applyVars(f) {
+            const m = $('fs-chart-modal');
+            if (!m) return;
+            f = f == null ? 1 : f;
+            m.style.setProperty('--fsd-bottom-h', Math.round(S.bottomH * f) + 'px');
+            m.style.setProperty('--fsd-side-w', Math.round(S.sideW * f) + 'px');
+            m.style.setProperty('--fsd-guru-w', S.guruW + 'px');
+            m.style.setProperty('--fsd-card-h', S.cardH + 'px');
+            m.style.setProperty('--fsd-ss-h', S.ssH + 'px');
+        }
+
+        /* Redraws. While something moves, the single chart is redrawn once per
+           frame at its new size; grid boxes stretch (fsg-resizing) and redraw
+           once at the end, like the sidebar slide does. */
+        let liveRaf = 0;
+        function liveRedraw() {
+            if (liveRaf || !modalOpen()) return;
+            liveRaf = requestAnimationFrame(function () {
+                liveRaf = 0;
+                if (gridOn()) return;
+                try { window.renderFullScreenChart({ skipChrome: true }); } catch (e) { }
+            });
+        }
+        function gridStretch(onOff) {
+            const cells = $('fs-grid-cells');
+            if (cells) cells.classList.toggle('fsg-resizing', !!onOff);
+        }
+        function finalRedraw() {
+            gridStretch(false);
+            if (!modalOpen()) return;
+            try {
+                if (typeof window._fsRedrawFull === 'function') window._fsRedrawFull();
+                else window.renderFullScreenChart();
+            } catch (e) { }
+            redrawCardChart();
+        }
+
+        /* ═════════ dividers ═════════ */
+        const PROP = { bottom: 'bottomH', side: 'sideW', guru: 'guruW', card: 'cardH', ss: 'ssH' };
+        function wireSash(el) {
+            if (el._fsdWired) return;
+            el._fsdWired = true;
+            el.addEventListener('pointerdown', function (e) {
+                if (e.button !== 0 || !on) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const kind = el.dataset.sash, prop = PROP[kind];
+                const horiz = el.classList.contains('h');
+                const start = { x: e.clientX, y: e.clientY, v: S[prop] };
+                const movesChart = kind === 'bottom' || kind === 'side';
+                try { el.setPointerCapture(e.pointerId); } catch (err) { }
+                el.classList.add('drag');
+                const root = document.documentElement;
+                root.classList.add('fsd-resizing', horiz ? 'fsd-resizing-h' : 'fsd-resizing-v');
+                if (movesChart) gridStretch(true);
+                const move = function (ev) {
+                    const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+                    S[prop] = kind === 'bottom' ? start.v - dy
+                        : kind === 'card' ? start.v + dy
+                        : kind === 'ss' ? start.v - dy             // dragging up gives SuperStar more room
+                            : start.v - dx;                     // side / guru: dragging left widens them
+                    clampAll();
+                    applyVars(1);
+                    if (movesChart) liveRedraw();
+                };
+                const up = function () {
+                    el.removeEventListener('pointermove', move);
+                    el.removeEventListener('pointerup', up);
+                    el.removeEventListener('pointercancel', up);
+                    el.classList.remove('drag');
+                    root.classList.remove('fsd-resizing', 'fsd-resizing-h', 'fsd-resizing-v');
+                    save();
+                    if (movesChart) finalRedraw(); else redrawCardChart();
+                };
+                el.addEventListener('pointermove', move);
+                el.addEventListener('pointerup', up);
+                el.addEventListener('pointercancel', up);
+            });
+            // double-click a divider: back to its default size
+            el.addEventListener('dblclick', function () {
+                const prop = PROP[el.dataset.sash];
+                S[prop] = DEF[prop];
+                clampAll(); applyVars(1); save();
+                finalRedraw();
+            });
+        }
+
+        /* ═════════ open / close ═════════ */
+        function animate(from, to, done) {
+            cancelAnimationFrame(busyAnim);
+            const t0 = performance.now(), dur = 220;
+            gridStretch(true);
+            const step = function () {
+                const k = Math.min(1, (performance.now() - t0) / dur);
+                const e = 1 - Math.pow(1 - k, 3);                     // ease-out cubic
+                applyVars(from + (to - from) * e);
+                if (!gridOn()) { try { window.renderFullScreenChart({ skipChrome: true }); } catch (err) { } }
+                if (k < 1) busyAnim = requestAnimationFrame(step);
+                else { busyAnim = 0; done && done(); }
+            };
+            busyAnim = requestAnimationFrame(step);
+        }
+        function enter(anim) {
+            if (on) return;
+            const modal = $('fs-chart-modal'), area = $('fs-chart-area');
+            if (!modal || !area) return;
+            build();
+            on = true;
+            clampAll();
+            applyVars(anim ? 0 : 1);
+            modal.insertBefore(col, area);
+            col.insertBefore(area, col.firstChild);
+            modal.insertBefore(sashSide, col.nextSibling);
+            modal.insertBefore(side, sashSide.nextSibling);
+            modal.classList.add('fsd-on');
+            // the Guru Checklist is moved, not copied: one list, rendered by its own code
+            const gb = $('fs-guru-body');
+            if (gb) {
+                if (!guruHome) guruHome = gb.parentNode;
+                $('fsd-guru-body').appendChild(gb);
+            }
+            syncBtn();
+            lastKey = '';
+            const tk = curTicker();
+            if (tk && typeof window._fsRenderGuruPanel === 'function') window._fsRenderGuruPanel(tk);
+            refresh();
+            if (anim) animate(0, 1, finalRedraw);
+            else requestAnimationFrame(finalRedraw);
+        }
+        function exit(anim) {
+            if (!on) return;
+            const finish = function () {
+                const modal = $('fs-chart-modal'), area = $('fs-chart-area');
+                on = false;
+                if (_hideTip) _hideTip();
+                const gb = $('fs-guru-body');
+                if (gb && guruHome) guruHome.appendChild(gb);
+                if (modal && area && col.parentNode) modal.insertBefore(area, col);
+                [col, sashSide, side].forEach(n => n && n.parentNode && n.parentNode.removeChild(n));
+                if (modal) modal.classList.remove('fsd-on');
+                syncBtn();
+                requestAnimationFrame(finalRedraw);
+            };
+            if (anim && modalOpen()) animate(1, 0, finish); else finish();
+        }
+        function syncBtn() {
+            const b = $('fs-desk-btn');
+            if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+        window.fsToggleDesk = function (force) {
+            const want = typeof force === 'boolean' ? force : !on;
+            if (want && tooNarrow()) {
+                const b = $('fs-desk-btn');
+                if (b) {
+                    const t = b.querySelector('.fsd-btn-txt');
+                    b.classList.add('fsd-nope');
+                    if (t) t.textContent = 'Needs a wider screen';
+                    setTimeout(() => { b.classList.remove('fsd-nope'); if (t) t.textContent = 'Trade Desk'; }, 1600);
+                }
+                return;
+            }
+            S.on = want;
+            save();
+            if (want) enter(true); else exit(true);
+        };
+
+        /* ═════════ content ═════════ */
+        const PAGE = 150;
+        const openGroups = new Set();
+        let newsLimit = PAGE, dealLimit = PAGE, activeDeal = '', lastKey = '', lastTk = '';
+        let nseAsked = false, nseLoading = false, insAsked = false, dealAsked = false;
+        const fmtFull = ts => {
+            const d = new Date(ts);
+            const t = (d.getHours() || d.getMinutes()) ? ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '';
+            return d.getDate() + ' ' + MOS[d.getMonth()] + ' ' + d.getFullYear() + t;
+        };
+        // "12 Dec 24": the day stands out, then month and year — never ambiguous, 9 characters
+        const fmtDate = ts => {
+            const d = new Date(ts);
+            return '<b>' + String(d.getDate()).padStart(2, '0') + '</b> ' + MOS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
+        };
+        const fmtCr = v => v >= 100 ? Math.round(v).toLocaleString('en-IN') : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+        const fmtQty = q => q >= 1e7 ? (q / 1e7).toFixed(2) + 'Cr' : q >= 1e5 ? (q / 1e5).toFixed(1) + 'L' : Math.round(q).toLocaleString('en-IN');
+        const fmtPx = p => p >= 1000 ? Math.round(p).toLocaleString('en-IN') : p.toFixed(p < 10 ? 2 : 1);
+
+        // Replay must not show what has not happened yet.
+        function cutoffTs() {
+            const r = window._fsReplay;
+            return (r && r.active && r.currentMaxDate) ? r.currentMaxDate : Infinity;
+        }
+        // The news script's top-level `let`s: visible by name, not on window.
+        function globalArr(kind) {
+            try {
+                const v = kind === 'nse' ? (typeof allNseNewsData !== 'undefined' ? allNseNewsData : null)
+                    : kind === 'ins' ? (typeof allInsightsData !== 'undefined' ? allInsightsData : null)
+                        : (typeof allNewsData !== 'undefined' ? allNewsData : null);
+                return Array.isArray(v) ? v : [];
+            } catch (e) { return []; }
+        }
+        // Insights / NSE carry a ticker: ticker → rows, rebuilt only when the source changes.
+        const _nIdx = { nse: { src: null, len: -1, map: null }, ins: { src: null, len: -1, map: null } };
+        function byTicker(kind, UC) {
+            const arr = globalArr(kind), c = _nIdx[kind];
+            if (c.src !== arr || c.len !== arr.length) {
+                const m = new Map();
+                for (let i = 0; i < arr.length; i++) {
+                    const k = normTk(arr[i].ticker);
+                    if (!k) continue;
+                    let a = m.get(k);
+                    if (!a) m.set(k, a = []);
+                    a.push(arr[i]);
+                }
+                c.src = arr; c.len = arr.length; c.map = m;
+            }
+            return c.map.get(UC) || [];
+        }
+        /* General news has no ticker column: matched on the company the same
+           way the home page does when a card is clicked (_companyNewsMatcher). */
+        const _genCache = { key: '', rows: [] };
+        function generalFor(UC) {
+            const arr = globalArr('gen');
+            const key = UC + '|' + arr.length + '|' + (arr[0] ? arr[0].timestamp : 0);
+            if (_genCache.key === key && _genCache.src === arr) return _genCache.rows;
+            let rows = [];
+            if (arr.length && typeof _companyNewsMatcher === 'function' && typeof joinedTok === 'function') {
+                const r = window._fsRowIndex ? window._fsRowIndex().get(UC) : null;
+                const m = _companyNewsMatcher(UC, r ? r._coName : '');
+                rows = arr.filter(n => { try { return m.headline(joinedTok(n)); } catch (e) { return false; } });
+            }
+            _genCache.key = key; _genCache.src = arr; _genCache.rows = rows;
+            return rows;
+        }
+        function ensureNews() {
+            if (!nseAsked && !globalArr('nse').length && typeof fetchNseNewsData === 'function') {
+                nseAsked = true;
+                nseLoading = true;
+                Promise.resolve().then(() => fetchNseNewsData()).catch(() => { }).then(() => { nseLoading = false; lastKey = ''; });
+            }
+            if (!insAsked && !globalArr('ins').length && typeof refreshInsightsData === 'function' && window.allData && window.allData.length) {
+                insAsked = true;
+                Promise.resolve().then(() => refreshInsightsData()).catch(() => { }).then(() => { lastKey = ''; });
+            }
+        }
+
+        function feedItems(kind, UC, cut) {
+            let items;
+            if (kind === 'gen') items = generalFor(UC).map(n => ({ ts: n.timestamp, src: 'gen', title: n.text, sum: '', url: n.link }));
+            else if (kind === 'ins') items = byTicker('ins', UC).map(n => ({ ts: n.timestamp, src: 'ins', title: n.text, sum: '', tag: n.tag, url: n.link }));
+            // NSE: the filing's content leads; its headline goes under it when opened
+            else items = byTicker('nse', UC).map(n => ({ ts: n.timestamp, src: 'nse', title: n.summary || n.title, sum: n.summary && n.title ? n.title : '', url: n.url }));
+            return items.filter(x => x.ts > 0 && x.ts <= cut);
+        }
+        const SRC_LBL = { gen: 'NEWS', ins: 'INS', nse: 'NSE' };
+        function renderNews(UC, cut, masked) {
+            const body = $('fsd-news-body'), n = $('fsd-news-n');
+            $('fsd-news-tk').textContent = masked ? '' : UC;
+            if (masked) {
+                body.innerHTML = '<div class="fsd-note">Hidden while a trainer is running.</div>';
+                n.textContent = '';
+                NEWS_TABS.forEach(t => { $('fsd-news-n-' + t[0]).textContent = ''; });
+                return;
+            }
+            const per = { gen: feedItems('gen', UC, cut), ins: feedItems('ins', UC, cut), nse: feedItems('nse', UC, cut) };
+            const allN = per.gen.length + per.ins.length + per.nse.length;
+            $('fsd-news-n-all').textContent = allN ? String(allN) : '';
+            ['gen', 'ins', 'nse'].forEach(k => { $('fsd-news-n-' + k).textContent = per[k].length ? String(per[k].length) : ''; });
+            // latest → oldest
+            const items = (S.newsSrc === 'all' ? per.gen.concat(per.ins, per.nse) : per[S.newsSrc]).sort((a, b) => b.ts - a.ts);
+            n.textContent = items.length ? String(items.length) : '';
+            if (!items.length) {
+                const loading = nseLoading && (S.newsSrc === 'all' || S.newsSrc === 'nse');
+                body.innerHTML = '<div class="fsd-note">' + (loading ? 'Loading NSE announcements…' : 'No news for ' + esc(UC) + '.') + '</div>';
+                return;
+            }
+            const shown = items.slice(0, newsLimit);
+            let h = shown.map((x, i) => {
+                const tag = x.src === 'ins' && x.tag
+                    ? '<span class="fsd-src tag ' + (typeof tagClass === 'function' ? tagClass(x.tag) : '') + '" title="' + esc(x.tag) + '">' + esc(x.tag) + '</span>' : '';
+                const link = x.url && /^https?:\/\//i.test(x.url)
+                    ? '<a class="fsd-loc" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open ↗</a>' : '';
+                return '<div class="fsd-nrow' + (i % 2 ? ' alt' : '') + '">' +
+                    '<span class="fsd-ntime" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
+                    '<span class="fsd-nsrc"><span class="fsd-src ' + x.src + '">' + SRC_LBL[x.src] + '</span></span>' +
+                    '<div class="fsd-ntitle">' + esc(x.title) + '</div>' +
+                    '<span class="fsd-ntag">' + tag + '</span>' +
+                    '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
+                    '<div class="fsd-nact"><button type="button" class="fsd-loc" data-ts="' + x.ts + '">⌖ Chart</button>' + link +
+                    '<span class="fsd-nfull">' + fmtFull(x.ts) + '</span></div></div>' +
+                    '</div>';
+            }).join('');
+            if (items.length > shown.length) h += '<button type="button" class="fsd-more">Show ' + Math.min(PAGE, items.length - shown.length) + ' more</button>';
+            body.innerHTML = h;
+        }
+
+        /* Deals → Analysis rules, reused so both places agree:
+           Superman = the notable-investor list (matchesSuperman);
+           Promoter = an insider filing whose role names a promoter (a role
+           holding a comma is a list of names, not a role). */
+        function isSuperman(e) {
+            const f = window._daInternal && window._daInternal.matchesSuperman;
+            return !!(f && e.who && f(e.who));
+        }
+        function isPromoter(e) {
+            if (e.src !== 'I') return false;
+            const role = String(e.role || '');
+            return role.indexOf(',') === -1 && /\bpromoters?\b/i.test(role);
+        }
+        const SRC = { I: 'INS', BULK: 'BULK', BLOCK: 'BLK', SAST: 'SAST' };
+        const SRC_FULL = { I: 'Insider', BULK: 'Bulk', BLOCK: 'Block', SAST: 'SAST' };
+        const normWho = w => String(w || '').toLowerCase().replace(/[.\-']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        // One display row; a single deal or a party's merged year.
+        function rowOf(e) {
+            return {
+                ts: e.ts, ts0: e.ts, srcs: [e.src], side: e.side, who: e.who, role: e.role, kinds: e.kind ? [e.kind] : [],
+                qty: e.qty > 0 ? e.qty : 0, price: e.price > 0 ? e.price : 0, cr: e.cr > 0 ? e.cr : 0,
+                pct: isFinite(e.pct) ? e.pct : NaN, intra: !!e.intra, n: 1, sm: isSuperman(e), pr: isPromoter(e),
+                items: [e], gk: ''
+            };
+        }
+        /* Σ 1/yr: every trade by the same party in the same calendar year, on the
+           same side, becomes one row — buys and sells never mix; intraday round
+           trips stay apart from the rest. Qty, ₹ and count add up; price is the
+           quantity-weighted average. Rows keep newest-first order. */
+        function groupYearly(list) {
+            const m = new Map(), out = [];
+            list.forEach(e => {
+                const key = normWho(e.who) + '|' + new Date(e.ts).getFullYear() + '|' + e.side + '|' + (e.intra ? 1 : 0);
+                let g = m.get(key);
+                if (!g) {
+                    g = rowOf(e);
+                    g.pq = g.qty > 0 && g.price > 0 ? g.qty : 0;
+                    g.pv = g.pq * g.price;
+                    g.gk = key;
+                    m.set(key, g);
+                    out.push(g);
+                    return;
+                }
+                g.n++;
+                g.items.push(e);
+                g.ts = Math.max(g.ts, e.ts);
+                g.ts0 = Math.min(g.ts0, e.ts);
+                if (g.srcs.indexOf(e.src) === -1) g.srcs.push(e.src);
+                if (e.kind && g.kinds.indexOf(e.kind) === -1) g.kinds.push(e.kind);
+                if (e.qty > 0) g.qty += e.qty;
+                if (e.qty > 0 && e.price > 0) { g.pq += e.qty; g.pv += e.qty * e.price; }
+                if (e.cr > 0) g.cr += e.cr;
+                if (isFinite(e.pct)) g.pct = (isFinite(g.pct) ? g.pct : 0) + e.pct;
+                if (!g.role && e.role) g.role = e.role;
+                g.sm = g.sm || isSuperman(e);
+                g.pr = g.pr || isPromoter(e);
+            });
+            out.forEach(g => { g.price = g.pq > 0 ? g.pv / g.pq : 0; });
+            return out;
+        }
+        function renderDeals(UC, cut, masked) {
+            const body = $('fsd-deals-body');
+            if (masked) { body.innerHTML = '<div class="fsd-note">Hidden while a trainer is running.</div>'; return; }
+            if (!window._dealData) {
+                if (!dealAsked && typeof window.dealBlockLoad === 'function') {
+                    dealAsked = true;
+                    Promise.resolve().then(() => window.dealBlockLoad()).catch(() => { }).then(() => { lastKey = ''; });
+                }
+                body.innerHTML = '<div class="fsd-note">Loading deals…</div>';
+                return;
+            }
+            const all = (typeof window._fsDealEventsFor === 'function' ? window._fsDealEventsFor(UC) : []).filter(e => e.ts <= cut);
+            const seg = S.dealTab === 'all' ? all : all.filter(e => e.src === S.dealTab);
+            const smN = seg.filter(isSuperman).length, prN = seg.filter(isPromoter).length;
+            $('fsd-sm-n').textContent = smN ? String(smN) : '';
+            $('fsd-prom-n').textContent = prN ? String(prN) : '';
+            // 🦸 and 👔 together = either one
+            const who = S.whoSm || S.whoProm
+                ? seg.filter(e => (S.whoSm && isSuperman(e)) || (S.whoProm && isPromoter(e))) : seg;
+            const list = who.slice().reverse();                     // newest first
+
+            // last 12 months, buy vs sell ₹ (round-trip intraday legs left out)
+            const end = isFinite(cut) ? cut : Date.now(), from = end - 365 * 864e5;
+            let bCr = 0, sCr = 0, bN = 0, sN = 0;
+            list.forEach(e => {
+                if (e.ts < from || e.intra) return;
+                if (e.side === 'B') { bN++; bCr += e.cr > 0 ? e.cr : 0; }
+                else if (e.side === 'S') { sN++; sCr += e.cr > 0 ? e.cr : 0; }
+            });
+            const tot = bCr + sCr;
+            let h = '<div class="fsd-dsum">' +
+                '<div class="fsd-dsum-row"><span class="fsd-buy">B ' + bN + ' · ₹' + fmtCr(bCr) + 'Cr</span><span>12M</span>' +
+                '<span class="fsd-sell">₹' + fmtCr(sCr) + 'Cr · ' + sN + ' S</span></div>' +
+                '<div class="fsd-dbar' + (tot > 0 ? '' : ' none') + '"><i style="width:' + (tot > 0 ? Math.round(bCr / tot * 100) : 0) + '%"></i></div></div>';
+            if (!list.length) {
+                const what = S.whoSm && S.whoProm ? 'Superman or promoter ' : S.whoSm ? 'Superman ' : S.whoProm ? 'promoter ' : '';
+                body.innerHTML = h + '<div class="fsd-note">No ' + what + 'deals for ' + esc(UC) + '.</div>';
+                return;
+            }
+            const rows = S.dealGroup ? groupYearly(list) : list.map(rowOf);
+            h += '<div class="fsd-dgrid fsd-dhead"><span></span>' +
+                '<span>Date<i class="fsd-cr r" data-col="date" title="Drag to size · double-click to reset"></i></span>' +
+                '<span>Seg<i class="fsd-cr r" data-col="seg" title="Drag to size · double-click to reset"></i></span>' +
+                '<span>Party<span class="fsd-count">' + rows.length + '</span></span>' +
+                '<span class="fsd-r"><i class="fsd-cr l" data-col="qty" title="Drag to size · double-click to reset"></i>Qty</span>' +
+                '<span class="fsd-r"><i class="fsd-cr l" data-col="amt" title="Drag to size · double-click to reset"></i>₹ Cr</span></div>';
+            const shown = rows.slice(0, dealLimit);
+            const tipOf = (g, extra) => {
+                const when = g.n > 1 && g.ts0 !== g.ts ? fmtFull(g.ts0) + ' → ' + fmtFull(g.ts) + '  (' + g.n + ' trades)' : fmtFull(g.ts);
+                return [when, g.srcs.map(x => SRC_FULL[x]).join(' + '),
+                    g.side === 'B' ? 'Buy' : g.side === 'S' ? 'Sell' : 'Other',
+                    g.kinds.join(', '), g.who, g.role,
+                    g.qty > 0 ? Math.round(g.qty).toLocaleString('en-IN') + ' sh' + (g.price > 0 ? (g.n > 1 ? ' @ avg ₹' : ' @ ₹') + fmtPx(g.price) : '') : '',
+                    g.srcs.indexOf('SAST') !== -1 && isFinite(g.pct) ? (+g.pct.toFixed(2)) + '%' : '',
+                    g.cr > 0 ? '₹' + fmtCr(g.cr) + ' Cr' : '', g.intra ? '⚡ same-day round trip' : '',
+                    extra].filter(Boolean).join('\n');
+            };
+            const qtyOf = g => g.qty > 0 ? fmtQty(g.qty) : (isFinite(g.pct) && g.srcs.indexOf('SAST') !== -1 ? (+g.pct.toFixed(2)) + '%' : '');
+            h += shown.map((g, i) => {
+                const grp = g.n > 1;
+                const k = grp ? 'g:' + g.gk : 's:' + g.ts + '|' + g.srcs[0] + '|' + normWho(g.who) + '|' + g.qty + '|' + g.cr;
+                const open = grp && openGroups.has(g.gk);
+                const segCls = g.srcs.length > 1 ? 'MIX' : g.srcs[0];
+                const segLbl = g.srcs.length > 1 ? 'MIX' : SRC[g.srcs[0]];
+                const mark = (g.sm ? '<span class="fsd-dmark" title="Superman">🦸</span>' : '') + (g.pr ? '<span class="fsd-dmark" title="Promoter">👔</span>' : '');
+                let row = '<div class="fsd-dgrid fsd-drow ' + (g.side || 'N') + (i % 2 ? ' alt' : '') + (g.intra ? ' intra' : '') +
+                    (open ? ' open' : '') + (k === activeDeal ? ' on' : '') +
+                    '" data-ts="' + g.ts + '" data-k="' + esc(k) + '"' + (grp ? ' data-g="' + esc(g.gk) + '"' : '') +
+                    ' title="' + esc(tipOf(g, grp ? (open ? 'Click: hide the trades' : 'Click: list the ' + g.n + ' trades') : '')) + '">' +
+                    '<span class="fsd-dside"></span>' +
+                    '<span class="fsd-ddate">' + fmtDate(g.ts) + '</span>' +
+                    '<span><span class="fsd-src ' + segCls + '">' + segLbl + '</span></span>' +
+                    '<span class="fsd-dwho" data-full="' + esc((g.who || '—') + (grp ? '  ×' + g.n : '')) + '">' + (grp ? '<span class="fsd-chev">' + (open ? '▾' : '▸') + '</span>' : '') +
+                    mark + esc(g.who || '—') + (grp ? '<span class="fsd-dn">×' + g.n + '</span>' : '') + '</span>' +
+                    '<span class="fsd-dqty fsd-r">' + qtyOf(g) + '</span>' +
+                    '<span class="fsd-damt fsd-r">' + (g.cr > 0 ? fmtCr(g.cr) : '—') + '</span></div>';
+                if (open) {
+                    // the trades behind the merged row, latest first
+                    const its = g.items.slice().sort((a, b) => b.ts - a.ts);
+                    row += its.map((e, j) => {
+                        const r = rowOf(e);
+                        const sk = 'i:' + g.gk + '|' + j;
+                        const detail = [e.price > 0 ? '@ ₹' + fmtPx(e.price) : '', e.kind].filter(Boolean).join(' · ');
+                        return '<div class="fsd-dgrid fsd-drow sub ' + (e.side || 'N') + (e.intra ? ' intra' : '') + (j === its.length - 1 ? ' last' : '') +
+                            (sk === activeDeal ? ' on' : '') + '" data-ts="' + e.ts + '" data-k="' + esc(sk) + '" title="' + esc(tipOf(r, '')) + '">' +
+                            '<span class="fsd-dside"></span>' +
+                            '<span class="fsd-ddate">' + fmtDate(e.ts) + '</span>' +
+                            '<span><span class="fsd-src ' + e.src + '">' + SRC[e.src] + '</span></span>' +
+                            '<span class="fsd-dwho" data-full="' + esc(detail || e.who || '—') + '">↳ ' + esc(detail || e.who || '—') + '</span>' +
+                            '<span class="fsd-dqty fsd-r">' + qtyOf(r) + '</span>' +
+                            '<span class="fsd-damt fsd-r">' + (r.cr > 0 ? fmtCr(r.cr) : '—') + '</span></div>';
+                    }).join('');
+                }
+                return row;
+            }).join('');
+            if (rows.length > shown.length) h += '<button type="button" class="fsd-more">Show ' + Math.min(PAGE, rows.length - shown.length) + ' more</button>';
+            body.innerHTML = h;
+        }
+
+        /* The company card is the home page's own card (buildCard), in whatever
+           view the home page shows — results or chart — with every field; it is
+           only scaled down. Its click (which selects a card on the home page)
+           is taken off; its buttons and links work as they do there. */
+        function renderCard(UC, masked) {
+            const body = $('fsd-card-body');
+            if (masked) { body.innerHTML = '<div class="fsd-note">Hidden while a trainer is running.</div>'; return; }
+            const row = window._fsRowIndex ? window._fsRowIndex().get(UC) : null;
+            let html = '';
+            if (row && typeof buildCard === 'function') { try { html = buildCard(row, 0); } catch (e) { html = ''; } }
+            if (!html) { body.innerHTML = '<div class="fsd-note">No company card for ' + esc(UC) + '.</div>'; return; }
+            body.innerHTML = html;
+            const card = body.querySelector('.stock-card');
+            if (card) { card.removeAttribute('onclick'); card.classList.remove('news-selected'); }
+            redrawCardChart();
+        }
+        let cardRaf = 0;
+        function redrawCardChart() {
+            cancelAnimationFrame(cardRaf);
+            cardRaf = requestAnimationFrame(function () {
+                const wrap = side && side.querySelector('#fsd-card-body .card-chart-wrap');
+                if (!wrap || typeof drawCardChart !== 'function') return;
+                wrap.dataset.ready = '';
+                wrap._chartDrawKey = '';
+                wrap._chartPendingKey = '';
+                try { drawCardChart(wrap, { force: true }); } catch (e) { }
+            });
+        }
+
+        /* One cheap check every 250ms (only while the desk is showing): the
+           panels redraw when the ticker, replay date, a data source or the
+           card view changes — from any route (list, arrows, grid box, search). */
+        function stateKey() {
+            const tk = normTk(curTicker());
+            const cut = cutoffTs();
+            const day = isFinite(cut) ? Math.floor(cut / 864e5) : 'live';
+            const dd = window._dealData;
+            const dLen = dd ? (dd.insider || []).length + (dd.bulk || []).length + (dd.block || []).length + (dd.sast || []).length : -1;
+            const row = window._fsRowIndex ? window._fsRowIndex().get(tk) : null;
+            return [tk, day, !!window._fsTrainingMode, globalArr('gen').length, globalArr('ins').length, globalArr('nse').length, dLen,
+                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.dealTab, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit].join('|');
+        }
+        function refresh() {
+            if (!on || !built) return;
+            const key = stateKey();
+            if (key === lastKey) return;
+            const UC = normTk(curTicker());
+            if (UC !== lastTk) {                      // a new stock opens at the top of each list
+                lastTk = UC;
+                newsLimit = PAGE;
+                dealLimit = PAGE; activeDeal = ''; openGroups.clear();
+                side.querySelectorAll('.fsd-body').forEach(b => { b.scrollTop = 0; });
+                col.querySelectorAll('.fsd-body').forEach(b => { if (b.id !== 'fsd-guru-body') b.scrollTop = 0; });
+            }
+            lastKey = stateKey();
+            if (_hideTip) _hideTip();                 // the rows under a tooltip are about to be replaced
+            const masked = !!window._fsTrainingMode;
+            const cut = cutoffTs();
+            if (!masked) ensureNews();
+            try { renderCard(UC, masked); } catch (e) { console.warn('[TradeDesk] card', e); }
+            try { renderDeals(UC, cut, masked); } catch (e) { console.warn('[TradeDesk] deals', e); }
+            try { renderNews(UC, cut, masked); } catch (e) { console.warn('[TradeDesk] news', e); }
+            try { renderSuperStar(UC, masked); } catch (e) { console.warn('[TradeDesk] superstar', e); }
+            mirrorGuruSum();
+        }
+        /* Latest-filing holding change per investor for one ticker, read from
+           the SuperStar sheet's Change / Holding columns (same rules as the
+           card's ⭐ ▲/▼ chip): NEW or > 0 = up, < 0 = down, else unchanged. */
+        let ssChgSrc = null, ssChgCache = {};
+        function ssChangeFor(UC) {
+            const raw = window.superStarRawData || [];
+            if (raw !== ssChgSrc) { ssChgSrc = raw; ssChgCache = {}; }
+            if (ssChgCache[UC]) return ssChgCache[UC];
+            const out = {};
+            let kTk, kInv, kCh, kHold;
+            for (let i = 0; i < raw.length; i++) {
+                const row = raw[i];
+                if (kTk === undefined) {
+                    const keys = Object.keys(row);
+                    kTk = keys.find(k => /ticker/i.test(k)); kInv = keys.find(k => /^investor$/i.test(k));
+                    kCh = keys.find(k => /change/i.test(k)); kHold = keys.find(k => /holding/i.test(k));
+                    if (!kTk || !kInv) break;
+                }
+                if (String(row[kTk] || '').trim().toUpperCase() !== UC) continue;
+                const inv = String(row[kInv] || '').trim().toLowerCase();
+                if (!inv || out[inv]) continue;
+                const ch = kCh ? String(row[kCh] == null ? '' : row[kCh]).trim() : '';
+                const hold = kHold ? String(row[kHold] == null ? '' : row[kHold]).trim() : '';
+                let dir = 'eq', label = 'no change';
+                if (/^new$/i.test(ch)) { dir = 'up'; label = 'NEW'; }
+                else {
+                    const v = parseFloat(ch);
+                    if (v > 0) { dir = 'up'; label = '+' + v.toFixed(1) + '%'; }
+                    else if (v < 0) { dir = 'dn'; label = v.toFixed(1) + '%'; }
+                }
+                out[inv] = { dir, label, hold };
+            }
+            return (ssChgCache[UC] = out);
+        }
+        /* SuperStar investors holding the stock (the same list as the card's
+           ★ badge), right under the Guru Checklist; a name opens its page. */
+        function renderSuperStar(UC, masked) {
+            const box = $('fsd-ss');
+            if (!box) return;
+            if (masked) {
+                box.innerHTML = '<div class="fsd-ss-none">Hidden while a trainer is running.</div>';
+                const n0 = $('fsd-ss-n');
+                if (n0) n0.textContent = '';
+                return;
+            }
+            const list = (window.superStarMap && window.superStarMap[UC]) || [];
+            const seen = new Set();
+            const uniq = list.filter(x => {
+                const k = String(x.investor || '').trim().toLowerCase();
+                if (!k || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+            const n = $('fsd-ss-n');
+            if (n) n.textContent = uniq.length ? String(uniq.length) : '';
+            const chg = ssChangeFor(UC);
+            let h = '';
+            if (!uniq.length) h = '<div class="fsd-ss-none">No SuperStar holds ' + esc(UC) + '.</div>';
+            else h = uniq.map((x, i) => {
+                const url = x.investorUrl && /^https?:\/\//i.test(x.investorUrl) ? x.investorUrl : '';
+                const c = chg[String(x.investor).trim().toLowerCase()];
+                const cls = ' ' + (c ? c.dir : 'eq') + (i % 2 ? ' alt' : '');
+                const tip = x.investor + (c ? '\nHolding: ' + (c.hold || '?') + (/%$/.test(c.hold) || !c.hold ? '' : '%') + '\nChange (latest filing): ' + c.label : '');
+                const inner = '<span class="fsd-ss-n" data-fsd-tip="' + esc(tip) + '">' + esc(x.investor) + '</span>' +
+                    (c ? '<span class="fsd-ss-c' + (c.label === 'NEW' ? ' new' : '') + '">' + esc(c.label === 'no change' ? '–' : c.label) + '</span>' : '') +
+                    (url ? '<span class="fsd-ss-go">↗</span>' : '');
+                return url
+                    ? '<a class="fsd-ss-row' + cls + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + inner + '</a>'
+                    : '<div class="fsd-ss-row' + cls + '">' + inner + '</div>';
+            }).join('');
+            box.innerHTML = h;
+        }
+        function mirrorGuruSum() {
+            const a = $('fs-guru-sum'), b = $('fsd-guru-sum');
+            if (b) b.textContent = a ? a.textContent : '';
+        }
+
+        setInterval(function () {
+            if (!modalOpen()) return;
+            if (on && tooNarrow()) { exit(false); return; }          // S.on stays: it comes back when there is room
+            if (!on && S.on && !tooNarrow() && $('fs-chart-area')) { enter(false); return; }
+            if (on) refresh();
+        }, 250);
+
+        // Guru summary chip follows the checklist's own renders.
+        const origGuru = window._fsRenderGuruPanel;
+        if (typeof origGuru === 'function') {
+            window._fsRenderGuruPanel = function () {
+                const r = origGuru.apply(this, arguments);
+                if (on) mirrorGuruSum();
+                return r;
+            };
+        }
+
+        window.addEventListener('resize', function () {
+            if (!on) return;
+            clampAll();
+            applyVars(1);
+            redrawCardChart();
+        });
+
+        /* Alt + D in the full chart: Trade Desk on / off (Alt + C / Alt + H style;
+           capture phase, so the lone-Alt sidebar toggle stays out of it). */
+        window.addEventListener('keydown', function (e) {
+            if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.code !== 'KeyD') return;
+            if (!modalOpen()) return;
+            const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            e.preventDefault();
+            e.stopPropagation();
+            window.fsToggleDesk();
+        }, true);
+
+        function applyTheme() {
+            const m = $('fs-chart-modal');
+            if (m) {
+                THEMES.forEach(t => m.classList.toggle('fsd-th-' + t, t === S.theme));
+            }
+            const sel = $('fs-desk-theme');
+            if (sel && sel.value !== S.theme) sel.value = S.theme;
+        }
+        window.fsSetDeskTheme = function (t) {
+            if (THEMES.indexOf(t) === -1) return;
+            S.theme = t;
+            save();
+            applyTheme();
+        };
+        function initBtn() {
+            applyTheme();
+            const k = document.querySelector('#fs-desk-btn .fsd-btn-key');
+            if (k) k.textContent = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌥D' : 'Alt+D';
+            syncBtn();
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initBtn);
+        else initBtn();
+    })();
+    </script>
+    <!-- ═══ FULL CHART — HOVER TOP TOOLBAR ═══
+         Chart type · duration · drawing tools in one bar along the chart's top
+         edge. Hidden until the pointer reaches the top strip of the chart
+         (or a tap there on touch); hides again shortly after the pointer
+         leaves. Every button calls the same function as its sidebar twin
+         (setFsChartType / selectFsDuration / fsDrawMode / fsToggleQuickTrend
+         / fsClearDrawings), so state, saving and redraws stay in one place. -->
+    <style id="fstb-style">
+        #fs-topbar {
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            max-width: calc(100% - 12px);
+            padding: 4px 6px;
+            box-sizing: border-box;
+            overflow-x: auto;
+            scrollbar-width: none;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            font: 600 10.5px "Lexend", system-ui, sans-serif;
+            color: #cbd5e1;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, calc(-100% - 8px));
+            transition: transform 0.16s ease, opacity 0.16s ease;
+        }
+        #fs-topbar::-webkit-scrollbar { display: none; }
+        #fs-topbar.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+        }
+        /* a hairline at the top edge hints that the bar is there */
+        #fs-topbar-hint {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            z-index: 39;
+            width: 64px;
+            height: 3px;
+            margin-left: -32px;
+            border-radius: 0 0 3px 3px;
+            background: rgba(148, 163, 184, 0.35);
+            pointer-events: none;
+            transition: opacity 0.16s;
+        }
+        #fs-topbar.show + #fs-topbar-hint { opacity: 0; }
+        .fstb-grp { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+        .fstb-sep { flex: 0 0 1px; align-self: stretch; margin: 2px 2px; background: rgba(255, 255, 255, 0.12); }
+        .fstb-btn {
+            flex: 0 0 auto;
+            height: 22px;
+            padding: 0 7px;
+            font: inherit;
+            color: inherit;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+        }
+        .fstb-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+        .fstb-btn.on {
+            color: #fff;
+            background: rgba(10, 132, 255, 0.28);
+            border-color: rgba(10, 132, 255, 0.6);
+        }
+        .fstb-btn.clr:hover { color: #fca5a5; background: rgba(248, 113, 113, 0.14); }
+        @media (prefers-reduced-motion: reduce) { #fs-topbar { transition: opacity 0.1s; } }
+    </style>
+    <script>
+    (function () {
+        'use strict';
+        const ZONE = 14;        // px from the chart's top edge that reveal the bar
+        const HIDE_MS = 350;    // grace period after the pointer leaves
+        const TYPES = [['candle', 'Candle', 'Candles'], ['color', 'Color', 'Colored candles'], ['hollow', 'Hollow', 'Hollow candles'],
+            ['ha', 'HA', 'Heikin Ashi'], ['bars', 'Bars', 'OHLC bars'], ['line', 'Line', 'Line'], ['area', 'Area', 'Area']];
+        const DURS = [['1y', '1Y'], ['2y', '2Y'], ['3y', '3Y'], ['4y', '4Y'], ['5y', '5Y'], ['all', 'All']];
+        const DRAW = [['hline', '— Level', 'Horizontal level'], ['trend', '↗ Trend', 'Trend line'],
+            ['rect', '▭ Zone', 'Zone box: click one corner, then the opposite corner']];
+
+        let bar = null, area = null, hideT = 0;
+
+        function btn(cls, label, title, data) {
+            return '<button type="button" class="fstb-btn ' + cls + '"' + data + ' title="' + title + '">' + label + '</button>';
+        }
+        function build() {
+            area = document.getElementById('fs-chart-area');
+            if (!area || document.getElementById('fs-topbar')) return;
+            bar = document.createElement('div');
+            bar.id = 'fs-topbar';
+            bar.setAttribute('role', 'toolbar');
+            bar.setAttribute('aria-label', 'Chart toolbar');
+            bar.innerHTML =
+                '<div class="fstb-grp">' + TYPES.map(t => btn('', t[1], 'Chart type: ' + t[2] + ' (T cycles)', ' data-ct="' + t[0] + '"')).join('') + '</div>' +
+                '<span class="fstb-sep"></span>' +
+                '<div class="fstb-grp">' + DURS.map(d => btn('', d[1], 'Duration: ' + (d[0] === 'all' ? 'all history' : d[1]), ' data-dur="' + d[0] + '"')).join('') + '</div>' +
+                '<span class="fstb-sep"></span>' +
+                '<div class="fstb-grp">' + DRAW.map(d => btn('', d[1], d[2] + ' — click again to stop', ' data-draw="' + d[0] + '"')).join('') +
+                    btn('', '📐 Quick', 'Quick Trendline: click point 1, then point 2 for the return %', ' data-qt="1"') +
+                    btn('clr', '🗑 Clear', "Clear this stock's drawings", ' data-clear="1"') + '</div>';
+            const hint = document.createElement('div');
+            hint.id = 'fs-topbar-hint';
+            area.appendChild(bar);
+            area.appendChild(hint);
+
+            // Keep clicks on the bar away from the chart's pan / draw handlers.
+            ['mousedown', 'pointerdown', 'touchstart', 'dblclick', 'wheel'].forEach(ev =>
+                bar.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+            bar.addEventListener('click', onClick);
+            bar.addEventListener('mouseenter', () => clearTimeout(hideT));
+            bar.addEventListener('mouseleave', () => hideSoon());
+
+            area.addEventListener('mousemove', onMove, { passive: true });
+            area.addEventListener('mouseleave', () => hideSoon());
+            // Touch: a tap in the top strip opens / closes the bar.
+            area.addEventListener('touchstart', function (e) {
+                const t = e.touches && e.touches[0];
+                if (!t || bar.contains(e.target)) return;
+                const top = area.getBoundingClientRect().top;
+                if (t.clientY - top <= ZONE + 10) { bar.classList.contains('show') ? hide() : show(); }
+                else hide();
+            }, { passive: true });
+        }
+
+        function onMove(e) {
+            if (e.buttons) return;                                  // dragging the chart: leave it alone
+            const r = area.getBoundingClientRect();
+            const y = e.clientY - r.top;
+            if (y <= ZONE) { show(); return; }
+            if (!bar.classList.contains('show')) return;
+            const b = bar.getBoundingClientRect();
+            if (e.clientY > b.bottom + 24) hideSoon();
+        }
+        function show() {
+            clearTimeout(hideT);
+            if (bar.classList.contains('show')) return;
+            sync();
+            bar.classList.add('show');
+        }
+        function hide() { clearTimeout(hideT); bar.classList.remove('show'); }
+        function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, HIDE_MS); }
+
+        function onClick(e) {
+            const b = e.target.closest('.fstb-btn');
+            if (!b) return;
+            e.stopPropagation();
+            const d = b.dataset;
+            if (d.ct && window.setFsChartType) window.setFsChartType(d.ct);
+            else if (d.dur && window.selectFsDuration) window.selectFsDuration(d.dur);
+            else if (d.draw && window.fsDrawMode) window.fsDrawMode(d.draw);
+            else if (d.qt && window.fsToggleQuickTrend) window.fsToggleQuickTrend();
+            else if (d.clear && window.fsClearDrawings) window.fsClearDrawings();
+            b.blur();
+            sync();
+        }
+
+        // Light up the current choice of each group (read from the chart's own state).
+        function sync() {
+            if (!bar) return;
+            const ct = window._fsChartType || 'candle';
+            const dur = (document.getElementById('fs-duration-select') || {}).value || '3y';
+            const dm = window._fsDrawMode || null;
+            const qt = !!(window._fsQTrend && window._fsQTrend.active);
+            bar.querySelectorAll('.fstb-btn').forEach(b => {
+                const d = b.dataset;
+                const on = d.ct ? d.ct === ct : d.dur ? d.dur === dur : d.draw ? d.draw === dm : d.qt ? qt : false;
+                b.classList.toggle('on', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+        // Shortcuts (T, Esc …) can change the state while the bar is open.
+        document.addEventListener('keyup', () => { if (bar && bar.classList.contains('show')) sync(); });
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+        else build();
     })();
     </script>
 </body>
