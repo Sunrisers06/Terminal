@@ -8742,7 +8742,7 @@
         .mf-dr-grid { display: grid; grid-template-columns: 1fr; gap: 2px; }
         .mf-dr-h { font-size: 9px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 2px; }
         .mf-dr-h small { color: var(--text3); font-weight: 600; }
-        .mf-dr { display: grid; grid-template-columns: 46px 1fr 40px 54px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; outline: none; }
+        .mf-dr { display: grid; grid-template-columns: 46px 1fr 40px 36px 54px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; outline: none; }
         .mf-dr:hover, .mf-dr:focus-visible { background: rgba(255, 255, 255, 0.04); }
         .mf-dr-act { font-size: 8.5px; font-weight: 700; color: var(--text2); white-space: nowrap; }
         .mf-dr-act.mf-a-New::first-letter { color: #facc15; }
@@ -8752,6 +8752,9 @@
         .mf-dr-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .mf-dr-name small { color: var(--text3); font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .mf-dr-pct { text-align: right; color: var(--text2); font-variant-numeric: tabular-nums; }
+        .mf-dr-dw { text-align: right; font-size: 8.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
+        .mf-dr-dw.up { color: #10b981; }
+        .mf-dr-dw.dn { color: #ef4444; }
         .mf-dr-val { text-align: right; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
         .mf-more { padding: 3px 2px 0; }
 
@@ -37414,6 +37417,35 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             transform: none;
         }
 
+        /* Sidebar open: the handle shrinks to a near-invisible hairline on the
+           sidebar's edge (hover brings the full tab back, S still toggles).
+           Sidebar hidden: the normal tab shows so it can be reopened. */
+        #fs-chart-modal:not(.fs-sb-hidden) #fs-sidebar-toggle:not(:hover) {
+            width: 2px;
+            background: rgba(255, 255, 255, 0.06);
+            border: none;
+            box-shadow: none;
+        }
+
+        #fs-chart-modal:not(.fs-sb-hidden) #fs-sidebar-toggle:not(:hover) .fs-sb-glyph {
+            opacity: 0;
+        }
+
+        /* Sidebar hidden: a thin, see-through tab (hover = full tab). */
+        #fs-chart-modal.fs-sb-hidden:not(.fs-sb-peek) #fs-sidebar-toggle:not(:hover) {
+            width: 5px;
+            height: 40px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-left: none;
+            border-radius: 0 4px 4px 0;
+            box-shadow: none;
+        }
+
+        #fs-chart-modal.fs-sb-hidden:not(.fs-sb-peek) #fs-sidebar-toggle:not(:hover) .fs-sb-glyph {
+            opacity: 0;
+        }
+
 
 
         /* Sidebar header / logo bar */
@@ -55163,6 +55195,45 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             transition: opacity 0.12s, transform 0.12s, visibility 0s linear 0.12s;
         }
         #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
+
+        /* ── Mutual Funds panel (under Deals): the stock's MF buying / selling ── */
+        #fsd-mf { flex: 0 0 var(--fsd-mf-h, 230px); --acc: #2dd4bf; }
+        .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: 10px; color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-sum b { font-family: var(--fsd-num, monospace); font-variant-numeric: tabular-nums; color: #e5e7eb; font-weight: 700; }
+        .fsd-mf-sum b.up { color: #34d399; }
+        .fsd-mf-sum b.dn { color: #f87171; }
+        .fsd-mf-sum .fsd-mf-d { font-family: var(--fsd-num, monospace); font-size: 9px; color: #6b7280; margin-left: 2px; }
+        .fsd-mf-sig { font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); color: #e5e7eb; }
+        .fsd-mf-sig.acc { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
+        .fsd-mf-sig.dis { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
+        .fsd-mf-sig.new { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.12); color: #fde047; }
+        .fsd-mf-hist { display: flex; gap: 3px; padding: 4px 8px 3px; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-hc { display: flex; flex-direction: column; align-items: center; width: 24px; cursor: default; }
+        .fsd-mf-hc i { display: flex; width: 9px; height: 14px; }
+        .fsd-mf-hc i.u { align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+        .fsd-mf-hc i.d { align-items: flex-start; }
+        .fsd-mf-hc i b { display: block; width: 9px; opacity: 0.45; }
+        .fsd-mf-hc i.u b { background: #10b981; border-radius: 2px 2px 0 0; }
+        .fsd-mf-hc i.d b { background: #ef4444; border-radius: 0 0 2px 2px; }
+        .fsd-mf-hc.cur i b { opacity: 1; }
+        .fsd-mf-hc em { font-style: normal; font-size: 8px; color: #6b7280; margin-top: 1px; }
+        .fsd-mf-hc.cur em { color: #e5e7eb; font-weight: 700; }
+        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 4px 8px 2px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
+        .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 10.5px; line-height: 15px; color: #e5e7eb; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+        .fsd-mf-row.alt { background: rgba(255, 255, 255, 0.04); }
+        .fsd-mf-row:hover { background: rgba(45, 212, 191, 0.08); }
+        .fsd-mf-row .fsd-mf-a { flex: 0 0 11px; font-size: 9px; text-align: center; }
+        .fsd-mf-row .fsd-mf-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fsd-mf-row .fsd-mf-n small { color: #6b7280; font-size: 9px; margin-left: 4px; }
+        .fsd-mf-row .fsd-mf-p { flex: 0 0 42px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-w { flex: 0 0 34px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 8.5px; color: #6b7280; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-w.up { color: #34d399; }
+        .fsd-mf-row .fsd-mf-w.dn { color: #f87171; }
+        .fsd-mf-row .fsd-mf-v { flex: 0 0 50px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row.up .fsd-mf-a, .fsd-mf-row.up .fsd-mf-v { color: #34d399; }
+        .fsd-mf-row.dn .fsd-mf-a, .fsd-mf-row.dn .fsd-mf-v { color: #f87171; }
+        .fsd-mf-row.nw .fsd-mf-a { color: #facc15; }
+        .fsd-mf-foot { padding: 4px 8px 8px; font-size: 9px; color: #6b7280; }
     </style>
     <script>
     (function () {
@@ -55171,7 +55242,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const KEY = 'fs-desk-v1';
         const COLS = { date: 54, seg: 32, qty: 52, amt: 46 };
         const DEF = {
-            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, newsSrc: 'all', dealTab: 'all',
+            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
             whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, theme: 'graphite'
         };
         const S = Object.assign({}, DEF, (function () {
@@ -55266,6 +55337,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         '</div>' +
                     '</div>' +
                     '<div class="fsd-body" id="fsd-deals-body"></div>' +
+                '</section>' +
+                '<div class="fsd-sash h" data-sash="mf" title="Drag to resize · double-click to reset"></div>' +
+                '<section class="fsd-panel" id="fsd-mf">' +
+                    '<div class="fsd-head"><span class="fsd-title">Mutual Funds<span class="fsd-count" id="fsd-mf-n"></span></span>' +
+                        '<div class="fsd-tabs end" data-group="mfact">' +
+                            '<button type="button" class="fsd-tab' + (S.mfAct ? ' on' : '') + '" data-v="1" title="Active funds: no index funds / ETFs (they follow inflows) and no hedged funds (arbitrage, long-short, equity savings)">Active</button>' +
+                            '<button type="button" class="fsd-tab' + (S.mfAct ? '' : ' on') + '" data-v="0" title="All funds, incl. index funds, ETFs and hedged funds">All</button>' +
+                        '</div></div>' +
+                    '<div class="fsd-body" id="fsd-mf-body"></div>' +
                 '</section>';
 
             col.querySelectorAll('.fsd-sash').forEach(wireSash);
@@ -55285,6 +55365,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     b.classList.toggle('on', S[k]);
                 }
                 dealLimit = PAGE;
+                save();
+                lastKey = '';
+                refresh();
+            });
+
+            // mutual funds: active funds only / all funds
+            side.querySelector('#fsd-mf .fsd-tabs[data-group="mfact"]').addEventListener('click', function (e) {
+                const b = e.target.closest && e.target.closest('.fsd-tab');
+                if (!b) return;
+                this.querySelectorAll('.fsd-tab').forEach(x => x.classList.toggle('on', x === b));
+                S.mfAct = b.dataset.v === '1';
                 save();
                 lastKey = '';
                 refresh();
@@ -55495,7 +55586,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             S.bottomH = Math.round(Math.max(100, Math.min(S.bottomH, H - 220)));
             const bottomW = W - sbW - S.sideW - 5;
             S.guruW = Math.round(Math.max(190, Math.min(S.guruW, bottomW - 320)));
-            S.cardH = Math.round(Math.max(110, Math.min(S.cardH, H - 26 - 160)));
+            // Mutual Funds under Deals: ≥ 70px; Deals keeps ≥ 100px between card and MF
+            S.mfH = Math.round(Math.max(70, Math.min(+S.mfH || DEF.mfH, H - 26 - 110 - 100)));
+            S.cardH = Math.round(Math.max(110, Math.min(S.cardH, H - 26 - 100 - S.mfH)));
             // SuperStar: at least a header and two names; the Guru list keeps ≥ 60px
             S.ssH = Math.round(Math.max(60, Math.min(+S.ssH || DEF.ssH, S.bottomH - 3 - 3 - 60)));
         }
@@ -55509,6 +55602,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             m.style.setProperty('--fsd-guru-w', S.guruW + 'px');
             m.style.setProperty('--fsd-card-h', S.cardH + 'px');
             m.style.setProperty('--fsd-ss-h', S.ssH + 'px');
+            m.style.setProperty('--fsd-mf-h', S.mfH + 'px');
         }
 
         /* Redraws. While something moves, the single chart is redrawn once per
@@ -55538,7 +55632,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
 
         /* ═════════ dividers ═════════ */
-        const PROP = { bottom: 'bottomH', side: 'sideW', guru: 'guruW', card: 'cardH', ss: 'ssH' };
+        const PROP = { bottom: 'bottomH', side: 'sideW', guru: 'guruW', card: 'cardH', ss: 'ssH', mf: 'mfH' };
         function wireSash(el) {
             if (el._fsdWired) return;
             el._fsdWired = true;
@@ -55560,6 +55654,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     S[prop] = kind === 'bottom' ? start.v - dy
                         : kind === 'card' ? start.v + dy
                         : kind === 'ss' ? start.v - dy             // dragging up gives SuperStar more room
+                        : kind === 'mf' ? start.v - dy             // dragging up gives Mutual Funds more room
                             : start.v - dx;                     // side / guru: dragging left widens them
                     clampAll();
                     applyVars(1);
@@ -55993,7 +56088,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const dLen = dd ? (dd.insider || []).length + (dd.bulk || []).length + (dd.block || []).length + (dd.sast || []).length : -1;
             const row = window._fsRowIndex ? window._fsRowIndex().get(tk) : null;
             return [tk, day, !!window._fsTrainingMode, globalArr('gen').length, globalArr('ins').length, globalArr('nse').length, dLen,
-                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.dealTab, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit].join('|');
+                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.dealTab, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit,
+                (window._mfState && window._mfState.rows ? window._mfState.rows.length : 0), S.mfAct].join('|');
         }
         function refresh() {
             if (!on || !built) return;
@@ -56016,6 +56112,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             try { renderDeals(UC, cut, masked); } catch (e) { console.warn('[TradeDesk] deals', e); }
             try { renderNews(UC, cut, masked); } catch (e) { console.warn('[TradeDesk] news', e); }
             try { renderSuperStar(UC, masked); } catch (e) { console.warn('[TradeDesk] superstar', e); }
+            try { renderMF(UC, masked); } catch (e) { console.warn('[TradeDesk] mf', e); }
             mirrorGuruSum();
         }
         /* Latest-filing holding change per investor for one ticker, read from
@@ -56089,6 +56186,83 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     : '<div class="fsd-ss-row' + cls + '">' + inner + '</div>';
             }).join('');
             box.innerHTML = h;
+        }
+        /* Mutual funds for the stock: latest month's net buying / selling, the
+           month-by-month history, and each fund that bought or sold it (data:
+           MF_Stock_Monthly + MF_BuySell via the MF tab's loader). */
+        let mfTok = 0;
+        function renderMF(UC, masked) {
+            const box = $('fsd-mf-body'), n = $('fsd-mf-n');
+            if (!box) return;
+            const none = t => '<div class="fsd-ss-none">' + t + '</div>';
+            if (masked) { box.innerHTML = none('Hidden while a trainer is running.'); if (n) n.textContent = ''; return; }
+            if (typeof window._mfStockData !== 'function') { box.innerHTML = none('Mutual fund data is not available.'); return; }
+            const tok = ++mfTok;
+            if (!box.firstChild) box.innerHTML = none('Loading mutual fund holdings…');
+            window._mfStockData(UC, S.mfAct).then(function (d) {
+                if (tok !== mfTok) return;
+                if (!d) { box.innerHTML = none('No mutual fund data yet (MF_Stock_Monthly.parquet).'); if (n) n.textContent = ''; return; }
+                box.innerHTML = mfHtml(d);
+                if (n) n.textContent = d.cur ? String(d.cur.held) : '';
+            }).catch(function (e) {
+                if (tok === mfTok) box.innerHTML = none('Could not load mutual fund data.');
+                console.warn('[TradeDesk] mf', e);
+            });
+        }
+        function mfHtml(d) {
+            const f = d.fmt, c = d.cur, who = S.mfAct ? 'active funds' : 'all funds';
+            const had = d.hist.filter(h => !isNaN(h.net));
+            if (!c && !had.length) return '<div class="fsd-ss-none">No mutual fund holds ' + esc(d.ticker) + ' (portfolios up to ' + esc(f.monLong(d.last)) + ').</div>';
+            const maxA = Math.max(1, ...had.map(h => Math.abs(h.net)));
+            const hist = '<div class="fsd-mf-hist">' + d.hist.map(function (h) {
+                const has = !isNaN(h.net), ht = has ? Math.max(2, Math.abs(h.net) / maxA * 14) : 0;
+                const tip = has ? f.monLong(h.m) + ': ' + f.cr(h.net) + ' Cr (' + who + ')\n' + h.buyers + ' buying · ' + h.sellers + ' selling · held by ' + h.held + '\n' + h.sig
+                    : f.monLong(h.m) + ': not held';
+                return '<span class="fsd-mf-hc' + (h.m === d.last ? ' cur' : '') + '" data-fsd-tip="' + esc(tip) + '">' +
+                    '<i class="u">' + (has && h.net > 0 ? '<b style="height:' + ht + 'px"></b>' : '') + '</i>' +
+                    '<i class="d">' + (has && h.net < 0 ? '<b style="height:' + ht + 'px"></b>' : '') + '</i>' +
+                    '<em>' + esc(f.mon(h.m).split(' ')[0]) + '</em></span>';
+            }).join('') + '</div>';
+            if (!c) return '<div class="fsd-mf-sum">Not held in ' + esc(f.monLong(d.last)) + '</div>' + hist;
+            const sigCls = { 'Accumulation': 'acc', 'Distribution': 'dis', 'Complete exit': 'dis', 'Fresh entry': 'new' }[c.sig] || '';
+            const dh = c.held - c.prevHeld;
+            const run = c.streak >= 2 ? '\nNet bought ' + c.streak + ' months running' : c.streak <= -2 ? '\nNet sold ' + (-c.streak) + ' months running' : '';
+            const sum = '<div class="fsd-mf-sum">' +
+                '<span class="fsd-mf-sig ' + sigCls + '" data-fsd-tip="' + esc(f.monLong(c.m) + ' portfolios · ' + who + run) + '">' + esc(c.sig) + '</span>' +
+                '<span data-fsd-tip="' + esc('Net ₹ Cr bought (+) / sold (−) by ' + who + ' in ' + f.monLong(c.m) + '\nAll funds: ' + f.cr(c.allNet) + ' Cr') + '"><b class="' + (c.net >= 0 ? 'up' : 'dn') + '">' + f.cr(c.net) + '</b> Cr</span>' +
+                '<span data-fsd-tip="' + esc('Funds buying (incl. ' + c.nw + ' new) / selling (incl. ' + c.ex + ' full exits)') + '"><b class="up">' + c.buyers + '▲</b> <b class="dn">' + c.sellers + '▼</b></span>' +
+                '<span data-fsd-tip="' + esc('Funds holding now · last month ' + c.prevHeld + '\n₹' + f.int(c.hold) + ' Cr held by funds') + '">held <b>' + c.held + '</b>' + (dh ? '<span class="fsd-mf-d">' + (dh > 0 ? '+' : '−') + Math.abs(dh) + '</span>' : '') + '</span>' +
+                '<span data-fsd-tip="Change in the total shares funds hold">shr <b>' + esc(c.sh) + '</b></span>' +
+                '</div>';
+            const moved = d.funds.filter(r => r.Action !== 'Hold');
+            const hold = d.funds.length - moved.length;
+            const buys = moved.filter(r => r.Action === 'New' || r.Action === 'Buy');
+            const sells = moved.filter(r => r.Action === 'Sell' || r.Action === 'Exit').reverse();
+            const MARK = { New: '✦', Buy: '▲', Sell: '▼', Exit: '✕' };
+            const row = function (r, i) {
+                const cls = (r.Action === 'New' ? 'up nw' : r.Action === 'Buy' ? 'up' : 'dn') + (i % 2 ? ' alt' : '');
+                const pct = r.Action === 'New' ? 'new' : r.Action === 'Exit' ? 'exit' : f.pct(+r.ChangePct);
+                // Column shows the stock's weight in the fund (% of the fund), not the share change.
+                const w = +r.Weight_Pct || 0;
+                const wt = r.Action === 'Exit' ? 'exit' : (w >= 10 ? w.toFixed(1) : w.toFixed(2)) + '%';
+                // Change in that weight since last month, in percentage points.
+                const pw = +r.PrevWeight_Pct || 0, dw = w - pw;
+                const dwt = (dw >= 0 ? '+' : '−') + Math.abs(dw).toFixed(Math.abs(dw) >= 10 ? 1 : 2);
+                const kind = r.IsPassive ? ' · index/ETF' : r.IsHedged ? ' · hedged' : '';
+                const tip = r.Scheme + '\n' + (r.FundHouse || '') + ' · ' + String(r.Classification || '').replace(/^.*?: /, '') + kind +
+                    '\n' + r.Action + ': shares ' + f.int(+r.PrevShares) + ' → ' + f.int(+r.Shares) + (r.Action === 'New' || r.Action === 'Exit' ? '' : ' (' + pct + ')') +
+                    '\n' + f.cr(+r.ChangeValue_Cr) + ' Cr · now ' + w.toFixed(2) + '% of the fund (last month ' + pw.toFixed(2) + '%, ' + dwt + ' pts)';
+                return '<div class="fsd-mf-row ' + cls + '" data-fsd-tip="' + esc(tip) + '">' +
+                    '<span class="fsd-mf-a">' + MARK[r.Action] + '</span>' +
+                    '<span class="fsd-mf-n">' + esc(r.Scheme) + '<small>' + esc(String(r.FundHouse || '').replace(/ Mutual Fund$/i, '')) + '</small></span>' +
+                    '<span class="fsd-mf-p">' + esc(wt) + '</span>' +
+                    '<span class="fsd-mf-w ' + (dw > 0 ? 'up' : dw < 0 ? 'dn' : '') + '">' + esc(dwt) + '</span>' +
+                    '<span class="fsd-mf-v">' + f.cr(+r.ChangeValue_Cr) + '</span></div>';
+            };
+            const grp = (t, list) => list.length ? '<div class="fsd-mf-grp">' + t + '<span class="fsd-count">' + list.length + '</span></div>' + list.map(row).join('') : '';
+            return sum + hist + grp('Bought', buys) + grp('Sold', sells) +
+                '<div class="fsd-mf-foot">' + hold + ' fund' + (hold === 1 ? '' : 's') + ' unchanged · ' + esc(f.monLong(c.m)) + ' vs ' +
+                esc(f.monLong(d.hist.length > 1 ? d.hist[d.hist.length - 2].m : c.m)) + (S.mfAct ? ' · index funds, ETFs &amp; hedged funds hidden' : '') + '</div>';
         }
         function mirrorGuruSum() {
             const a = $('fs-guru-sum'), b = $('fsd-guru-sum');
@@ -56570,6 +56744,40 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         };
         window._mfOnSelect = function () { if (window._sidebarTab === 'mf' && S.rows) renderBody(); };
 
+        /* One stock's MF picture for other panels (Trade Desk): monthly history,
+           the latest month's summary, and every fund's move that month.
+           active = directional funds only (no index funds/ETFs, no hedged funds). */
+        window._mfStockData = async function (ticker, active) {
+            if (!(await loadSummary(false))) return null;
+            const T = String(ticker || '').toUpperCase().replace(/\.NS$/, '');
+            const last = S.months[S.months.length - 1];
+            const was = S.active;
+            S.active = !!active;
+            let hist, cur = null;
+            try {
+                hist = S.months.map(m => {
+                    const r = S.byTicker[m] && S.byTicker[m][T];
+                    return r ? { m, net: netOf(r), buyers: buyersOf(r), sellers: sellersOf(r), held: r.Funds_Holding, sig: sigOf(r) } : { m, net: NaN };
+                });
+                const r = S.byTicker[last] && S.byTicker[last][T];
+                if (r) cur = {
+                    m: last, stock: r.Stock, fin: r.FinCode, sig: sigOf(r), net: netOf(r), allNet: r.NetValue_Cr,
+                    buyers: buyersOf(r), sellers: sellersOf(r), nw: r.New, ex: r.Exit,
+                    held: r.Funds_Holding, prevHeld: r.Funds_Prev, hold: r.HoldValue_Cr, sh: shPct(r),
+                    streak: streakOf(r.FinCode, last)
+                };
+            } finally { S.active = was; }
+            let funds = [];
+            if (cur) {
+                await loadChanges();
+                funds = await sql(`SELECT Scheme, FundHouse, Classification, IsPassive, COALESCE(IsHedged, false) AS IsHedged, Action,
+                        PrevShares, Shares, ChangePct, ChangeValue_Cr, Value_Cr, Weight_Pct, PrevWeight_Pct
+                    FROM '${F_CHG}' WHERE Month = '${clean(last)}' AND FinCode = '${clean(cur.fin)}'${active ? ACTIVE_SQL : ''}
+                    ORDER BY ChangeValue_Cr DESC`);
+            }
+            return { ticker: T, last, hist, cur, funds, fmt: { cr: fmtCr, crK: fmtCrK, pct: fmtPct, int: fmtInt, mon: mLabel, monLong: mLong } };
+        };
+
         /* ── rendering ───────────────────────────────────────── */
         function renderAll() {
             const body = document.getElementById('mf-body');
@@ -56866,7 +57074,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const m = clean(S.month), k = clean(key);
                 const act = S.active ? ACTIVE_SQL : '';
                 const where = kind === 'stock' ? `FinCode = '${k}'` : `SchemeCode = '${k}'`;
-                const rows = await sql(`SELECT Scheme, FundHouse, Classification, IsPassive, COALESCE(IsHedged, false) AS IsHedged, Ticker, Stock, Action, PrevShares, Shares, ChangePct, ChangeValue_Cr, Value_Cr, Weight_Pct
+                const rows = await sql(`SELECT Scheme, FundHouse, Classification, IsPassive, COALESCE(IsHedged, false) AS IsHedged, Ticker, Stock, Action, PrevShares, Shares, ChangePct, ChangeValue_Cr, Value_Cr, Weight_Pct, PrevWeight_Pct
                     FROM '${F_CHG}' WHERE Month = '${m}' AND ${where}${act} ORDER BY ChangeValue_Cr DESC`);
                 const live = document.getElementById(elId);
                 if (!live) return;
@@ -56879,12 +57087,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const sub = r => kind === 'stock' ? (r.FundHouse || '') + (r.IsPassive ? ' · index/ETF' : r.IsHedged ? ' · hedged' : '') : (r.Stock || '');
                 const actLbl = { New: '✦ New', Buy: '▲ Buy', Sell: '▼ Sell', Exit: '✕ Exit' };
                 const line = r => {
-                    const tipT = `${fmtCr(num(r.ChangeValue_Cr))} Cr · ${r.Action}\n${name(r)}\nShares ${fmtInt(num(r.PrevShares))} → ${fmtInt(num(r.Shares))} (${r.Action === 'New' ? 'new' : fmtPct(num(r.ChangePct))})\nWeight in fund ${num(r.Weight_Pct).toFixed(2)}% · ₹${fmtInt(num(r.Value_Cr))} Cr`;
+                    const w = num(r.Weight_Pct) || 0, pw = num(r.PrevWeight_Pct) || 0, dw = w - pw;
+                    const dwt = (dw >= 0 ? '+' : '−') + Math.abs(dw).toFixed(Math.abs(dw) >= 10 ? 1 : 2);
+                    const tipT = `${fmtCr(num(r.ChangeValue_Cr))} Cr · ${r.Action}\n${name(r)}\nShares ${fmtInt(num(r.PrevShares))} → ${fmtInt(num(r.Shares))} (${r.Action === 'New' ? 'new' : fmtPct(num(r.ChangePct))})\nWeight in fund ${w.toFixed(2)}% (last month ${pw.toFixed(2)}%, ${dwt} pts) · ₹${fmtInt(num(r.Value_Cr))} Cr`;
                     const label = kind === 'stock' ? esc(name(r)) : tickerLink(r.Ticker, r.Ticker || r.Stock);
                     return `<div class="mf-dr" ${tipEv(tipT)}>
                         <span class="mf-dr-act mf-a-${r.Action}">${actLbl[r.Action] || r.Action}</span>
                         <span class="mf-dr-name"><span title="${esc(name(r))}">${label}</span><small>${esc(sub(r))}</small></span>
-                        <span class="mf-dr-pct">${r.Action === 'New' ? 'new' : r.Action === 'Exit' ? 'all' : fmtPct(num(r.ChangePct))}</span>
+                        <span class="mf-dr-pct">${r.Action === 'Exit' ? 'exit' : (w >= 10 ? w.toFixed(1) : w.toFixed(2)) + '%'}</span>
+                        <span class="mf-dr-dw ${dw > 0 ? 'up' : dw < 0 ? 'dn' : ''}">${dwt}</span>
                         <span class="mf-dr-val">${fmtCr(num(r.ChangeValue_Cr))}</span></div>`;
                 };
                 const N = 12;
