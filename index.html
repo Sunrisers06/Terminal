@@ -8604,6 +8604,188 @@
                 transition-duration: 0.001ms !important;
             }
         }
+
+        /* ══ MF tab — mutual fund flows ══
+           Buy #10b981 / sell #ef4444 (validated on #0f0f14). Marks carry the
+           colour; values and labels stay in text colours. */
+        .sidebar-tab.tab-mf.active { color: #2dd4bf; }
+        /* 7 tabs are wider than the 405px sidebar: let the tab row scroll on its
+           own (no scrollbar) instead of the whole sidebar sliding sideways and
+           clipping the open pane. The active tab is scrolled into view on switch. */
+        .sidebar-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+        .sidebar-tabs::-webkit-scrollbar { display: none; }
+        .sidebar-tabs .sidebar-tab { flex-shrink: 0; }
+        #news-sidebar { overflow-x: hidden; }
+        .swipe-dot.mf-dot.active { background: #2dd4bf; }
+        #mf-section .mf-title { color: rgba(255, 255, 255, 0.7); font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+        #mf-section .mf-asof { color: var(--text2); font-size: 9.5px; font-weight: 500; }
+        .mf-filters {
+            display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+            background: rgba(0, 0, 0, 0.15); border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            flex-shrink: 0; flex-wrap: wrap;
+        }
+        .mf-filters .pane-search { flex: 1; min-width: 110px; }
+        .mf-select { padding: 4px 8px; font-size: 10.5px; }
+        .mf-toggle {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text2); font: 600 10px 'Lexend', sans-serif; padding: 5px 9px;
+            border-radius: 6px; cursor: pointer; white-space: nowrap;
+        }
+        .mf-toggle:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.2); }
+        .mf-toggle.on { color: #2dd4bf; border-color: rgba(45, 212, 191, 0.55); background: rgba(45, 212, 191, 0.1); }
+        .mf-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 10px; }
+        .mf-empty { padding: 22px 14px; text-align: center; color: var(--text2); font-size: 11px; line-height: 1.6; }
+        .mf-empty code { color: var(--text); background: var(--surface2); padding: 1px 5px; border-radius: 4px; }
+
+        /* KPI strip */
+        .mf-kpis { display: flex; border-bottom: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.18); }
+        .mf-kpi { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 7px 3px 6px; gap: 2px; border-right: 1px solid rgba(255, 255, 255, 0.05); cursor: help; min-width: 0; outline: none; }
+        .mf-kpi:last-child { border-right: none; }
+        .mf-kpi:hover, .mf-kpi:focus-visible { background: rgba(255, 255, 255, 0.03); }
+        .mf-kpi-val { font-size: 12.5px; font-weight: 800; color: var(--text); white-space: nowrap; display: flex; align-items: center; gap: 3px; }
+        .mf-kpi-lbl { font-size: 8.5px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+        .mf-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+        .mf-gl { font-style: normal; font-size: 9px; }
+        #mf-section i.up, .mf-gl.up { color: #10b981; font-style: normal; font-size: 8px; margin-left: 1px; }
+        #mf-section i.dn, .mf-gl.dn { color: #ef4444; font-style: normal; font-size: 8px; margin-left: 1px; }
+        .mf-gl.st { color: #facc15; }
+
+        /* conviction strips */
+        .mf-strip { display: flex; align-items: flex-start; gap: 6px; padding: 5px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .mf-strip-lbl { font-size: 9px; font-weight: 700; color: var(--text2); white-space: nowrap; padding-top: 3px; min-width: 74px; }
+        .mf-strip-items { display: flex; flex-wrap: wrap; gap: 4px; }
+        .mf-chip {
+            display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: 4px;
+            background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
+            font-size: 9.5px; color: var(--text); cursor: pointer; white-space: nowrap; outline: none;
+        }
+        .mf-chip:hover, .mf-chip:focus-visible { background: rgba(34, 211, 238, 0.12); border-color: rgba(34, 211, 238, 0.4); }
+        .mf-chip small { color: var(--text2); font-size: 8.5px; }
+
+        /* cards */
+        .mf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 8px; padding: 8px; }
+        .mf-card, .mf-focus { background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+        .mf-focus { margin: 8px 8px 0; border-color: rgba(45, 212, 191, 0.3); background: rgba(45, 212, 191, 0.04); }
+        .mf-card-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+        .mf-card-h small { color: var(--text2); font-weight: 500; font-size: 9px; margin-left: 3px; }
+        .mf-link { background: none; border: none; color: var(--text2); font: 600 9px 'Lexend', sans-serif; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+        .mf-link:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+        .mf-table-view { display: none; }
+        .mf-card.show-table .mf-table-view { display: block; }
+        .mf-card.show-table .mf-svg { display: none; }
+        .mf-svg { display: block; max-width: 100%; overflow: visible; }
+        .mf-svg .mf-col { cursor: pointer; outline: none; }
+        .mf-svg .mf-col:hover path, .mf-svg .mf-col:focus path { opacity: 0.85; }
+        .mf-svg .mf-col.sel:hover path { opacity: 1; filter: brightness(1.15); }
+        .mf-col-val { fill: var(--text2); font: 600 9px 'Lexend', sans-serif; font-variant-numeric: tabular-nums; }
+        .mf-col-val.sel { fill: var(--text); font-weight: 800; }
+        .mf-col-lbl { fill: var(--text3); font: 500 9px 'Lexend', sans-serif; }
+        .mf-col-lbl.sel { fill: var(--text); font-weight: 700; }
+        .mf-mini-table { width: 100%; border-collapse: collapse; font-size: 9.5px; font-variant-numeric: tabular-nums; }
+        .mf-mini-table th, .mf-mini-table td { padding: 3px 4px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: var(--text); }
+        .mf-mini-table th { color: var(--text2); font-weight: 600; }
+        .mf-mini-table th:first-child, .mf-mini-table td:first-child { text-align: left; }
+
+        /* ranked + diverging bar rows */
+        .mf-bar-row, .mf-dv-row { display: grid; align-items: center; gap: 6px; padding: 3px 2px; border-radius: 4px; outline: none; }
+        .mf-bar-row { grid-template-columns: 92px 1fr 52px; }
+        .mf-dv-row { grid-template-columns: 104px 1fr 44px; }
+        .mf-bar-row:hover, .mf-dv-row:hover, .mf-bar-row:focus-visible, .mf-dv-row:focus-visible { background: rgba(255, 255, 255, 0.04); }
+        .mf-dv-row.clickable { cursor: pointer; }
+        .mf-bar-name { display: flex; flex-direction: column; min-width: 0; }
+        .mf-bar-name small { color: var(--text2); font-size: 8.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .mf-dv-name { font-size: 9.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mf-bar-track { position: relative; height: 10px; }
+        .mf-dv-track { position: relative; height: 10px; }
+        .mf-dv-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, 0.14); }
+        .mf-bar { height: 10px; position: relative; }
+        .mf-bar.pos { border-radius: 0 4px 4px 0; }
+        .mf-bar.neg-l { border-radius: 4px 0 0 4px; }
+        .mf-bar-track .mf-bar.neg-l { border-radius: 0 4px 4px 0; }
+        .mf-bar-val { font-size: 9.5px; font-weight: 700; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .mf-tk { font-weight: 700; color: #22d3ee; font-size: 9.5px; background: rgba(34, 211, 238, 0.08); border-radius: 3px; padding: 1px 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; vertical-align: middle; }
+        .mf-tk:hover { background: rgba(34, 211, 238, 0.2); }
+        .mf-tk.mf-tk-off { color: var(--text2); background: rgba(255, 255, 255, 0.05); cursor: default; }
+        .mf-note { padding: 2px 12px 10px; font-size: 9px; color: var(--text3); line-height: 1.5; }
+
+        /* signal segmented control */
+        .mf-seg { display: flex; gap: 3px; padding: 6px 8px; flex-wrap: wrap; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .mf-seg button {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--text2);
+            font: 600 9.5px 'Lexend', sans-serif; padding: 3px 7px; border-radius: 5px; cursor: pointer; display: inline-flex; gap: 4px; align-items: baseline;
+        }
+        .mf-seg button small { color: var(--text3); font-size: 8.5px; }
+        .mf-seg button:hover { color: var(--text); }
+        .mf-seg button.on { color: var(--text); border-color: rgba(45, 212, 191, 0.55); background: rgba(45, 212, 191, 0.1); }
+        .mf-seg button.on small { color: var(--text2); }
+
+        /* tables */
+        .mf-table-wrap { padding: 0 6px; }
+        .mf-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5px; font-variant-numeric: tabular-nums; }
+        .mf-table th {
+            position: sticky; top: 0; z-index: 2; background: #0c0c12; color: var(--text2); font-weight: 600; font-size: 9px;
+            padding: 6px 4px; text-align: left; cursor: pointer; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .mf-table th:hover { color: var(--text); }
+        .mf-table td { padding: 5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); color: var(--text); vertical-align: middle; overflow: hidden; }
+        .mf-table .r { text-align: right; }
+        .mf-row { cursor: pointer; }
+        .mf-row:hover td { background: rgba(255, 255, 255, 0.03); }
+        .mf-row.open td { background: rgba(45, 212, 191, 0.06); }
+        .mf-sub { color: var(--text2); font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mf-fund { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+        .mf-mini { position: relative; height: 3px; margin-top: 3px; background: rgba(255, 255, 255, 0.05); border-radius: 2px; }
+        .mf-mini i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+        .mf-drill-tr td { background: rgba(0, 0, 0, 0.25); padding: 6px 6px 8px; }
+        .mf-drill { font-size: 9.5px; color: var(--text2); }
+        .mf-focus .mf-drill { margin-top: 8px; }
+        .mf-dr-grid { display: grid; grid-template-columns: 1fr; gap: 2px; }
+        .mf-dr-h { font-size: 9px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 2px; }
+        .mf-dr-h small { color: var(--text3); font-weight: 600; }
+        .mf-dr { display: grid; grid-template-columns: 46px 1fr 40px 54px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; outline: none; }
+        .mf-dr:hover, .mf-dr:focus-visible { background: rgba(255, 255, 255, 0.04); }
+        .mf-dr-act { font-size: 8.5px; font-weight: 700; color: var(--text2); white-space: nowrap; }
+        .mf-dr-act.mf-a-New::first-letter { color: #facc15; }
+        .mf-dr-act.mf-a-Buy::first-letter { color: #10b981; }
+        .mf-dr-act.mf-a-Sell::first-letter, .mf-dr-act.mf-a-Exit::first-letter { color: #ef4444; }
+        .mf-dr-name { display: flex; flex-direction: column; min-width: 0; color: var(--text); }
+        .mf-dr-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mf-dr-name small { color: var(--text3); font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mf-dr-pct { text-align: right; color: var(--text2); font-variant-numeric: tabular-nums; }
+        .mf-dr-val { text-align: right; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+        .mf-more { padding: 3px 2px 0; }
+
+        /* stock focus */
+        .mf-focus-row { display: flex; align-items: flex-end; gap: 10px; }
+        .mf-fh { display: flex; gap: 4px; align-items: stretch; }
+        .mf-fh-col { display: flex; flex-direction: column; align-items: center; width: 22px; cursor: pointer; outline: none; border-radius: 4px; padding: 2px 0; }
+        .mf-fh-col:hover, .mf-fh-col:focus-visible { background: rgba(255, 255, 255, 0.05); }
+        .mf-fh-up, .mf-fh-dn { height: 26px; width: 10px; display: flex; }
+        .mf-fh-up { align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+        .mf-fh-dn { align-items: flex-start; }
+        .mf-fh-up i { width: 10px; border-radius: 3px 3px 0 0; opacity: 0.45; }
+        .mf-fh-dn i { width: 10px; border-radius: 0 0 3px 3px; opacity: 0.45; }
+        .mf-fh-col.sel i { opacity: 1; }
+        .mf-fh-col span { font-size: 8px; color: var(--text3); margin-top: 2px; }
+        .mf-fh-col.sel span { color: var(--text); font-weight: 700; }
+        .mf-focus-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
+        .mf-focus-kpis div { display: flex; flex-direction: column; align-items: flex-end; }
+        .mf-focus-kpis b { font-size: 11.5px; color: var(--text); white-space: nowrap; }
+        .mf-focus-kpis span { font-size: 8.5px; color: var(--text2); }
+        .mf-sig { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); color: var(--text); white-space: nowrap; }
+        .mf-sig-Accumulation { border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.12); }
+        .mf-sig-Distribution, .mf-sig-Completeexit { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.12); }
+        .mf-sig-Freshentry { border-color: rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.12); }
+
+        /* fullscreen: wider cards, roomier rows */
+        #mf-section.fs-active .mf-grid { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+        #mf-section.fs-active .mf-bar-row { grid-template-columns: 130px 1fr 64px; }
+        #mf-section.fs-active .mf-dv-row { grid-template-columns: 160px 1fr 56px; }
+        #mf-section.fs-active .mf-dr-grid { grid-template-columns: 1fr 1fr; column-gap: 18px; }
+        @media (min-width: 2680px) {
+            #mf-section { font-size: 13px; }
+            .mf-table, .mf-bar-val, .mf-dv-name, .mf-tk { font-size: 12px; }
+        }
     </style>
 
 
@@ -8732,6 +8914,12 @@
                     <div style="display:flex; align-items:center; gap:4px;"><span class="tab-dot"
                             style="background:#818cf8;box-shadow:0 0 6px rgba(129,140,248,0.6);"></span> Breadth</div>
                 </button>
+                <button class="sidebar-tab tab-mf" id="tab-mf-btn" onclick="switchSidebarTab('mf')"
+                    title="Mutual fund buying &amp; selling (monthly portfolios)">
+                    <div style="display:flex; align-items:center; gap:4px;"><span class="tab-dot"
+                            style="background:#2dd4bf;box-shadow:0 0 6px rgba(45,212,191,0.6);"></span> MF</div>
+                    <span class="tab-count" id="mf-count">—</span>
+                </button>
             </div>
             <div class="swipe-dots" id="swipe-dots">
                 <div class="swipe-dot insights-dot active" id="dot-insights"></div>
@@ -8740,6 +8928,7 @@
                 <div class="swipe-dot deals-dot" id="dot-deals"></div>
                 <div class="swipe-dot superstar-dot" id="dot-superstar"></div>
                 <div class="swipe-dot" id="dot-breadth" style="background:#818cf8;"></div>
+                <div class="swipe-dot mf-dot" id="dot-mf"></div>
             </div>
 
             <div class="news-half active-pane" id="insights-section">
@@ -9063,6 +9252,35 @@
             <!-- ══ END DEAL BLOCK ══ -->
 
             <!-- ══ SUPERSTAR BLOCK SECTION (4th pane) ══ -->
+            <div class="news-half" id="mf-section">
+                <div class="deal-block-wrapper">
+                    <div class="deal-global-toolbar" style="flex-wrap:wrap;gap:5px;">
+                        <span class="mf-title">🏦 MUTUAL FUND FLOWS</span>
+                        <span class="mf-asof" id="mf-asof">—</span>
+                        <div style="flex:1;"></div>
+                        <button class="deal-refresh-btn" onclick="mfRefresh(this)" title="Reload mutual fund data">↻</button>
+                        <button class="fs-btn" onclick="toggleNewsFS('mf-section', this)" title="Fullscreen">⛶</button>
+                    </div>
+                    <div class="breadth-mode-bar">
+                        <button class="breadth-mode-btn active" id="mf-mode-overview" onclick="mfSetMode('overview')"
+                            title="Net flows, top buys &amp; sells, sectors">📊 Overview</button>
+                        <button class="breadth-mode-btn" id="mf-mode-stocks" onclick="mfSetMode('stocks')"
+                            title="Every stock: net ₹, funds buying / selling — click a row for the funds">📋 Stocks</button>
+                        <button class="breadth-mode-btn" id="mf-mode-funds" onclick="mfSetMode('funds')"
+                            title="Fund houses and schemes — click a fund for its buys &amp; sells">🏦 Funds</button>
+                    </div>
+                    <div class="mf-filters">
+                        <select id="mf-month" class="fi mf-select" onchange="mfSetMonth(this.value)" title="Portfolio month"></select>
+                        <button class="mf-toggle on" id="mf-active-btn" onclick="mfToggleActive()" aria-pressed="true"
+                            title="Directional funds only: hides index funds &amp; ETFs (buying just follows inflows) and hedged funds — arbitrage, long-short, equity savings (stock positions offset by futures)">Active funds only</button>
+                        <input class="pane-search" id="mf-search" placeholder="🔍 Ticker or company…" oninput="mfOnSearch()">
+                    </div>
+                    <div class="mf-body" id="mf-body">
+                        <div class="mf-empty">🏦 Loading mutual fund data…</div>
+                    </div>
+                </div>
+            </div>
+
             <div class="news-half" id="superstar-block-section">
                 <div class="deal-block-wrapper">
 
@@ -12297,32 +12515,35 @@
             const dealsPane = document.getElementById('deal-block-section');
             const superstarPane = document.getElementById('superstar-block-section');
             const breadthPane = document.getElementById('breadth-section');
+            const mfPane = document.getElementById('mf-section');
             const insBtn = document.getElementById('tab-insights-btn');
             const newsBtn = document.getElementById('tab-news-btn');
             const nsenewsBtn = document.getElementById('tab-nsenews-btn');
             const dealsBtn = document.getElementById('tab-deals-btn');
             const superstarBtn = document.getElementById('tab-superstar-btn');
             const breadthBtn = document.getElementById('tab-breadth-btn');
+            const mfBtn = document.getElementById('tab-mf-btn');
             const dotIns = document.getElementById('dot-insights');
             const dotNews = document.getElementById('dot-news');
             const dotNsenews = document.getElementById('dot-nsenews');
             const dotDeals = document.getElementById('dot-deals');
             const dotSuperstar = document.getElementById('dot-superstar');
             const dotBreadth = document.getElementById('dot-breadth');
+            const dotMf = document.getElementById('dot-mf');
 
             if (tab === window._sidebarTab) return; // already on this tab
             const prevTab = window._sidebarTab;
             window._sidebarTab = tab;
 
             // Tab order: insights=0, news=1, nsenews=2, deals=3, superstar=4, breadth=5
-            const tabOrder = { insights: 0, news: 1, nsenews: 2, deals: 3, superstar: 4, breadth: 5 };
+            const tabOrder = { insights: 0, news: 1, nsenews: 2, deals: 3, superstar: 4, breadth: 5, mf: 6 };
             if (!dir) dir = (tabOrder[tab] > tabOrder[prevTab]) ? 'right' : 'left';
             const animClass = dir === 'right' ? 'swipe-in-from-right' : 'swipe-in-from-left';
 
             // Hide all panes, deactivate all buttons/dots
-            [insightsPane, newsPane, nsenewsPane, dealsPane, superstarPane, breadthPane].forEach(p => p && p.classList.remove('active-pane'));
-            [insBtn, newsBtn, nsenewsBtn, dealsBtn, superstarBtn, breadthBtn].forEach(b => b && b.classList.remove('active'));
-            [dotIns, dotNews, dotNsenews, dotDeals, dotSuperstar, dotBreadth].forEach(d => d && d.classList.remove('active'));
+            [insightsPane, newsPane, nsenewsPane, dealsPane, superstarPane, breadthPane, mfPane].forEach(p => p && p.classList.remove('active-pane'));
+            [insBtn, newsBtn, nsenewsBtn, dealsBtn, superstarBtn, breadthBtn, mfBtn].forEach(b => b && b.classList.remove('active'));
+            [dotIns, dotNews, dotNsenews, dotDeals, dotSuperstar, dotBreadth, dotMf].forEach(d => d && d.classList.remove('active'));
 
             let activePane, activeBtn, activeDot;
             if (tab === 'insights') { activePane = insightsPane; activeBtn = insBtn; activeDot = dotIns; }
@@ -12330,6 +12551,7 @@
             else if (tab === 'nsenews') { activePane = nsenewsPane; activeBtn = nsenewsBtn; activeDot = dotNsenews; }
             else if (tab === 'deals') { activePane = dealsPane; activeBtn = dealsBtn; activeDot = dotDeals; }
             else if (tab === 'breadth') { activePane = breadthPane; activeBtn = breadthBtn; activeDot = dotBreadth; }
+            else if (tab === 'mf') { activePane = mfPane; activeBtn = mfBtn; activeDot = dotMf; }
             else { activePane = superstarPane; activeBtn = superstarBtn; activeDot = dotSuperstar; }
 
             if (activePane) {
@@ -12337,7 +12559,10 @@
                 activePane.classList.remove('swipe-in-from-left', 'swipe-in-from-right');
                 requestAnimationFrame(() => activePane.classList.add(animClass));
             }
-            if (activeBtn) activeBtn.classList.add('active');
+            if (activeBtn) {
+                activeBtn.classList.add('active');
+                try { activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { }
+            }
             if (activeDot) activeDot.classList.add('active');
 
             // Lazy-load deal data on first visit
@@ -12351,6 +12576,10 @@
             // Lazy-render breadth tab on first visit or re-render
             if (tab === 'breadth' && typeof renderBreadthTab === 'function') {
                 renderBreadthTab(window._breadthSort || 'momentum', window._breadthDir || 1);
+            }
+            // Mutual fund flows: load on first visit, render every visit
+            if (tab === 'mf' && typeof window._mfInit === 'function') {
+                window._mfInit(true);
             }
         }
 
@@ -13011,6 +13240,7 @@
             if (ssChgFilter) ssChgFilter.value = 'all';
 
             renderSuperstarBlock();
+            if (typeof window._mfOnSelect === 'function') window._mfOnSelect();
 
             if (window.innerWidth <= 1400) {
                 if (!document.body.classList.contains('news-open-mobile')) {
@@ -13046,6 +13276,7 @@
             // Restore news to match whatever is in the search bar
             filterBothNews(null);
             renderSuperstarBlock();
+            if (typeof window._mfOnSelect === 'function') window._mfOnSelect();
             closeMobileNews();
         }
 
@@ -14794,6 +15025,11 @@
                     setTimeout(window._superstarInit, 500);
                 }
 
+                // Mutual fund summary (small file): fills the MF chip on stock cards
+                if (typeof window._mfInit === 'function') {
+                    setTimeout(() => window._mfInit(window._sidebarTab === 'mf'), 1500);
+                }
+
                 // Ensure active tab renders fully once data is loaded (fixes blank Superstar/Breadth on fast load or refresh)
                 setTimeout(() => {
                     if (window._sidebarTab === 'breadth' && typeof window.renderBreadthTab === 'function') {
@@ -15576,6 +15812,8 @@
                 chip(cls, `<span class="sg-k">⭐</span>${e.add ? `<span class="up">▲${e.add}</span>` : ''}${e.cut ? `<span class="dn">▼${e.cut}</span>` : ''}`,
                     'SuperStar investors, latest filing\nAdded/new: ' + e.add + '  ·  Cut: ' + e.cut + '  ·  Unchanged: ' + e.same + '\n' + e.lines.join('\n'));
             }
+            // Mutual funds, latest monthly portfolios
+            if (typeof window._mfChipHtml === 'function') window._mfChipHtml(r, chip);
             // News tags, last 6 months
             if (r._news && (r._news.pos || r._news.neg)) {
                 const e = r._news, net = e.pos - e.neg;
@@ -15897,6 +16135,7 @@
             calcSuperStarChange();
             calcNewsTagSignals();
             calcInsiderNet();
+            if (typeof window._mfApplySignals === 'function') window._mfApplySignals();
 
             // Kick off breadth and PEAD calculations after returns and pivot are ready
             calcSectorBreadth();
@@ -56099,6 +56338,644 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
         else build();
+    })();
+    </script>
+    <script>
+    /* ══════════════════════════════════════════════════════
+       MUTUAL FUND FLOWS (MF tab + MF chip on stock cards)
+       Data: mf_portfolio.py → MF_Stock_Monthly.parquet (small, loaded once)
+                              MF_BuySell.parquet       (fund-level, queried
+                                                        with DuckDB on demand)
+                              MF_meta.json             (coverage per month)
+       Buy/sell = change in shares each fund reported vs the month before
+       (AMC monthly portfolio disclosures). Values in ₹ crore.
+       Colours: buy #10b981 / sell #ef4444 — validated on the #0f0f14 surface
+       (lightness band, CVD ΔE 8.1, contrast). Direction is never colour alone:
+       bar side, ▲/▼ and +/− carry it too. Text stays in text colours.
+    ══════════════════════════════════════════════════════ */
+    (function () {
+        'use strict';
+        const F_STOCK = 'MF_Stock_Monthly.parquet', F_CHG = 'MF_BuySell.parquet', F_META = 'MF_meta.json';
+        const BUY = '#10b981', SELL = '#ef4444', GRID = 'rgba(255,255,255,0.08)';
+        // "Active funds" = directional: not index funds/ETFs, not hedged (arbitrage, long-short, equity savings)
+        const ACTIVE_SQL = " AND NOT IsPassive AND NOT COALESCE(IsHedged, false)";
+        const S = {
+            rows: null,            // MF_Stock_Monthly rows
+            months: [],            // sorted ascending
+            month: null,           // selected month
+            meta: null,
+            active: true,          // directional funds only (default): no index funds/ETFs, no hedged funds
+            mode: 'overview',
+            sig: 'all',
+            sort: { col: 'net', desc: true },
+            fsort: { col: 'gross', desc: true },
+            limit: 100,
+            open: null,            // expanded row key
+            loading: null,
+            chgReady: null,
+            byTicker: {},          // month -> ticker -> row
+            byFin: {},             // month -> fincode -> row
+            fundsCache: {},        // month|active -> {amc, sch} (DuckDB results)
+        };
+        window._mfState = S;
+
+        /* ── helpers ─────────────────────────────────────────── */
+        const esc = s => (typeof escHtml === 'function' ? escHtml(String(s ?? '')) :
+            String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+        const jsq = s => esc(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        const tipAttr = t => esc(t).replace(/\n/g, '&#10;');
+        const num = v => (typeof v === 'bigint' ? Number(v) : (v === null || v === undefined || v === '' ? NaN : Number(v)));
+        const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+        const fmtInt = v => isNaN(v) ? '—' : Math.round(v).toLocaleString('en-IN');
+        const sign = v => v > 0 ? '+' : v < 0 ? '−' : '';
+        const fmtCr = v => isNaN(v) ? '—' : sign(v) + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
+        const fmtCrK = v => { if (isNaN(v)) return '—'; const a = Math.abs(v); return sign(v) + (a >= 1000 ? (a / 1000).toFixed(a >= 10000 ? 0 : 1) + 'K' : a.toFixed(0)); };
+        const fmtPct = v => isNaN(v) ? '—' : sign(v) + Math.abs(v).toFixed(Math.abs(v) >= 10 ? 0 : 1) + '%';
+        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const mLabel = m => m ? MON[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4) : '—';
+        const mLong = m => m ? MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '—';
+        const tipEv = t => `data-sigtip="${tipAttr(t)}" onmouseenter="showSigTip(event,this)" onmouseleave="hideSigTip()" onfocus="showSigTip(event,this)" onblur="hideSigTip()" tabindex="0"`;
+        const tk = r => r.Ticker || '';
+        const curData = () => (typeof allData !== 'undefined' && allData) || window.allData || [];
+        const selTicker = () => (typeof selectedCardTicker !== 'undefined' && selectedCardTicker) ? String(selectedCardTicker).toUpperCase().replace(/\.NS$/, '') : null;
+        const tickerLink = (t, label) => t ? `<span class="mf-tk" onclick="event.stopPropagation();searchStock('${jsq(t)}')" title="Open ${esc(t)}">${esc(label || t)}</span>` : `<span class="mf-tk mf-tk-off">${esc(label || '—')}</span>`;
+
+        // metric accessors honour the "active funds only" toggle
+        const netOf = r => S.active ? r.ActiveNetValue_Cr : r.NetValue_Cr;
+        const buyersOf = r => S.active ? r.ActiveBuyers : r.Buyers;
+        const sellersOf = r => S.active ? r.ActiveSellers : r.Sellers;
+        // Signal from the same funds as the numbers (all funds, or active funds only)
+        const sigOf = r => {
+            if (!S.active || r.Signal === 'Fresh entry' || r.Signal === 'Complete exit') return r.Signal;
+            const n = netOf(r), b = buyersOf(r), x = sellersOf(r);
+            return n > 0 && b > x ? 'Accumulation' : n < 0 && x > b ? 'Distribution' : 'Mixed';
+        };
+        // Overview / Stocks show stocks listed in India; foreign holdings appear as one sector row
+        const indian = r => r.Listing ? (r.Listing === 'NSE' || r.Listing === 'BSE') : !!r.Ticker;
+        const shPct = r => (r.Funds_Prev === 0 || isNaN(r.NetShares_Pct)) ? (r.Funds_Holding > 0 ? 'new' : '—') : fmtPct(r.NetShares_Pct);
+
+        async function fetchBuf(f) {
+            const r = await fetch(window._pqForceNet ? f + '?_nc=' + Date.now() : f);
+            if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + f);
+            return new Uint8Array(await r.arrayBuffer());
+        }
+        async function sql(q) {
+            const { conn } = await window._getDuckDB();
+            const res = await conn.query(q);
+            const cols = res.schema.fields.map(f => f.name);
+            const vals = cols.map(c => window._pqColValues(res.getChild(c)));
+            const out = new Array(res.numRows);
+            for (let i = 0; i < res.numRows; i++) {
+                const o = {};
+                for (let c = 0; c < cols.length; c++) { const v = vals[c][i]; o[cols[c]] = typeof v === 'bigint' ? Number(v) : v; }
+                out[i] = o;
+            }
+            return out;
+        }
+        const clean = s => String(s ?? '').replace(/[^0-9A-Za-z_-]/g, '');
+
+        /* ── data loading ────────────────────────────────────── */
+        async function loadSummary(force) {
+            if (S.rows && !force) return true;
+            if (S.loading && !force) return S.loading;
+            S.loading = (async () => {
+                try {
+                    const { db } = await window._getDuckDB();
+                    await db.registerFileBuffer(F_STOCK, await fetchBuf(F_STOCK));
+                    const rows = await sql(`SELECT * FROM '${F_STOCK}'`);
+                    const numCols = ['NetValue_Cr', 'ActiveNetValue_Cr', 'NetShares', 'NetShares_Pct', 'Buyers', 'Sellers', 'ActiveBuyers', 'ActiveSellers',
+                        'New', 'Buy', 'Sell', 'Exit', 'Hold', 'Funds_Prev', 'Funds_Holding', 'PrevShares', 'Shares', 'HoldValue_Cr', 'CorpAction'];
+                    rows.forEach(r => { numCols.forEach(c => { r[c] = num(r[c]); }); if (isNaN(r.ActiveBuyers)) r.ActiveBuyers = r.Buyers; if (isNaN(r.ActiveSellers)) r.ActiveSellers = r.Sellers; if (isNaN(r.ActiveNetValue_Cr)) r.ActiveNetValue_Cr = r.NetValue_Cr; });
+                    S.rows = rows;
+                    S.months = [...new Set(rows.map(r => r.Month))].sort();
+                    S.byTicker = {}; S.byFin = {};
+                    rows.forEach(r => {
+                        (S.byFin[r.Month] || (S.byFin[r.Month] = {}))[r.FinCode] = r;
+                        if (r.Ticker) (S.byTicker[r.Month] || (S.byTicker[r.Month] = {}))[String(r.Ticker).toUpperCase()] = r;
+                    });
+                    if (!S.month || !S.months.includes(S.month)) S.month = S.months[S.months.length - 1];
+                    try { const m = await fetch(window._pqForceNet ? F_META + '?_nc=' + Date.now() : F_META); S.meta = m.ok ? await m.json() : null; } catch (_) { S.meta = null; }
+                    return true;
+                } catch (e) {
+                    console.warn('[MF] could not load ' + F_STOCK + ':', e.message);
+                    S.rows = null;
+                    return false;
+                } finally { S.loading = null; }
+            })();
+            return S.loading;
+        }
+        function loadChanges() {
+            if (!S.chgReady) {
+                S.chgReady = (async () => {
+                    const { db } = await window._getDuckDB();
+                    await db.registerFileBuffer(F_CHG, await fetchBuf(F_CHG));
+                    return true;
+                })().catch(e => { S.chgReady = null; throw e; });
+            }
+            return S.chgReady;
+        }
+
+        /* streak: consecutive months (ending at month m) the stock was net bought (+) / sold (−) */
+        function streakOf(fin, m) {
+            const i = S.months.indexOf(m);
+            if (i < 0) return 0;
+            const first = S.byFin[m] && S.byFin[m][fin];
+            if (!first) return 0;
+            const dir = Math.sign(netOf(first));
+            if (!dir) return 0;
+            let n = 0;
+            for (let k = i; k >= 0; k--) {
+                const r = S.byFin[S.months[k]] && S.byFin[S.months[k]][fin];
+                if (!r || Math.sign(netOf(r)) !== dir) break;
+                n++;
+            }
+            return n * dir;
+        }
+
+        /* ── MF chip on stock cards (latest month) ───────────── */
+        window._mfApplySignals = function () {
+            const data = curData();
+            if (!S.rows || !data.length) return false;
+            const m = S.months[S.months.length - 1];
+            const map = S.byTicker[m] || {};
+            data.forEach(r => {
+                const x = map[String(r._ticker || '').toUpperCase()];
+                if (!x) { r._mf = null; return; }
+                // directional funds only (same default as the MF tab); all-funds figure in the tooltip
+                const was = S.active; S.active = true;
+                const st = streakOf(x.FinCode, m), sig = sigOf(x);
+                S.active = was;
+                r._mf = {
+                    month: m, sig, net: x.ActiveNetValue_Cr, allNet: x.NetValue_Cr,
+                    buyers: x.ActiveBuyers, sellers: x.ActiveSellers, nw: x.New, ex: x.Exit,
+                    holders: x.Funds_Holding, prevHolders: x.Funds_Prev, hold: x.HoldValue_Cr,
+                    shPct: x.NetShares_Pct, streak: st
+                };
+            });
+            return true;
+        };
+        window._mfChipHtml = function (r, chip) {
+            const e = r && r._mf;
+            if (!e || (!e.buyers && !e.sellers)) return;
+            const cls = e.sig === 'Fresh entry' ? 'sg-star'
+                : e.sig === 'Accumulation' ? 'sg-good'
+                    : e.sig === 'Distribution' || e.sig === 'Complete exit' ? 'sg-bad' : 'sg-warn';
+            const st = e.streak >= 2 ? `\nTrend: net bought ${e.streak} months running`
+                : e.streak <= -2 ? `\nTrend: net sold ${-e.streak} months running` : '';
+            chip(cls, `<span class="sg-k">MF</span>${e.buyers ? `<span class="up">▲${e.buyers}</span>` : ''}${e.sellers ? `<span class="dn">▼${e.sellers}</span>` : ''}<b>${typeof _fmtCr === 'function' ? _fmtCr(e.net) : fmtCr(e.net)}</b>`,
+                `Mutual funds · ${mLong(e.month)} portfolios · active funds\n` +
+                `Net: ${fmtCr(e.net)} Cr  ·  all funds ${fmtCr(e.allNet)} Cr (shares ${e.prevHolders === 0 ? 'new' : fmtPct(e.shPct)})\n` +
+                `Buying: ${e.buyers} funds  ·  Selling: ${e.sellers}  ·  ${e.nw} new, ${e.ex} exited (all funds)\n` +
+                `Held by ${e.holders} funds (was ${e.prevHolders})  ·  ₹${fmtInt(e.hold)} Cr` + st +
+                `\nSignal: ${e.sig}`);
+        };
+
+        /* ── init / public actions ───────────────────────────── */
+        window._mfInit = async function (render) {
+            const ok = await loadSummary(false);
+            if (ok && window._mfApplySignals() && typeof refreshSigRows === 'function') refreshSigRows();
+            const cnt = document.getElementById('mf-count');
+            if (cnt) cnt.textContent = ok ? mLabel(S.months[S.months.length - 1]).split(' ')[0] : '—';
+            if (render !== false && window._sidebarTab === 'mf') renderAll();
+        };
+        window.mfRefresh = async function (btn) {
+            if (btn) btn.innerHTML = '⏳';
+            S.chgReady = null; S.fundsCache = {};
+            await loadSummary(true);
+            if (window._mfApplySignals() && typeof refreshSigRows === 'function') refreshSigRows();
+            renderAll();
+            if (btn) btn.innerHTML = '↻';
+        };
+        window.mfSetMode = function (m) {
+            S.mode = m; S.open = null; S.limit = 100;
+            ['overview', 'stocks', 'funds'].forEach(k => document.getElementById('mf-mode-' + k)?.classList.toggle('active', k === m));
+            renderAll();
+        };
+        window.mfSetMonth = function (m) { S.month = m; S.open = null; S.limit = 100; renderAll(); };
+        window.mfToggleActive = function () {
+            S.active = !S.active;
+            const b = document.getElementById('mf-active-btn');
+            if (b) { b.classList.toggle('on', S.active); b.setAttribute('aria-pressed', S.active ? 'true' : 'false'); }
+            renderAll();
+        };
+        let _qT = null;
+        window.mfOnSearch = function () { clearTimeout(_qT); _qT = setTimeout(() => { S.limit = 100; S.open = null; renderBody(); }, 180); };
+        window.mfSetSig = function (s) { S.sig = s; S.limit = 100; S.open = null; renderBody(); };
+        window.mfSort = function (c) { if (S.sort.col === c) S.sort.desc = !S.sort.desc; else S.sort = { col: c, desc: c !== 'ticker' }; renderBody(); };
+        window.mfFSort = function (c) { if (S.fsort.col === c) S.fsort.desc = !S.fsort.desc; else S.fsort = { col: c, desc: c !== 'scheme' }; renderBody(); };
+        window.mfMore = function () { S.limit += 100; renderBody(); };
+        window.mfToggleRow = function (key, kind) {
+            S.open = S.open === key ? null : key;
+            renderBody();   // re-renders and loads the opened row's detail
+        };
+        window._mfOnSelect = function () { if (window._sidebarTab === 'mf' && S.rows) renderBody(); };
+
+        /* ── rendering ───────────────────────────────────────── */
+        function renderAll() {
+            const body = document.getElementById('mf-body');
+            if (!body) return;
+            if (!S.rows) {
+                body.innerHTML = `<div class="mf-empty">${S.loading ? '🏦 Loading mutual fund data…' : '🏦 No mutual fund data yet. Run <code>python mf_portfolio.py</code> to create MF_Stock_Monthly.parquet.'}</div>`;
+                return;
+            }
+            const sel = document.getElementById('mf-month');
+            if (sel) {
+                sel.innerHTML = S.months.slice().reverse().map(m => `<option value="${m}"${m === S.month ? ' selected' : ''}>${mLong(m)}</option>`).join('');
+            }
+            const asof = document.getElementById('mf-asof');
+            if (asof) {
+                const n = S.meta && S.meta.schemes_compared_by_month ? S.meta.schemes_compared_by_month[S.month] : null;
+                asof.textContent = n ? `${fmtInt(n)} funds · ${mLabel(S.month)} vs ${mLabel(prevMonth(S.month))}` : mLong(S.month);
+            }
+            const srch = document.getElementById('mf-search');
+            if (srch) {
+                srch.style.display = S.mode === 'overview' ? 'none' : '';
+                srch.placeholder = S.mode === 'funds' ? '🔍 Fund or fund house…' : '🔍 Ticker or company…';
+            }
+            renderBody();
+        }
+        function prevMonth(m) { const i = S.months.indexOf(m); return i > 0 ? S.months[i - 1] : null; }
+
+        function monthRows(m) {
+            let rows = S.rows.filter(r => r.Month === m);
+            // Favourites / Holdings filter, like the other panes
+            if (window._fhState && window._fhState.active && window._fhTickers) {
+                const set = window._fhTickers[window._fhState.active];
+                if (set && set.size) {
+                    const s = new Set([...set].map(t => String(t).toUpperCase().replace(/\.NS$/, '')));
+                    rows = rows.filter(r => s.has(String(r.Ticker || '').toUpperCase()));
+                }
+            }
+            return rows;
+        }
+
+        function renderBody() {
+            const body = document.getElementById('mf-body');
+            if (!body || !S.rows) return;
+            const focus = focusHtml();
+            let main = '';
+            if (S.mode === 'overview') main = overviewHtml();
+            else if (S.mode === 'stocks') main = stocksHtml();
+            else main = '<div class="mf-empty" id="mf-funds-wrap">🏦 Loading fund-level data…</div>';
+            body.innerHTML = focus + main;
+            if (S.mode === 'overview') drawMonthCharts();
+            if (S.mode === 'funds') renderFunds();
+            const t = selTicker();
+            if (t) {
+                const r = S.byTicker[S.month] && S.byTicker[S.month][t];
+                if (r) drill('stock', r.FinCode, 'mf-focus-drill');
+            }
+            if (S.open) drill(S.mode === 'funds' ? 'scheme' : 'stock', S.open, 'mf-drill-' + clean(S.open));
+        }
+
+        /* KPI strip */
+        function kpiHtml(rows) {
+            const net = rows.reduce((s, r) => s + (netOf(r) || 0), 0);
+            const acc = rows.filter(r => sigOf(r) === 'Accumulation').length;
+            const dist = rows.filter(r => sigOf(r) === 'Distribution').length;
+            const fresh = rows.filter(r => sigOf(r) === 'Fresh entry').length;
+            const exits = rows.filter(r => sigOf(r) === 'Complete exit').length;
+            const funds = S.meta && S.meta.schemes_compared_by_month ? S.meta.schemes_compared_by_month[S.month] : null;
+            const chipK = (val, lbl, tip, mark) => `<div class="mf-kpi" ${tipEv(tip)}><div class="mf-kpi-val">${mark || ''}${val}</div><div class="mf-kpi-lbl">${lbl}</div></div>`;
+            return `<div class="mf-kpis">
+                ${chipK(fmtCr(net), 'Net ₹ Cr', `${fmtCr(net)} Cr net ${net >= 0 ? 'bought' : 'sold'} by ${S.active ? 'active funds' : 'all funds'} in ${mLong(S.month)}\n(change in shares × price, summed over all stocks)`, `<i class="mf-dot" style="background:${net >= 0 ? BUY : SELL}"></i>`)}
+                ${chipK(fmtInt(acc), 'Accum.', `${acc} stocks: net bought, and more funds buying than selling`, '<i class="mf-gl up">▲</i>')}
+                ${chipK(fmtInt(dist), 'Distrib.', `${dist} stocks: net sold, and more funds selling than buying`, '<i class="mf-gl dn">▼</i>')}
+                ${chipK(fmtInt(fresh), 'Fresh', `${fresh} stocks no fund held last month`, '<i class="mf-gl st">✦</i>')}
+                ${chipK(fmtInt(exits), 'Exits', `${exits} stocks every fund sold out of`, '<i class="mf-gl dn">✕</i>')}
+                ${funds ? chipK(fmtInt(funds), 'Funds', `${funds} funds had portfolios for both ${mLong(prevMonth(S.month))} and ${mLong(S.month)}`) : ''}
+            </div>`;
+        }
+
+        /* Monthly net flow: diverging columns, one per month, selected month emphasised */
+        function monthChartHtml() {
+            return `<div class="mf-card mf-mc-card">
+                <div class="mf-card-h"><span>Net flow by month <small>₹ Cr · ${S.active ? 'active funds' : 'all funds'}</small></span>
+                    <button class="mf-link" onclick="this.closest('.mf-card').classList.toggle('show-table')">▦ Table</button></div>
+                <div class="mf-mc"></div></div>`;
+        }
+        // draws into every .mf-mc at its real width (sidebar or fullscreen column)
+        function drawMonthCharts() {
+            document.querySelectorAll('#mf-body .mf-mc').forEach(el => { el.innerHTML = monthChartSvg(el.clientWidth); });
+        }
+        function monthChartSvg(width) {
+            const pts = S.months.map(m => {
+                const rows = monthRows(m).filter(indian);
+                return { m, net: rows.reduce((s, r) => s + (netOf(r) || 0), 0), acc: rows.filter(r => sigOf(r) === 'Accumulation').length, dist: rows.filter(r => sigOf(r) === 'Distribution').length };
+            });
+            const W = Math.max(220, Math.floor(width || 340)), H = 118, padT = 16, padB = 18, axisB = 16;
+            const maxV = Math.max(0, ...pts.map(p => p.net)), minV = Math.min(0, ...pts.map(p => p.net));
+            const span = (maxV - minV) || 1;
+            const y = v => padT + (maxV - v) / span * (H - padT - padB);
+            const band = W / pts.length, bw = Math.min(24, band * 0.5);
+            let g = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${GRID}" stroke-width="1"/>`;
+            pts.forEach((p, i) => {
+                const cx = band * i + band / 2, x = cx - bw / 2, y0 = y(0), y1 = y(p.net), up = p.net >= 0;
+                const h = Math.abs(y1 - y0), r = Math.min(4, h);
+                const path = h < 0.5 ? '' : up
+                    ? `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + bw - r} Q${x + bw},${y1} ${x + bw},${y1 + r} V${y0} Z`
+                    : `M${x},${y0} V${y1 - r} Q${x},${y1} ${x + r},${y1} H${x + bw - r} Q${x + bw},${y1} ${x + bw},${y1 - r} V${y0} Z`;
+                const sel = p.m === S.month;
+                const tip = `${fmtCr(p.net)} Cr net · ${mLong(p.m)}\n${p.acc} stocks accumulating · ${p.dist} distributing\nClick to view this month`;
+                g += `<g class="mf-col${sel ? ' sel' : ''}" onclick="mfSetMonth('${p.m}')" ${tipEv(tip)}>
+                    <rect x="${band * i}" y="0" width="${band}" height="${H}" fill="transparent"/>
+                    ${path ? `<path d="${path}" fill="${up ? BUY : SELL}" opacity="${sel ? 1 : 0.38}"/>` : ''}
+                    <text x="${cx}" y="${up ? y1 - 4 : y1 + 11}" class="mf-col-val${sel ? ' sel' : ''}" text-anchor="middle">${fmtCrK(p.net)}</text>
+                    <text x="${cx}" y="${H + axisB - 3}" class="mf-col-lbl${sel ? ' sel' : ''}" text-anchor="middle">${mLabel(p.m)}</text>
+                </g>`;
+            });
+            const table = `<table class="mf-mini-table"><thead><tr><th>Month</th><th>Net ₹ Cr</th><th>Accum.</th><th>Distrib.</th></tr></thead><tbody>${pts.slice().reverse().map(p => `<tr><td>${mLong(p.m)}</td><td>${fmtCr(p.net)}</td><td>${p.acc}</td><td>${p.dist}</td></tr>`).join('')}</tbody></table>`;
+            return `<svg class="mf-svg" width="${W}" height="${H + axisB}" viewBox="0 0 ${W} ${H + axisB}" role="img" aria-label="Net mutual fund flow by month">${g}</svg>
+                <div class="mf-table-view">${table}</div>`;
+        }
+
+        /* Ranked bars (one polarity) — name · bar · one number */
+        function rankHtml(title, rows, dir, scale) {
+            if (!rows.length) return '';
+            const items = rows.map(r => {
+                const v = netOf(r), w = Math.max(2, Math.abs(v) / scale * 100);
+                const st = streakOf(r.FinCode, S.month);
+                const tip = `${fmtCr(v)} Cr · ${r.Stock}\nBuying ${buyersOf(r)} funds (${r.New} new) · Selling ${sellersOf(r)} (${r.Exit} exited)\nHeld by ${r.Funds_Holding} funds (was ${r.Funds_Prev}) · shares ${shPct(r)}` +
+                    (Math.abs(st) >= 2 ? `\n${st > 0 ? 'Bought' : 'Sold'} ${Math.abs(st)} months running` : '') + `\nSignal: ${sigOf(r)}`;
+                return `<div class="mf-bar-row" ${tipEv(tip)}>
+                    <div class="mf-bar-name">${tickerLink(tk(r), tk(r) || r.Stock)}<small>${buyersOf(r)}<i class="up">▲</i> ${sellersOf(r)}<i class="dn">▼</i>${Math.abs(st) >= 2 ? ` · ${Math.abs(st)}M` : ''}</small></div>
+                    <div class="mf-bar-track"><div class="mf-bar ${dir > 0 ? 'pos' : 'neg-l'}" style="width:${w}%;background:${dir > 0 ? BUY : SELL}"></div></div>
+                    <div class="mf-bar-val">${fmtCr(v)}</div>
+                </div>`;
+            }).join('');
+            return `<div class="mf-card"><div class="mf-card-h"><span>${title}</span></div>${items}</div>`;
+        }
+
+        /* Diverging bars around a centre line (sectors, fund houses) */
+        function divergingHtml(title, sub, items, onclickFn) {
+            if (!items.length) return '';
+            const scale = Math.max(...items.map(x => Math.abs(x.v))) || 1;
+            const rows = items.map(x => {
+                const w = Math.max(1.5, Math.abs(x.v) / scale * 50);
+                const pos = x.v >= 0;
+                return `<div class="mf-dv-row${onclickFn ? ' clickable' : ''}" ${tipEv(x.tip)} ${onclickFn ? `onclick="${onclickFn(x)}"` : ''}>
+                    <div class="mf-dv-name" title="${esc(x.name)}">${esc(x.name)}</div>
+                    <div class="mf-dv-track"><div class="mf-dv-mid"></div>
+                        <div class="mf-bar ${pos ? 'pos' : 'neg-l'}" style="position:absolute;${pos ? 'left:50%' : 'right:50%'};width:${w}%;background:${pos ? BUY : SELL}"></div></div>
+                    <div class="mf-bar-val">${fmtCrK(x.v)}</div>
+                </div>`;
+            }).join('');
+            return `<div class="mf-card"><div class="mf-card-h"><span>${title} <small>${sub}</small></span></div>${rows}</div>`;
+        }
+
+        function chipsStrip(label, rows, fmt, tipFn) {
+            if (!rows.length) return '';
+            return `<div class="mf-strip"><div class="mf-strip-lbl">${label}</div><div class="mf-strip-items">${rows.map(r =>
+                `<div class="mf-chip" onclick="${tk(r) ? `searchStock('${jsq(tk(r))}')` : ''}" ${tipEv(tipFn(r))}><b>${esc(tk(r) || r.Stock)}</b><small>${fmt(r)}</small></div>`).join('')}</div></div>`;
+        }
+
+        function overviewHtml() {
+            const rows = monthRows(S.month);
+            if (!rows.length) return '<div class="mf-empty">No data for this month.</div>';
+            const listed = rows.filter(r => !isNaN(netOf(r)));
+            const india = listed.filter(indian);
+            const buys = india.filter(r => netOf(r) > 0).sort((a, b) => netOf(b) - netOf(a)).slice(0, 10);
+            const sells = india.filter(r => netOf(r) < 0).sort((a, b) => netOf(a) - netOf(b)).slice(0, 10);
+            const scale = Math.max(1, ...buys.concat(sells).map(r => Math.abs(netOf(r))));
+
+            // sectors via the terminal's own sector map (r._sec)
+            const secOf = {};
+            curData().forEach(d => { if (d._ticker && d._sec) secOf[String(d._ticker).toUpperCase()] = d._sec; });
+            const sec = {};
+            listed.forEach(r => {
+                const s = (r.Ticker && secOf[String(r.Ticker).toUpperCase()]) || (r.Listing === 'Foreign' ? 'Foreign stocks' : 'No sector (new listings etc.)');
+                const e = sec[s] || (sec[s] = { v: 0, n: 0, b: 0, s: 0, top: [] });
+                e.v += netOf(r) || 0; e.n++; if (netOf(r) > 0) e.b++; else if (netOf(r) < 0) e.s++;
+                e.top.push(r);
+            });
+            const secItems = Object.entries(sec).map(([name, e]) => {
+                const lead = e.top.slice().sort((a, b) => Math.abs(netOf(b)) - Math.abs(netOf(a))).slice(0, 3).map(r => `${tk(r) || r.Stock} ${fmtCr(netOf(r))}`).join(', ');
+                return { name, v: e.v, tip: `${fmtCr(e.v)} Cr · ${name}\n${e.n} stocks: ${e.b} net bought, ${e.s} net sold\nBiggest: ${lead}` };
+            }).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 12).sort((a, b) => b.v - a.v);
+
+            const streakUp = india.map(r => ({ r, s: streakOf(r.FinCode, S.month) })).filter(x => x.s >= 3)
+                .sort((a, b) => b.s - a.s || netOf(b.r) - netOf(a.r)).slice(0, 14).map(x => Object.assign({ _s: x.s }, x.r));
+            const fresh = india.filter(r => sigOf(r) === 'Fresh entry').sort((a, b) => netOf(b) - netOf(a)).slice(0, 14);
+            const exits = india.filter(r => sigOf(r) === 'Complete exit').sort((a, b) => netOf(a) - netOf(b)).slice(0, 14);
+            const nMonths = S.months.indexOf(S.month) + 1;
+
+            return kpiHtml(rows.filter(indian)) +
+                (nMonths >= 3 ? chipsStrip('🔁 Bought 3M+', streakUp, r => `${r._s}M · ${fmtCrK(netOf(r))}`, r => `${r.Stock}\nNet bought ${r._s} months running\nThis month ${fmtCr(netOf(r))} Cr · ${buyersOf(r)} buying / ${sellersOf(r)} selling`) : '') +
+                chipsStrip('✦ Fresh entry', fresh, r => plural(r.New, 'fund'), r => `${r.Stock}\nNo fund held it last month\nNow ${r.Funds_Holding} funds · ${fmtCr(netOf(r))} Cr`) +
+                chipsStrip('✕ Full exit', exits, r => plural(r.Exit, 'fund'), r => `${r.Stock}\nEvery fund sold out\n${sellersOf(r)} funds exited · ${fmtCr(netOf(r))} Cr`) +
+                `<div class="mf-grid">` +
+                monthChartHtml() +
+                rankHtml('Top net buys <small>₹ Cr</small>', buys, 1, scale) +
+                rankHtml('Top net sells <small>₹ Cr</small>', sells, -1, scale) +
+                divergingHtml('Sector flows', '₹ Cr · net', secItems) +
+                `</div>` +
+                `<div class="mf-note">Shares each fund reported vs the month before (AMC monthly portfolios via RupeeVest). ₹ value = change in shares × month-end price. Splits/bonuses adjusted. Lists show stocks listed in India; foreign holdings are one row in Sector flows.${S.active ? ' Active funds only: index funds, ETFs and hedged funds (arbitrage, long-short, equity savings) excluded.' : ' Includes index funds, ETFs and hedged funds (arbitrage, long-short, equity savings) — use “Active funds only” for directional buying.'}</div>`;
+        }
+
+        function stocksHtml() {
+            let rows = monthRows(S.month).filter(indian);
+            const q = (document.getElementById('mf-search')?.value || '').trim().toLowerCase();
+            if (q) {
+                const groups = q.split('|').map(g => g.trim().split(/\s+/).filter(Boolean)).filter(g => g.length);
+                rows = rows.filter(r => { const hay = (String(r.Ticker || '') + ' ' + String(r.Stock || '')).toLowerCase(); return groups.some(t => t.every(w => hay.includes(w))); });
+            }
+            if (S.sig !== 'all') rows = rows.filter(r => sigOf(r) === S.sig);
+            const key = {
+                ticker: r => String(r.Ticker || r.Stock || ''), net: r => netOf(r), funds: r => buyersOf(r) - sellersOf(r),
+                holders: r => r.Funds_Holding, sh: r => r.NetShares_Pct, streak: r => streakOf(r.FinCode, S.month), hold: r => r.HoldValue_Cr
+            }[S.sort.col] || (r => netOf(r));
+            rows.sort((a, b) => {
+                const va = key(a), vb = key(b);
+                if (typeof va === 'string') return S.sort.desc ? vb.localeCompare(va) : va.localeCompare(vb);
+                const x = isNaN(va) ? -Infinity : va, y = isNaN(vb) ? -Infinity : vb;
+                return S.sort.desc ? y - x : x - y;
+            });
+            const sigs = [['all', 'All'], ['Accumulation', '▲ Accum.'], ['Distribution', '▼ Distrib.'], ['Fresh entry', '✦ Fresh'], ['Complete exit', '✕ Exit'], ['Mixed', 'Mixed']];
+            const all = monthRows(S.month).filter(indian);
+            const counts = {}; all.forEach(r => { counts[sigOf(r)] = (counts[sigOf(r)] || 0) + 1; });
+            const seg = `<div class="mf-seg">${sigs.map(([k, l]) => `<button class="${S.sig === k ? 'on' : ''}" onclick="mfSetSig('${k}')">${l}<small>${k === 'all' ? all.length : (counts[k] || 0)}</small></button>`).join('')}</div>`;
+            const scale = Math.max(1, ...rows.slice(0, 300).map(r => Math.abs(netOf(r) || 0)));
+            const arrow = c => S.sort.col === c ? (S.sort.desc ? ' ↓' : ' ↑') : '';
+            const lim = Math.min(rows.length, S.limit);
+            let html = '';
+            for (let i = 0; i < lim; i++) {
+                const r = rows[i], v = netOf(r), st = streakOf(r.FinCode, S.month), open = S.open === r.FinCode;
+                const w = Math.max(1, Math.abs(v || 0) / scale * 100);
+                const dh = r.Funds_Holding - r.Funds_Prev;
+                html += `<tr class="mf-row${open ? ' open' : ''}" onclick="mfToggleRow('${jsq(r.FinCode)}','stock')">
+                    <td>${tickerLink(tk(r), tk(r) || '—')}<div class="mf-sub" title="${esc(r.Stock)}">${esc(r.Stock)}</div></td>
+                    <td class="r"><b>${fmtCr(v)}</b><div class="mf-mini"><i style="width:${w}%;background:${v >= 0 ? BUY : SELL};${v >= 0 ? 'left:0' : 'right:0'}"></i></div></td>
+                    <td class="r">${buyersOf(r)}<i class="up">▲</i> ${sellersOf(r)}<i class="dn">▼</i></td>
+                    <td class="r">${r.Funds_Holding}<div class="mf-sub">${dh ? (dh > 0 ? '+' : '−') + Math.abs(dh) : '='}</div></td>
+                    <td class="r">${shPct(r)}</td>
+                    <td class="r">${Math.abs(st) >= 2 ? `${Math.abs(st)}M<i class="${st > 0 ? 'up' : 'dn'}">${st > 0 ? '▲' : '▼'}</i>` : '—'}</td>
+                </tr>`;
+                if (open) html += `<tr class="mf-drill-tr"><td colspan="6"><div id="mf-drill-${clean(r.FinCode)}" class="mf-drill">Loading funds…</div></td></tr>`;
+            }
+            if (!rows.length) html = `<tr><td colspan="6" class="deal-empty">No stocks match</td></tr>`;
+            return seg + `<div class="mf-table-wrap"><table class="mf-table">
+                <colgroup><col style="width:31%"><col style="width:21%"><col style="width:16%"><col style="width:12%"><col style="width:10%"><col style="width:10%"></colgroup>
+                <thead><tr>
+                    <th onclick="mfSort('ticker')">Stock${arrow('ticker')}</th>
+                    <th class="r" onclick="mfSort('net')" title="Net ₹ Cr bought (+) or sold (−)">Net ₹Cr${arrow('net')}</th>
+                    <th class="r" onclick="mfSort('funds')" title="Funds buying ▲ / selling ▼ (incl. new entries / exits)">Funds${arrow('funds')}</th>
+                    <th class="r" onclick="mfSort('holders')" title="Funds holding now (change vs last month)">Held${arrow('holders')}</th>
+                    <th class="r" onclick="mfSort('sh')" title="Change in total shares held by funds">Shr%${arrow('sh')}</th>
+                    <th class="r" onclick="mfSort('streak')" title="Months in a row net bought ▲ / sold ▼">Run${arrow('streak')}</th>
+                </tr></thead><tbody>${html}</tbody></table>
+                ${rows.length > lim ? `<div class="deal-load-more-wrap" style="display:block"><button class="deal-load-more-btn" onclick="mfMore()">Load next 100 (${fmtInt(rows.length - lim)} more)</button></div>` : ''}
+            </div>`;
+        }
+
+        /* Selected stock card → its MF history + fund list */
+        function focusHtml() {
+            const t = selTicker();
+            if (!t) return '';
+            const hist = S.months.map(m => ({ m, r: S.byTicker[m] && S.byTicker[m][t] })).filter(x => x.r);
+            if (!hist.length) return `<div class="mf-focus"><div class="mf-card-h"><span>📌 ${esc(t)}</span></div><div class="mf-sub" style="padding:4px 2px">No mutual fund reported holding ${esc(t)} in these months.</div></div>`;
+            const cur = S.byTicker[S.month] && S.byTicker[S.month][t];
+            const maxA = Math.max(1, ...hist.map(x => Math.abs(netOf(x.r))));
+            const bars = hist.map(x => {
+                const v = netOf(x.r), h = Math.max(2, Math.abs(v) / maxA * 26);
+                return `<div class="mf-fh-col${x.m === S.month ? ' sel' : ''}" onclick="mfSetMonth('${x.m}')" ${tipEv(`${fmtCr(v)} Cr · ${mLong(x.m)}\n${buyersOf(x.r)} buying / ${sellersOf(x.r)} selling · held by ${x.r.Funds_Holding}\n${sigOf(x.r)}`)}>
+                    <div class="mf-fh-up">${v > 0 ? `<i style="height:${h}px;background:${BUY}"></i>` : ''}</div>
+                    <div class="mf-fh-dn">${v < 0 ? `<i style="height:${h}px;background:${SELL}"></i>` : ''}</div>
+                    <span>${mLabel(x.m).split(' ')[0]}</span></div>`;
+            }).join('');
+            return `<div class="mf-focus">
+                <div class="mf-card-h"><span>📌 ${esc(t)} <small>${esc(hist[hist.length - 1].r.Stock)}</small></span>${cur ? `<span class="mf-sig mf-sig-${clean(sigOf(cur))}">${esc(sigOf(cur))}</span>` : ''}</div>
+                <div class="mf-focus-row">
+                    <div class="mf-fh">${bars}</div>
+                    ${cur ? `<div class="mf-focus-kpis">
+                        <div><b>${fmtCr(netOf(cur))}</b><span>Net ₹Cr</span></div>
+                        <div><b>${buyersOf(cur)}<i class="up">▲</i> ${sellersOf(cur)}<i class="dn">▼</i></b><span>Funds</span></div>
+                        <div><b>${cur.Funds_Holding}</b><span>Held by</span></div>
+                        <div><b>${shPct(cur)}</b><span>Shares</span></div>
+                    </div>` : `<div class="mf-sub">Not held in ${mLong(S.month)}</div>`}
+                </div>
+                ${cur ? '<div id="mf-focus-drill" class="mf-drill">Loading funds…</div>' : ''}
+            </div>`;
+        }
+
+        /* Fund-level detail (DuckDB over MF_BuySell.parquet) */
+        async function drill(kind, key, elId) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            try {
+                await loadChanges();
+                const m = clean(S.month), k = clean(key);
+                const act = S.active ? ACTIVE_SQL : '';
+                const where = kind === 'stock' ? `FinCode = '${k}'` : `SchemeCode = '${k}'`;
+                const rows = await sql(`SELECT Scheme, FundHouse, Classification, IsPassive, COALESCE(IsHedged, false) AS IsHedged, Ticker, Stock, Action, PrevShares, Shares, ChangePct, ChangeValue_Cr, Value_Cr, Weight_Pct
+                    FROM '${F_CHG}' WHERE Month = '${m}' AND ${where}${act} ORDER BY ChangeValue_Cr DESC`);
+                const live = document.getElementById(elId);
+                if (!live) return;
+                if (!rows.length) { live.innerHTML = '<div class="mf-sub">No fund-level rows.</div>'; return; }
+                const moved = rows.filter(r => r.Action !== 'Hold');
+                const hold = rows.length - moved.length;
+                const buy = moved.filter(r => r.ChangeValue_Cr > 0 || r.Action === 'New' || r.Action === 'Buy');
+                const sell = moved.filter(r => !buy.includes(r)).reverse();
+                const name = r => kind === 'stock' ? r.Scheme : (r.Ticker || r.Stock);
+                const sub = r => kind === 'stock' ? (r.FundHouse || '') + (r.IsPassive ? ' · index/ETF' : r.IsHedged ? ' · hedged' : '') : (r.Stock || '');
+                const actLbl = { New: '✦ New', Buy: '▲ Buy', Sell: '▼ Sell', Exit: '✕ Exit' };
+                const line = r => {
+                    const tipT = `${fmtCr(num(r.ChangeValue_Cr))} Cr · ${r.Action}\n${name(r)}\nShares ${fmtInt(num(r.PrevShares))} → ${fmtInt(num(r.Shares))} (${r.Action === 'New' ? 'new' : fmtPct(num(r.ChangePct))})\nWeight in fund ${num(r.Weight_Pct).toFixed(2)}% · ₹${fmtInt(num(r.Value_Cr))} Cr`;
+                    const label = kind === 'stock' ? esc(name(r)) : tickerLink(r.Ticker, r.Ticker || r.Stock);
+                    return `<div class="mf-dr" ${tipEv(tipT)}>
+                        <span class="mf-dr-act mf-a-${r.Action}">${actLbl[r.Action] || r.Action}</span>
+                        <span class="mf-dr-name"><span title="${esc(name(r))}">${label}</span><small>${esc(sub(r))}</small></span>
+                        <span class="mf-dr-pct">${r.Action === 'New' ? 'new' : r.Action === 'Exit' ? 'all' : fmtPct(num(r.ChangePct))}</span>
+                        <span class="mf-dr-val">${fmtCr(num(r.ChangeValue_Cr))}</span></div>`;
+                };
+                const N = 12;
+                const block = (title, list) => list.length ? `<div><div class="mf-dr-h">${title} <small>${list.length}</small></div>${list.slice(0, N).map(line).join('')}${list.length > N ? `<div class="mf-sub mf-more">+${list.length - N} more · smaller amounts</div>` : ''}</div>` : '';
+                live.innerHTML = `<div class="mf-dr-grid">${block('Bought', buy)}${block('Sold', sell)}</div>` +
+                    `<div class="mf-sub mf-more">${hold} ${kind === 'stock' ? 'funds' : 'stocks'} unchanged${S.active ? ' · index funds, ETFs &amp; hedged funds hidden' : ''}</div>`;
+            } catch (e) {
+                const live = document.getElementById(elId);
+                if (live) live.innerHTML = `<div class="mf-sub">Could not load ${F_CHG}: ${esc(e.message)}</div>`;
+            }
+        }
+
+        /* Funds mode: fund houses (diverging) + scheme table */
+        async function renderFunds() {
+            const wrap = document.getElementById('mf-funds-wrap');
+            if (!wrap) return;
+            try {
+                await loadChanges();
+                const m = clean(S.month), act = S.active ? ACTIVE_SQL : '';
+                const ck = m + '|' + S.active;
+                if (!S.fundsCache[ck]) S.fundsCache[ck] = await (async () => {
+                const amc = await sql(`SELECT FundHouse, SUM(ChangeValue_Cr) AS net, SUM(ABS(ChangeValue_Cr)) AS gross, COUNT(DISTINCT SchemeCode) AS schemes
+                    FROM '${F_CHG}' WHERE Month = '${m}'${act} GROUP BY FundHouse ORDER BY net DESC`);
+                const sch = await sql(`SELECT SchemeCode, any_value(Scheme) AS Scheme, any_value(FundHouse) AS FundHouse, any_value(Classification) AS Cls, bool_or(IsPassive) AS Passive,
+                        SUM(CASE WHEN Action IN ('New','Buy') THEN 1 ELSE 0 END) AS buys, SUM(CASE WHEN Action IN ('Sell','Exit') THEN 1 ELSE 0 END) AS sells,
+                        SUM(CASE WHEN Action = 'New' THEN 1 ELSE 0 END) AS news, SUM(CASE WHEN Action = 'Exit' THEN 1 ELSE 0 END) AS exits,
+                        SUM(ChangeValue_Cr) AS net, SUM(ABS(ChangeValue_Cr)) AS gross, SUM(Value_Cr) AS eq
+                    FROM '${F_CHG}' WHERE Month = '${m}'${act} GROUP BY SchemeCode`);
+                return { amc, sch };
+                })();
+                const { amc, sch } = S.fundsCache[ck];
+                const live = document.getElementById('mf-funds-wrap');
+                if (!live) return;
+                const amcItems = amc.filter(a => a.FundHouse).map(a => ({
+                    name: String(a.FundHouse).replace(/ Mutual Fund$/i, ''), v: num(a.net),
+                    tip: `${fmtCr(num(a.net))} Cr net · ${a.FundHouse}\n${a.schemes} funds · ₹${fmtInt(num(a.gross))} Cr traded (bought + sold)`
+                })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 15).sort((a, b) => b.v - a.v);
+
+                const q = (document.getElementById('mf-search')?.value || '').trim().toLowerCase();
+                let list = sch.map(s => Object.assign({}, s, { net: num(s.net), gross: num(s.gross), eq: num(s.eq), turn: num(s.eq) > 0 ? num(s.gross) / num(s.eq) * 100 : NaN }));
+                if (q) list = list.filter(s => (String(s.Scheme) + ' ' + String(s.FundHouse) + ' ' + String(s.Cls)).toLowerCase().includes(q));
+                const key = { scheme: s => String(s.Scheme), net: s => s.net, gross: s => s.gross, turn: s => s.turn, moves: s => s.buys + s.sells }[S.fsort.col] || (s => s.gross);
+                list.sort((a, b) => { const va = key(a), vb = key(b); if (typeof va === 'string') return S.fsort.desc ? vb.localeCompare(va) : va.localeCompare(vb); return S.fsort.desc ? (vb || 0) - (va || 0) : (va || 0) - (vb || 0); });
+                const arrow = c => S.fsort.col === c ? (S.fsort.desc ? ' ↓' : ' ↑') : '';
+                const lim = Math.min(list.length, S.limit);
+                let rows = '';
+                for (let i = 0; i < lim; i++) {
+                    const s = list[i], open = S.open === s.SchemeCode;
+                    rows += `<tr class="mf-row${open ? ' open' : ''}" onclick="mfToggleRow('${jsq(s.SchemeCode)}','scheme')">
+                        <td><div class="mf-fund" title="${esc(s.Scheme)}">${esc(s.Scheme)}</div><div class="mf-sub">${esc(String(s.FundHouse || '').replace(/ Mutual Fund$/i, ''))} · ${esc(String(s.Cls || '').replace(/^.*?: /, ''))}</div></td>
+                        <td class="r"><b>${fmtCr(s.net)}</b></td>
+                        <td class="r">${s.buys}<i class="up">▲</i> ${s.sells}<i class="dn">▼</i><div class="mf-sub">${s.news ? s.news + ' new' : ''}${s.news && s.exits ? ' · ' : ''}${s.exits ? s.exits + ' exit' : ''}</div></td>
+                        <td class="r">${fmtInt(s.gross)}</td>
+                        <td class="r" title="Bought + sold as % of the fund's equity holdings">${isNaN(s.turn) ? '—' : s.turn.toFixed(1) + '%'}</td>
+                    </tr>`;
+                    if (open) rows += `<tr class="mf-drill-tr"><td colspan="5"><div id="mf-drill-${clean(s.SchemeCode)}" class="mf-drill">Loading stocks…</div></td></tr>`;
+                }
+                if (!list.length) rows = '<tr><td colspan="5" class="deal-empty">No funds match</td></tr>';
+                live.className = '';
+                live.innerHTML = `<div class="mf-grid">${divergingHtml('Fund houses', `₹ Cr · net · top 15 of ${amcItems.length ? amc.length : 0}`, amcItems)}</div>
+                    <div class="mf-table-wrap"><table class="mf-table">
+                    <colgroup><col style="width:42%"><col style="width:16%"><col style="width:16%"><col style="width:13%"><col style="width:13%"></colgroup>
+                    <thead><tr>
+                        <th onclick="mfFSort('scheme')">Fund${arrow('scheme')}</th>
+                        <th class="r" onclick="mfFSort('net')" title="Net ₹ Cr bought (+) or sold (−)">Net ₹Cr${arrow('net')}</th>
+                        <th class="r" onclick="mfFSort('moves')" title="Stocks bought ▲ / sold ▼">Moves${arrow('moves')}</th>
+                        <th class="r" onclick="mfFSort('gross')" title="₹ Cr bought + sold">Traded${arrow('gross')}</th>
+                        <th class="r" onclick="mfFSort('turn')" title="Traded as % of equity holdings — monthly churn">Churn${arrow('turn')}</th>
+                    </tr></thead><tbody>${rows}</tbody></table>
+                    ${list.length > lim ? `<div class="deal-load-more-wrap" style="display:block"><button class="deal-load-more-btn" onclick="mfMore()">Load next 100 (${fmtInt(list.length - lim)} more)</button></div>` : ''}</div>`;
+                if (S.open) drill('scheme', S.open, 'mf-drill-' + clean(S.open));
+            } catch (e) {
+                const live = document.getElementById('mf-funds-wrap');
+                if (live) live.innerHTML = `Could not load ${F_CHG}: ${esc(e.message)}`;
+            }
+        }
+
+        // keep the month chart sized to the pane (sidebar ↔ fullscreen)
+        let _roT = null, _lastW = 0;
+        function watchSize() {
+            const b = document.getElementById('mf-body');
+            if (!b || typeof ResizeObserver !== 'function') return;
+            new ResizeObserver(() => {
+                const w = b.clientWidth;
+                if (Math.abs(w - _lastW) < 8) return;
+                _lastW = w;
+                clearTimeout(_roT);
+                _roT = setTimeout(() => { if (window._sidebarTab === 'mf' && S.mode === 'overview' && S.rows) drawMonthCharts(); }, 120);
+            }).observe(b);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchSize); else watchSize();
     })();
     </script>
 </body>
