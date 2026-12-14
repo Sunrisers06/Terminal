@@ -1,0 +1,18 @@
+{
+ "updated_ist": "2026-12-14 07:43",
+ "source": "rupeevest.com Mutual Fund Portfolio Tracker",
+ "schemes_by_month": {
+  "2026-06": 1,
+  "2026-07": 4,
+  "2026-08": 1370,
+  "2026-09": 1406,
+  "2026-10": 1408,
+  "2026-11": 1436
+ },
+ "schemes_compared_by_month": {
+  "2026-09": 1370,
+  "2026-10": 1390,
+  "2026-11": 1407
+ },
+ "note": "Latest month fills in as AMCs publish (by ~10th-15th)."
+}
