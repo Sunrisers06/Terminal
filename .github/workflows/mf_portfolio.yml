@@ -1,0 +1,75 @@
+name: MF portfolio
+
+# Runs "python mf_portfolio.py" every day: downloads mutual fund monthly
+# holdings from RupeeVest and rebuilds what funds bought / sold.
+# A scheme is downloaded only until its new month appears (AMCs publish by
+# the ~10th, RupeeVest a few days later), so most daily runs fetch little
+# and commit nothing. A full download (first run / --force) takes ~30 min.
+#
+# Outputs committed:
+#   MF_Holdings.parquet       Month x Scheme x Stock (shares, % AUM, value)
+#   MF_BuySell.parquet        Month x Scheme x Stock (New/Buy/Sell/Exit/Hold)
+#   MF_Stock_Monthly.parquet  Month x Stock (funds buying/selling, net Rs cr)
+#   MF_state.json  MF_name_map.json  MF_meta.json  MF_review.csv
+#
+# Ticker check: stocks that may need a manual ticker fix are written to
+# MF_review.csv and shown in the run summary; new ones raise a warning.
+
+on:
+  schedule:
+    - cron: '23 3 * * *'          # 03:23 UTC = 08:53 IST, every day
+    - cron: '41 13 * * *'         # 13:41 UTC = 19:11 IST (backup)
+  workflow_dispatch:              # "Run workflow" button in the Actions tab
+    inputs:
+      force:
+        description: 'Re-download every scheme (--force)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mf-portfolio
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install packages
+        run: pip install pandas pyarrow requests rapidfuzz
+
+      - name: Run mf_portfolio.py
+        run: python mf_portfolio.py all ${{ inputs.force && '--force' || '' }}
+
+      - name: Commit and push
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          for f in MF_Holdings.parquet MF_BuySell.parquet MF_Stock_Monthly.parquet \
+                   MF_state.json MF_name_map.json MF_meta.json MF_review.csv; do
+            [ -f "$f" ] && git add "$f"
+          done
+          if git diff --cached --quiet; then
+            echo "No changes to push."
+            exit 0
+          fi
+          git commit -m "MF portfolio update — $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then echo "Pushed."; exit 0; fi
+            echo "Push rejected (main moved); rebasing and retrying…"
+            git fetch --depth 50 origin main
+            git rebase origin/main
+            sleep 10
+          done
+          echo "Could not push after 5 attempts." && exit 1
