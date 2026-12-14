@@ -17,8 +17,8 @@ name: MF portfolio
 
 on:
   schedule:
-    - cron: '23 3 * * *'          # 03:23 UTC = 08:53 IST, every day
-    - cron: '41 13 * * *'         # 13:41 UTC = 19:11 IST (backup)
+    - cron: '53 17 * * *'         # 17:53 UTC = 23:23 IST, every night
+    - cron: '37 21 * * *'         # 21:37 UTC = 03:07 IST (backup)
   workflow_dispatch:              # "Run workflow" button in the Actions tab
     inputs:
       force:
