@@ -8740,6 +8740,19 @@
         .mf-drill { font-size: 9.5px; color: var(--text2); }
         .mf-focus .mf-drill { margin-top: 8px; }
         .mf-dr-grid { display: grid; grid-template-columns: 1fr; gap: 2px; }
+        .mf-hrow { cursor: pointer; }
+        .mf-hrow-t .mf-fund { font-weight: 700; }
+        .mf-hcar { display: inline-block; width: 12px; color: var(--text2); }
+        .mf-hrow-t.open { background: rgba(45, 212, 191, 0.07); }
+        .mf-hsub-tr td:first-child { padding-left: 22px; box-shadow: inset 2px 0 0 rgba(45, 212, 191, 0.35); }
+        .mf-hrow .mf-dr-act { font-size: 10px; text-align: center; color: var(--text2); }
+        .mf-hrow .mf-dr-name > span { font-weight: 600; }
+        .mf-hrow.up .mf-dr-val { color: #10b981; }
+        .mf-hrow.dn .mf-dr-val { color: #ef4444; }
+        .mf-hrow.open { background: rgba(45, 212, 191, 0.07); }
+        .mf-hsub { margin: 0 0 4px 10px; padding-left: 4px; border-left: 2px solid rgba(45, 212, 191, 0.35); }
+        .mf-hsub[hidden] { display: none; }
+        .mf-hsub .mf-dr-name small { display: none; }
         .mf-dr-h { font-size: 9px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 2px; }
         .mf-dr-h small { color: var(--text3); font-weight: 600; }
         .mf-dr { display: grid; grid-template-columns: 46px 1fr 40px 36px 54px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; outline: none; }
@@ -9276,6 +9289,8 @@
                         <select id="mf-month" class="fi mf-select" onchange="mfSetMonth(this.value)" title="Portfolio month"></select>
                         <button class="mf-toggle on" id="mf-active-btn" onclick="mfToggleActive()" aria-pressed="true"
                             title="Directional funds only: hides index funds &amp; ETFs (buying just follows inflows) and hedged funds — arbitrage, long-short, equity savings (stock positions offset by futures)">Active funds only</button>
+                        <button class="mf-toggle" id="mf-group-btn" onclick="mfToggleGroup()" aria-pressed="false"
+                            title="Σ House: in a stock's fund list, one row per fund house (funds buying ▲ / selling ▼, net ₹ Cr). Click a house to list all its transactions.">Σ House</button>
                         <input class="pane-search" id="mf-search" placeholder="🔍 Ticker or company…" oninput="mfOnSearch()">
                     </div>
                     <div class="mf-body" id="mf-body">
@@ -56612,6 +56627,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             byTicker: {},          // month -> ticker -> row
             byFin: {},             // month -> fincode -> row
             fundsCache: {},        // month|active -> {amc, sch} (DuckDB results)
+            openHouses: new Set(), // Σ House (Funds mode): houses opened
+            group: (function () { try { return localStorage.getItem('mf_group_house') === '1'; } catch (e) { return false; } })(),   // Σ House
         };
         window._mfState = S;
 
@@ -56793,6 +56810,31 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const b = document.getElementById('mf-active-btn');
             if (b) { b.classList.toggle('on', S.active); b.setAttribute('aria-pressed', S.active ? 'true' : 'false'); }
             renderAll();
+        };
+        window.mfToggleGroup = function () {
+            S.group = !S.group;
+            try { localStorage.setItem('mf_group_house', S.group ? '1' : '0'); } catch (e) { }
+            syncGroupBtn();
+            renderBody();
+        };
+        function syncGroupBtn() {
+            const b = document.getElementById('mf-group-btn');
+            if (b) { b.classList.toggle('on', S.group); b.setAttribute('aria-pressed', S.group ? 'true' : 'false'); }
+        }
+        syncGroupBtn();
+        // Σ House (Funds mode): open / close a house's schemes
+        window.mfToggleHouseRow = function (h) {
+            if (S.openHouses.has(h)) S.openHouses.delete(h); else S.openHouses.add(h);
+            renderBody();
+        };
+        // Σ House: open / close one house's transactions
+        window.mfToggleHouse = function (el) {
+            const sub = el && el.nextElementSibling;
+            if (!sub || !sub.classList.contains('mf-hsub')) return;
+            sub.hidden = !sub.hidden;
+            el.classList.toggle('open', !sub.hidden);
+            const a = el.querySelector('.mf-dr-act');
+            if (a) a.textContent = sub.hidden ? '▸' : '▾';
         };
         let _qT = null;
         window.mfOnSearch = function () { clearTimeout(_qT); _qT = setTimeout(() => { S.limit = 100; S.open = null; renderBody(); }, 180); };
@@ -57162,7 +57204,30 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 };
                 const N = 12;
                 const block = (title, list) => list.length ? `<div><div class="mf-dr-h">${title} <small>${list.length}</small></div>${list.slice(0, N).map(line).join('')}${list.length > N ? `<div class="mf-sub mf-more">+${list.length - N} more · smaller amounts</div>` : ''}</div>` : '';
-                live.innerHTML = `<div class="mf-dr-grid">${block('Bought', buy)}${block('Sold', sell)}</div>` +
+                let lists = block('Bought', buy) + block('Sold', sell);
+                if (S.group && kind === 'stock') {
+                    // Σ House: one row per fund house; click it for that house's transactions
+                    const by = {};
+                    moved.forEach(r => { const h = r.FundHouse || '—'; (by[h] || (by[h] = [])).push(r); });
+                    const hs = Object.keys(by).map(h => {
+                        const list = by[h], b = list.filter(r => r.Action === 'New' || r.Action === 'Buy').length;
+                        return { h, list, b, x: list.length - b, net: list.reduce((t, r) => t + (num(r.ChangeValue_Cr) || 0), 0) };
+                    });
+                    const hline = x => {
+                        const tipT = `${x.h}\n${x.b} fund${x.b === 1 ? '' : 's'} buying · ${x.x} selling\nNet ${fmtCr(x.net)} Cr\nClick to show / hide its transactions`;
+                        const cnt = (x.b ? x.b + '▲' : '') + (x.b && x.x ? ' ' : '') + (x.x ? x.x + '▼' : '');
+                        return `<div class="mf-dr mf-hrow ${x.net >= 0 ? 'up' : 'dn'}" ${tipEv(tipT)} onclick="mfToggleHouse(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();mfToggleHouse(this)}">
+                            <span class="mf-dr-act">▸</span>
+                            <span class="mf-dr-name"><span title="${esc(x.h)}">${esc(String(x.h).replace(/ Mutual Fund$/i, ''))}</span><small>${cnt} · ${x.list.length} fund${x.list.length === 1 ? '' : 's'}</small></span>
+                            <span></span><span></span>
+                            <span class="mf-dr-val">${fmtCr(x.net)}</span></div>
+                            <div class="mf-hsub" hidden>${x.list.map(line).join('')}</div>`;
+                    };
+                    const hblock = (title, list) => list.length ? `<div><div class="mf-dr-h">${title} <small>${list.length} house${list.length === 1 ? '' : 's'}</small></div>${list.map(hline).join('')}</div>` : '';
+                    lists = hblock('Net bought', hs.filter(x => x.net >= 0).sort((a, b) => b.net - a.net)) +
+                        hblock('Net sold', hs.filter(x => x.net < 0).sort((a, b) => a.net - b.net));
+                }
+                live.innerHTML = `<div class="mf-dr-grid">${lists}</div>` +
                     `<div class="mf-sub mf-more">${hold} ${kind === 'stock' ? 'funds' : 'stocks'} unchanged${S.active ? ' · index funds, ETFs &amp; hedged funds hidden' : ''}</div>`;
             } catch (e) {
                 const live = document.getElementById(elId);
@@ -57182,8 +57247,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const amc = await sql(`SELECT FundHouse, SUM(ChangeValue_Cr) AS net, SUM(ABS(ChangeValue_Cr)) AS gross, COUNT(DISTINCT SchemeCode) AS schemes
                     FROM '${F_CHG}' WHERE Month = '${m}'${act} GROUP BY FundHouse ORDER BY net DESC`);
                 const sch = await sql(`SELECT SchemeCode, any_value(Scheme) AS Scheme, any_value(FundHouse) AS FundHouse, any_value(Classification) AS Cls, bool_or(IsPassive) AS Passive,
-                        SUM(CASE WHEN Action IN ('New','Buy') THEN 1 ELSE 0 END) AS buys, SUM(CASE WHEN Action IN ('Sell','Exit') THEN 1 ELSE 0 END) AS sells,
-                        SUM(CASE WHEN Action = 'New' THEN 1 ELSE 0 END) AS news, SUM(CASE WHEN Action = 'Exit' THEN 1 ELSE 0 END) AS exits,
+                        SUM(CASE WHEN Action IN ('New','Buy') THEN 1 ELSE 0 END)::INTEGER AS buys, SUM(CASE WHEN Action IN ('Sell','Exit') THEN 1 ELSE 0 END)::INTEGER AS sells,
+                        SUM(CASE WHEN Action = 'New' THEN 1 ELSE 0 END)::INTEGER AS news, SUM(CASE WHEN Action = 'Exit' THEN 1 ELSE 0 END)::INTEGER AS exits,
                         SUM(ChangeValue_Cr) AS net, SUM(ABS(ChangeValue_Cr)) AS gross, SUM(Value_Cr) AS eq
                     FROM '${F_CHG}' WHERE Month = '${m}'${act} GROUP BY SchemeCode`);
                 return { amc, sch };
@@ -57204,16 +57269,44 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const arrow = c => S.fsort.col === c ? (S.fsort.desc ? ' ↓' : ' ↑') : '';
                 const lim = Math.min(list.length, S.limit);
                 let rows = '';
-                for (let i = 0; i < lim; i++) {
-                    const s = list[i], open = S.open === s.SchemeCode;
-                    rows += `<tr class="mf-row${open ? ' open' : ''}" onclick="mfToggleRow('${jsq(s.SchemeCode)}','scheme')">
+                const schemeRow = function (s, inHouse) {
+                    const open = S.open === s.SchemeCode;
+                    let h = `<tr class="mf-row${open ? ' open' : ''}${inHouse ? ' mf-hsub-tr' : ''}" onclick="mfToggleRow('${jsq(s.SchemeCode)}','scheme')">
                         <td><div class="mf-fund" title="${esc(s.Scheme)}">${esc(s.Scheme)}</div><div class="mf-sub">${esc(String(s.FundHouse || '').replace(/ Mutual Fund$/i, ''))} · ${esc(String(s.Cls || '').replace(/^.*?: /, ''))}</div></td>
                         <td class="r"><b>${fmtCr(s.net)}</b></td>
                         <td class="r">${s.buys}<i class="up">▲</i> ${s.sells}<i class="dn">▼</i><div class="mf-sub">${s.news ? s.news + ' new' : ''}${s.news && s.exits ? ' · ' : ''}${s.exits ? s.exits + ' exit' : ''}</div></td>
                         <td class="r">${fmtInt(s.gross)}</td>
                         <td class="r" title="Bought + sold as % of the fund's equity holdings">${isNaN(s.turn) ? '—' : s.turn.toFixed(1) + '%'}</td>
                     </tr>`;
-                    if (open) rows += `<tr class="mf-drill-tr"><td colspan="5"><div id="mf-drill-${clean(s.SchemeCode)}" class="mf-drill">Loading stocks…</div></td></tr>`;
+                    if (open) h += `<tr class="mf-drill-tr"><td colspan="5"><div id="mf-drill-${clean(s.SchemeCode)}" class="mf-drill">Loading stocks…</div></td></tr>`;
+                    return h;
+                };
+                let houseN = 0;
+                if (S.group) {
+                    // Σ House: one row per fund house (its schemes added up); click to list its schemes
+                    const by = {};
+                    list.forEach(x => { const h = x.FundHouse || '—'; (by[h] || (by[h] = [])).push(x); });
+                    const hs = Object.keys(by).map(h => {
+                        const l = by[h], sum = f => l.reduce((t, x) => t + (num(x[f]) || 0), 0);
+                        const eq = sum('eq'), gross = sum('gross');
+                        return { h, l, Scheme: String(h).replace(/ Mutual Fund$/i, ''), net: sum('net'), gross, eq, buys: sum('buys'), sells: sum('sells'),
+                            news: sum('news'), exits: sum('exits'), turn: eq > 0 ? gross / eq * 100 : NaN };
+                    });
+                    hs.sort((a, b) => { const va = key(a), vb = key(b); if (typeof va === 'string') return S.fsort.desc ? vb.localeCompare(va) : va.localeCompare(vb); return S.fsort.desc ? (vb || 0) - (va || 0) : (va || 0) - (vb || 0); });
+                    houseN = hs.length;
+                    hs.forEach(x => {
+                        const open = S.openHouses.has(x.h);
+                        rows += `<tr class="mf-row mf-hrow-t${open ? ' open' : ''}" onclick="mfToggleHouseRow('${jsq(x.h)}')" title="Click to ${open ? 'hide' : 'show'} this house's funds">
+                            <td><div class="mf-fund"><span class="mf-hcar">${open ? '▾' : '▸'}</span>${esc(x.Scheme)}</div><div class="mf-sub">${x.l.length} fund${x.l.length === 1 ? '' : 's'}</div></td>
+                            <td class="r"><b>${fmtCr(x.net)}</b></td>
+                            <td class="r">${x.buys}<i class="up">▲</i> ${x.sells}<i class="dn">▼</i><div class="mf-sub">${x.news ? x.news + ' new' : ''}${x.news && x.exits ? ' · ' : ''}${x.exits ? x.exits + ' exit' : ''}</div></td>
+                            <td class="r">${fmtInt(x.gross)}</td>
+                            <td class="r" title="Bought + sold as % of the house's equity holdings">${isNaN(x.turn) ? '—' : x.turn.toFixed(1) + '%'}</td>
+                        </tr>`;
+                        if (open) rows += x.l.map(sc => schemeRow(sc, true)).join('');
+                    });
+                } else {
+                    for (let i = 0; i < lim; i++) rows += schemeRow(list[i], false);
                 }
                 if (!list.length) rows = '<tr><td colspan="5" class="deal-empty">No funds match</td></tr>';
                 live.className = '';
@@ -57221,13 +57314,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     <div class="mf-table-wrap"><table class="mf-table">
                     <colgroup><col style="width:42%"><col style="width:16%"><col style="width:16%"><col style="width:13%"><col style="width:13%"></colgroup>
                     <thead><tr>
-                        <th onclick="mfFSort('scheme')">Fund${arrow('scheme')}</th>
+                        <th onclick="mfFSort('scheme')">${S.group ? `Fund house <small>(${houseN})</small>` : 'Fund'}${arrow('scheme')}</th>
                         <th class="r" onclick="mfFSort('net')" title="Net ₹ Cr bought (+) or sold (−)">Net ₹Cr${arrow('net')}</th>
                         <th class="r" onclick="mfFSort('moves')" title="Stocks bought ▲ / sold ▼">Moves${arrow('moves')}</th>
                         <th class="r" onclick="mfFSort('gross')" title="₹ Cr bought + sold">Traded${arrow('gross')}</th>
                         <th class="r" onclick="mfFSort('turn')" title="Traded as % of equity holdings — monthly churn">Churn${arrow('turn')}</th>
                     </tr></thead><tbody>${rows}</tbody></table>
-                    ${list.length > lim ? `<div class="deal-load-more-wrap" style="display:block"><button class="deal-load-more-btn" onclick="mfMore()">Load next 100 (${fmtInt(list.length - lim)} more)</button></div>` : ''}</div>`;
+                    ${!S.group && list.length > lim ? `<div class="deal-load-more-wrap" style="display:block"><button class="deal-load-more-btn" onclick="mfMore()">Load next 100 (${fmtInt(list.length - lim)} more)</button></div>` : ''}</div>`;
                 if (S.open) drill('scheme', S.open, 'mf-drill-' + clean(S.open));
             } catch (e) {
                 const live = document.getElementById('mf-funds-wrap');
