@@ -55198,17 +55198,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         /* ── Mutual Funds panel (under Deals): the stock's MF buying / selling ── */
         #fsd-mf { flex: 0 0 var(--fsd-mf-h, 230px); --acc: #2dd4bf; }
-        .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: 10px; color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: calc(10px * var(--fsd-k, 1)); color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
         .fsd-mf-sum b { font-family: var(--fsd-num, monospace); font-variant-numeric: tabular-nums; color: #e5e7eb; font-weight: 700; }
         .fsd-mf-sum b.up { color: #34d399; }
         .fsd-mf-sum b.dn { color: #f87171; }
-        .fsd-mf-sum .fsd-mf-d { font-family: var(--fsd-num, monospace); font-size: 9px; color: #6b7280; margin-left: 2px; }
-        .fsd-mf-sig { font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); color: #e5e7eb; }
+        .fsd-mf-sum .fsd-mf-d { font-family: var(--fsd-num, monospace); font-size: calc(9px * var(--fsd-k, 1)); color: #6b7280; margin-left: 2px; }
+        .fsd-mf-sig { font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); color: #e5e7eb; }
         .fsd-mf-sig.acc { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
         .fsd-mf-sig.dis { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
         .fsd-mf-sig.new { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.12); color: #fde047; }
         .fsd-mf-hist { display: flex; gap: 3px; padding: 4px 8px 3px; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .fsd-mf-hc { display: flex; flex-direction: column; align-items: center; width: 24px; cursor: default; }
+        .fsd-mf-hc { display: flex; flex-direction: column; align-items: center; width: calc(24px * var(--fsd-k, 1)); cursor: default; }
         .fsd-mf-hc i { display: flex; width: 9px; height: 14px; }
         .fsd-mf-hc i.u { align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
         .fsd-mf-hc i.d { align-items: flex-start; }
@@ -55216,24 +55216,32 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-mf-hc i.u b { background: #10b981; border-radius: 2px 2px 0 0; }
         .fsd-mf-hc i.d b { background: #ef4444; border-radius: 0 0 2px 2px; }
         .fsd-mf-hc.cur i b { opacity: 1; }
-        .fsd-mf-hc em { font-style: normal; font-size: 8px; color: #6b7280; margin-top: 1px; }
+        .fsd-mf-hc em { font-style: normal; font-size: calc(8px * var(--fsd-k, 1)); color: #6b7280; margin-top: 1px; }
         .fsd-mf-hc.cur em { color: #e5e7eb; font-weight: 700; }
-        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 4px 8px 2px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
-        .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 10.5px; line-height: 15px; color: #e5e7eb; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 4px 8px 2px; font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
+        .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: calc(2px * var(--fsd-k, 1)) 8px; font-size: calc(10.5px * var(--fsd-k, 1)); line-height: calc(15px * var(--fsd-k, 1)); color: #e5e7eb; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
         .fsd-mf-row.alt { background: rgba(255, 255, 255, 0.04); }
         .fsd-mf-row:hover { background: rgba(45, 212, 191, 0.08); }
-        .fsd-mf-row .fsd-mf-a { flex: 0 0 11px; font-size: 9px; text-align: center; }
+        .fsd-mf-row .fsd-mf-a { flex: 0 0 calc(11px * var(--fsd-k, 1)); font-size: calc(9px * var(--fsd-k, 1)); text-align: center; }
         .fsd-mf-row .fsd-mf-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .fsd-mf-row .fsd-mf-n small { color: #6b7280; font-size: 9px; margin-left: 4px; }
-        .fsd-mf-row .fsd-mf-p { flex: 0 0 42px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; color: #9ca3af; font-variant-numeric: tabular-nums; }
-        .fsd-mf-row .fsd-mf-w { flex: 0 0 34px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 8.5px; color: #6b7280; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-n small { color: #6b7280; font-size: calc(9px * var(--fsd-k, 1)); margin-left: 4px; }
+        .fsd-mf-row .fsd-mf-p { flex: 0 0 calc(42px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); color: #9ca3af; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-w { flex: 0 0 calc(34px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(8.5px * var(--fsd-k, 1)); color: #6b7280; font-variant-numeric: tabular-nums; }
         .fsd-mf-row .fsd-mf-w.up { color: #34d399; }
         .fsd-mf-row .fsd-mf-w.dn { color: #f87171; }
-        .fsd-mf-row .fsd-mf-v { flex: 0 0 50px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-v { flex: 0 0 calc(50px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
         .fsd-mf-row.up .fsd-mf-a, .fsd-mf-row.up .fsd-mf-v { color: #34d399; }
         .fsd-mf-row.dn .fsd-mf-a, .fsd-mf-row.dn .fsd-mf-v { color: #f87171; }
         .fsd-mf-row.nw .fsd-mf-a { color: #facc15; }
-        .fsd-mf-foot { padding: 4px 8px 8px; font-size: 9px; color: #6b7280; }
+        .fsd-mf-hrow { cursor: pointer; }
+        .fsd-mf-hrow .fsd-mf-n { font-weight: 600; }
+        .fsd-mf-hrow .fsd-mf-n small { font-weight: 500; }
+        .fsd-mf-hrow.open { background: rgba(45, 212, 191, 0.07); }
+        .fsd-mf-hsub { border-left: 2px solid rgba(45, 212, 191, 0.35); margin-left: 12px; }
+        .fsd-mf-hsub[hidden] { display: none; }
+        .fsd-mf-hsub .fsd-mf-row { padding-left: 6px; }
+        .fsd-mf-hsub .fsd-mf-n small { display: none; }
+        .fsd-mf-foot { padding: 4px 8px 8px; font-size: calc(9px * var(--fsd-k, 1)); color: #6b7280; }
     </style>
     <script>
     (function () {
@@ -55243,7 +55251,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const COLS = { date: 54, seg: 32, qty: 52, amt: 46 };
         const DEF = {
             on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
-            whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, theme: 'graphite'
+            whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
         };
         const S = Object.assign({}, DEF, (function () {
             try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -55256,6 +55264,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const clampK = k => Math.max(0.8, Math.min(1.6, Math.round((+k || 1) * 10) / 10));
         S.newsK = clampK(S.newsK);
         S.dealK = clampK(S.dealK);
+        S.mfK = clampK(S.mfK);
         const THEMES = ['graphite', 'midnight', 'amber', 'vivid'];
         if (THEMES.indexOf(S.theme) === -1) S.theme = 'graphite';
         delete S.guruK;
@@ -55341,10 +55350,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<div class="fsd-sash h" data-sash="mf" title="Drag to resize · double-click to reset"></div>' +
                 '<section class="fsd-panel" id="fsd-mf">' +
                     '<div class="fsd-head"><span class="fsd-title">Mutual Funds<span class="fsd-count" id="fsd-mf-n"></span></span>' +
+                        '<div class="fsd-tabs" data-group="mfgrp">' +
+                            '<button type="button" class="fsd-tab grp' + (S.mfGroup ? ' on' : '') + '" title="One row per fund house: its funds\' buying / selling added up (net ₹ Cr, funds buying ▲ / selling ▼). Click a house to list all its transactions.">Σ House</button>' +
+                        '</div>' +
                         '<div class="fsd-tabs end" data-group="mfact">' +
                             '<button type="button" class="fsd-tab' + (S.mfAct ? ' on' : '') + '" data-v="1" title="Active funds: no index funds / ETFs (they follow inflows) and no hedged funds (arbitrage, long-short, equity savings)">Active</button>' +
                             '<button type="button" class="fsd-tab' + (S.mfAct ? '' : ' on') + '" data-v="0" title="All funds, incl. index funds, ETFs and hedged funds">All</button>' +
-                        '</div></div>' +
+                        '</div>' +
+                        '<div class="fsd-tabs fsd-fz" data-fz="mfK">' + FZ + '</div></div>' +
                     '<div class="fsd-body" id="fsd-mf-body"></div>' +
                 '</section>';
 
@@ -55371,6 +55384,28 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             });
 
             // mutual funds: active funds only / all funds
+            // mutual funds: one row per fund house (optional)
+            side.querySelector('#fsd-mf .fsd-tabs[data-group="mfgrp"]').addEventListener('click', function (e) {
+                const b = e.target.closest && e.target.closest('.fsd-tab');
+                if (!b) return;
+                S.mfGroup = !S.mfGroup;
+                b.classList.toggle('on', S.mfGroup);
+                save();
+                lastKey = '';
+                refresh();
+            });
+            // fund-house row: click to show / hide that house's transactions
+            side.querySelector('#fsd-mf-body').addEventListener('click', function (e) {
+                const r = e.target.closest && e.target.closest('.fsd-mf-hrow');
+                if (!r) return;
+                const h = r.dataset.h, open = !mfOpen.has(h);
+                if (open) mfOpen.add(h); else mfOpen.delete(h);
+                r.classList.toggle('open', open);
+                const a = r.querySelector('.fsd-mf-a');
+                if (a) a.textContent = open ? '▾' : '▸';
+                const sub = r.nextElementSibling;
+                if (sub && sub.classList.contains('fsd-mf-hsub')) sub.hidden = !open;
+            });
             side.querySelector('#fsd-mf .fsd-tabs[data-group="mfact"]').addEventListener('click', function (e) {
                 const b = e.target.closest && e.target.closest('.fsd-tab');
                 if (!b) return;
@@ -55561,7 +55596,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const n = col && col.querySelector('#fsd-news'), d = side && side.querySelector('#fsd-deals');
             if (n) n.style.setProperty('--fsd-k', S.newsK);
             if (d) d.style.setProperty('--fsd-k', S.dealK);
-            [[col, 'newsK'], [side, 'dealK']].forEach(p => {
+            const m = side && side.querySelector('#fsd-mf');
+            if (m) m.style.setProperty('--fsd-k', S.mfK);
+            [[col, 'newsK'], [side, 'dealK'], [side, 'mfK']].forEach(p => {
                 const box = p[0] && p[0].querySelector('.fsd-fz[data-fz="' + p[1] + '"]');
                 if (box) box.title = 'Text size ' + Math.round(S[p[1]] * 100) + '%';
             });
@@ -56089,7 +56126,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const row = window._fsRowIndex ? window._fsRowIndex().get(tk) : null;
             return [tk, day, !!window._fsTrainingMode, globalArr('gen').length, globalArr('ins').length, globalArr('nse').length, dLen,
                 row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.dealTab, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit,
-                (window._mfState && window._mfState.rows ? window._mfState.rows.length : 0), S.mfAct].join('|');
+                (window._mfState && window._mfState.rows ? window._mfState.rows.length : 0), S.mfAct, S.mfGroup].join('|');
         }
         function refresh() {
             if (!on || !built) return;
@@ -56190,10 +56227,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* Mutual funds for the stock: latest month's net buying / selling, the
            month-by-month history, and each fund that bought or sold it (data:
            MF_Stock_Monthly + MF_BuySell via the MF tab's loader). */
-        let mfTok = 0;
+        let mfTok = 0, mfUC = '';
+        const mfOpen = new Set();          // fund houses opened in "Σ House" view (this stock)
         function renderMF(UC, masked) {
             const box = $('fsd-mf-body'), n = $('fsd-mf-n');
             if (!box) return;
+            if (UC !== mfUC) { mfOpen.clear(); mfUC = UC; }
             const none = t => '<div class="fsd-ss-none">' + t + '</div>';
             if (masked) { box.innerHTML = none('Hidden while a trainer is running.'); if (n) n.textContent = ''; return; }
             if (typeof window._mfStockData !== 'function') { box.innerHTML = none('Mutual fund data is not available.'); return; }
@@ -56260,7 +56299,30 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     '<span class="fsd-mf-v">' + f.cr(+r.ChangeValue_Cr) + '</span></div>';
             };
             const grp = (t, list) => list.length ? '<div class="fsd-mf-grp">' + t + '<span class="fsd-count">' + list.length + '</span></div>' + list.map(row).join('') : '';
-            return sum + hist + grp('Bought', buys) + grp('Sold', sells) +
+            let lists;
+            if (S.mfGroup) {
+                // One row per fund house; its transactions open underneath on click.
+                const by = {};
+                moved.forEach(r => { const h = r.FundHouse || '—'; (by[h] || (by[h] = [])).push(r); });
+                const hs = Object.keys(by).map(function (h) {
+                    const list = by[h];
+                    const b = list.filter(r => r.Action === 'New' || r.Action === 'Buy').length;
+                    return { h, list, b, x: list.length - b, net: list.reduce((t, r) => t + (+r.ChangeValue_Cr || 0), 0) };
+                });
+                const hrow = function (x, i) {
+                    const open = mfOpen.has(x.h), short = String(x.h).replace(/ Mutual Fund$/i, '');
+                    const tip = x.h + '\n' + x.b + ' fund' + (x.b === 1 ? '' : 's') + ' buying · ' + x.x + ' selling\nNet ' + f.cr(x.net) + ' Cr\nClick to ' + (open ? 'hide' : 'show') + ' its transactions';
+                    return '<div class="fsd-mf-row fsd-mf-hrow ' + (x.net >= 0 ? 'up' : 'dn') + (i % 2 ? ' alt' : '') + (open ? ' open' : '') + '" data-h="' + esc(x.h) + '" data-fsd-tip="' + esc(tip) + '">' +
+                        '<span class="fsd-mf-a">' + (open ? '▾' : '▸') + '</span>' +
+                        '<span class="fsd-mf-n">' + esc(short) + '<small>' + (x.b ? x.b + '▲' : '') + (x.b && x.x ? ' ' : '') + (x.x ? x.x + '▼' : '') + '</small></span>' +
+                        '<span class="fsd-mf-v">' + f.cr(x.net) + '</span></div>' +
+                        '<div class="fsd-mf-hsub"' + (open ? '' : ' hidden') + '>' + x.list.map(row).join('') + '</div>';
+                };
+                const hgrp = (t, list) => list.length ? '<div class="fsd-mf-grp">' + t + '<span class="fsd-count">' + list.length + '</span></div>' + list.map(hrow).join('') : '';
+                lists = hgrp('Net bought', hs.filter(x => x.net >= 0).sort((a, b) => b.net - a.net)) +
+                    hgrp('Net sold', hs.filter(x => x.net < 0).sort((a, b) => a.net - b.net));
+            } else lists = grp('Bought', buys) + grp('Sold', sells);
+            return sum + hist + lists +
                 '<div class="fsd-mf-foot">' + hold + ' fund' + (hold === 1 ? '' : 's') + ' unchanged · ' + esc(f.monLong(c.m)) + ' vs ' +
                 esc(f.monLong(d.hist.length > 1 ? d.hist[d.hist.length - 2].m : c.m)) + (S.mfAct ? ' · index funds, ETFs &amp; hedged funds hidden' : '') + '</div>';
         }
