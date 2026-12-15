@@ -16,9 +16,8 @@ name: MF portfolio
 # MF_review.csv and shown in the run summary; new ones raise a warning.
 
 on:
-  schedule:
-    - cron: '53 17 * * *'         # 17:53 UTC = 23:23 IST, every night
-    - cron: '37 21 * * *'         # 21:37 UTC = 03:07 IST (backup)
+  # No GitHub schedule: GitHub started its cron runs up to ~20 h late (Dec 2026). cron-job.org (the user's
+  # account) starts this workflow instead, every day at 03:00 IST, through workflow_dispatch.
   workflow_dispatch:              # "Run workflow" button in the Actions tab
     inputs:
       force:
