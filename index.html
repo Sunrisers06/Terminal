@@ -47012,7 +47012,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const fx = Math.max(0, Math.min(1, (xy.mx - st.PP.l) / st.pW));
                 _fsPanSync(ts);
                 const P0 = _fsPan.anim ? _fsPan.anim.to : _fsPan.pos;
-                _fsPanStop();
+                // a pan glide from the other wheel (MX Master thumb wheel) keeps gliding, shifted with the zoom
+                const glide = _fsPan.anim && _fsPan.anim.wheel ? _fsPan.anim : null;
+                if (!glide) _fsPanStop();
                 // the candle at fx is P0 + (1 - fx)·n candles back: hold it there
                 const maxNew = Math.max(0, (st.totalLen || 0) - Math.round(n1));
                 const P1 = Math.max(0, Math.min(maxNew, P0 + (1 - fx) * (st.n - Math.round(n1))));
@@ -47022,14 +47024,24 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     // the next draw sets the real limit; until then don't clamp to the old one
                     if (c._chartState) c._chartState.maxPanOffset = Math.max(c._chartState.maxPanOffset || 0, maxNew);
                 });
-                _fsPan.pos = P1;
+                if (glide) {
+                    const d = P1 - P0;
+                    glide.from += d;
+                    glide.to = P1;
+                    _fsPan.pos = Math.max(0, Math.min(maxNew, _fsPan.pos + d));
+                } else _fsPan.pos = P1;
                 _fsPan.settle = true;                 // redraw even when the position is unchanged
+                _fsWheelSettle();
+                _fsPanQueue();
+            }
+            /* 140ms after the last wheel event, rest on a whole candle — the
+               glide's goal when one is still running, so it never stops short. */
+            function _fsWheelSettle() {
                 clearTimeout(_fsPan.wheelT);
                 _fsPan.wheelT = setTimeout(function () {
                     _fsPan.wheelT = 0;
-                    _fsPanAnimTo(_fsPan.pos, 110);
+                    _fsPanAnimTo(_fsPan.anim ? _fsPan.anim.to : _fsPan.pos, 110);
                 }, 140);
-                _fsPanQueue();
             }
             // Double-click / double-tap: back to the period's own span and the latest candle.
             function _fsZoomReset() {
@@ -47052,7 +47064,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 surf._fsPanWired = true;
                 const mainCv = document.getElementById('fs-chart-pcv');
                 const isGrid = surf.id === 'fs-grid-cells';
-                let wheelAxis = '', wheelAxisT = 0;      // axis lock for one wheel gesture
+                let wheelAxis = '', wheelAxisT = 0;      // axis lock for one trackpad gesture
+                let wheelMixT = -1e9;                    // last wheel event that moved on both axes
 
                 /* Vertical wheel zooms, horizontal wheel pans.
                    Wheel up = zoom in (fewer, wider candles), wheel down = zoom
@@ -47071,11 +47084,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     }
                     const ts = _fsPanTargets();
                     if (!ts.length) return;
-                    /* One gesture keeps one axis: a slightly diagonal trackpad
-                       swipe must not flip between zooming and panning midway. */
+                    /* A trackpad swipe moves on both axes at once: one gesture
+                       keeps one axis, so a slightly diagonal swipe never flips
+                       between zooming and panning midway. A mouse with two wheels
+                       (MX Master: main wheel + thumb wheel) sends each wheel on
+                       its own axis: each is obeyed as it comes, so zoom and pan
+                       work together. */
                     const tNow = performance.now();
+                    const mixed = !!(e.deltaX && e.deltaY);
+                    if (mixed) wheelMixT = tNow;
                     let horizontal = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
-                    if (wheelAxis && tNow - wheelAxisT < 200) horizontal = wheelAxis === 'x';
+                    if (!e.shiftKey && tNow - wheelMixT < 200 && wheelAxis && tNow - wheelAxisT < 200) horizontal = wheelAxis === 'x';
                     else wheelAxis = horizontal ? 'x' : 'y';
                     wheelAxisT = tNow;
                     if (!horizontal) {
@@ -47109,17 +47128,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     }
                     if (e.deltaMode === 1) dx *= 16; else if (e.deltaMode === 2) dx *= surf.clientWidth;
                     _fsPanSync(ts);
-                    _fsPan.anim = null;
                     // swipe left (dx > 0) brings newer candles in, like scrolling a page right
                     const max = _fsPanMaxOf(ts);
-                    const next = _fsPan.pos - dx / _fsPanStepOf(ts);
+                    const glide = _fsPan.anim && _fsPan.anim.wheel ? _fsPan.anim : null;
+                    const next = (glide ? glide.to : _fsPan.pos) - dx / _fsPanStepOf(ts);
                     if (next < 0) _fsPanEdge('r'); else if (next > max) _fsPanEdge('l');
-                    _fsPan.pos = Math.max(0, Math.min(max, next));
-                    clearTimeout(_fsPan.wheelT);
-                    _fsPan.wheelT = setTimeout(function () {
-                        _fsPan.wheelT = 0;
-                        _fsPanAnimTo(_fsPan.pos, 110);
-                    }, 140);
+                    const goal = Math.max(0, Math.min(max, next));
+                    if (glide || Math.abs(dx) >= 40) {
+                        // a wheel step (not a trackpad's fine stream): glide there, don't jump
+                        _fsPan.anim = { from: _fsPan.pos, to: goal, t0: performance.now(), tau: 45, dur: 180, kEnd: 1 - Math.exp(-4), wheel: true };
+                    } else {
+                        _fsPan.anim = null;
+                        _fsPan.pos = goal;
+                    }
+                    _fsWheelSettle();
                     _fsPanQueue();
                 }, { passive: false });
 
@@ -47512,7 +47534,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     m.wheelT = setTimeout(function () {
                         m.wheelT = 0;
                         m.wheeling = false;
-                        animTo(pc, m.pos, 110);
+                        animTo(pc, m.anim ? m.anim.to : m.pos, 110);   // a running glide lands on its goal
                     }, 140);
                     if (io) io.observe(pc);                // off screen → latest, period's span
                     queue(pc);
@@ -47536,13 +47558,23 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (Math.abs(n1 - n0) < 1e-6) return;          // at the zoom limit
                     const m = stateOf(pc);
                     const P0 = livePos(pc);
-                    if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
-                    m.anim = null;
+                    // a pan glide from the other wheel keeps gliding, shifted with the zoom
+                    const glide = m.anim && m.anim.wheel ? m.anim : null;
+                    if (!glide) {
+                        if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
+                        m.anim = null;
+                    }
                     // keep the candle under the pointer where it is
                     const r = pc.getBoundingClientRect();
                     const fx = Math.max(0, Math.min(1, (e.clientX - r.left - st.PP.l) / st.pW));
                     const maxNew = Math.max(0, (st.totalLen || 0) - Math.round(n1));
-                    m.pos = Math.max(0, Math.min(maxNew, P0 + (1 - fx) * (st.n - Math.round(n1))));
+                    const P1 = Math.max(0, Math.min(maxNew, P0 + (1 - fx) * (st.n - Math.round(n1))));
+                    if (glide) {
+                        const d = P1 - P0;
+                        glide.from += d;
+                        glide.to = P1;
+                        m.pos = Math.max(0, Math.min(maxNew, m.pos + d));
+                    } else m.pos = P1;
                     pc._zoomN = n1;
                     pc._zoomKey = st.period;
                     // the next draw sets the real limit; until then don't clamp to the old one
@@ -47554,15 +47586,22 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const max = maxOf(pc);
                     const m = stateOf(pc);
                     const P0 = livePos(pc);
-                    if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
-                    m.anim = null;
+                    const glide = m.anim && m.anim.wheel;
                     if (e.deltaMode === 1) dx *= 16; else if (e.deltaMode === 2) dx *= pc.clientWidth;
                     // swipe left (dx > 0) brings newer candles in
-                    m.pos = Math.max(0, Math.min(max, P0 - dx / stepOf(pc)));
+                    const goal = Math.max(0, Math.min(max, P0 - dx / stepOf(pc)));
+                    if (glide || Math.abs(dx) >= 40) {
+                        // a wheel step (not a trackpad's fine stream): glide there, don't jump
+                        m.anim = { from: m.pos, to: goal, t0: performance.now(), tau: 45, dur: 180, kEnd: 1 - Math.exp(-4), wheel: true };
+                    } else {
+                        if (m.raf) { cancelAnimationFrame(m.raf); m.raf = 0; }
+                        m.anim = null;
+                        m.pos = goal;
+                    }
                     wheelHold(pc);
                 }
 
-                let pageScrollT = 0, wheelAxis = '', wheelAxisT = 0, wheelPc = null;
+                let pageScrollT = 0, wheelAxis = '', wheelAxisT = 0, wheelPc = null, wheelMixT = -1e9;
                 document.addEventListener('wheel', function (e) {
                     if (e.ctrlKey) return;                         // pinch / browser zoom stays the browser's
                     const now = performance.now();
@@ -47577,9 +47616,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     /* The page was scrolling when this chart slid under the
                        pointer: let the scroll (and its momentum) carry on. */
                     if (!sameGesture && now - pageScrollT < 350) { pageScrollT = now; return; }
-                    // one gesture keeps one axis (diagonal trackpad swipes)
+                    // a trackpad swipe keeps one axis (diagonal swipes); a two-wheel
+                    // mouse sends each wheel on its own axis: zoom + pan together
+                    const mixed = !!(e.deltaX && e.deltaY);
+                    if (mixed) wheelMixT = now;
                     let horizontal = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
-                    if (sameGesture && wheelAxis) horizontal = wheelAxis === 'x';
+                    if (!e.shiftKey && sameGesture && wheelAxis && now - wheelMixT < 200) horizontal = wheelAxis === 'x';
                     else wheelAxis = horizontal ? 'x' : 'y';
                     wheelPc = pc;
                     wheelAxisT = now;
