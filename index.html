@@ -9536,6 +9536,7 @@
                                 <button class="breadth-subtab active" data-dur="1y" onclick="window._bcSetDuration('1y')">1Y</button>
                                 <button class="breadth-subtab" data-dur="3y" onclick="window._bcSetDuration('3y')">3Y</button>
                                 <button class="breadth-subtab" data-dur="5y" onclick="window._bcSetDuration('5y')">5Y</button>
+                                <button class="breadth-subtab" data-dur="10y" onclick="window._bcSetDuration('10y')">10Y</button>
                                 <button class="breadth-subtab" data-dur="all" onclick="window._bcSetDuration('all')">All</button>
                             </div>
                         </div>
@@ -16856,7 +16857,7 @@
         // ══════════════════════════════════════════════════════
         window._bcDuration = window._bcDuration || '1y';
         window._bcGroup = window._bcGroup || 'idx_Nifty_750';
-        const _BC_DUR_WEEKS = { '6m': 26, '1y': 52, '3y': 156, '5y': 260, 'all': Infinity };
+        const _BC_DUR_WEEKS = { '6m': 26, '1y': 52, '3y': 156, '5y': 260, '10y': 520, 'all': Infinity };
 
         // Screen-size-aware floor — mobile/iPad get a shorter, denser minimum so
         // the section never gets too squished; desktop's floor is the old fixed
@@ -24172,7 +24173,7 @@
                 }
 
                 // ── Period Slicing (6m, 1y, etc.) looking backward from the END of the valid data ──
-                const months = period === 'all' ? Infinity : period === '5y' ? 60 : period === '4y' ? 48 : period === '3y' ? 36 : period === '2y' ? 24 : period === '1y' ? 12 : 6;
+                const months = period === 'all' ? Infinity : period === '10y' ? 120 : period === '5y' ? 60 : period === '4y' ? 48 : period === '3y' ? 36 : period === '2y' ? 24 : period === '1y' ? 12 : 6;
                 const lastDate = currentData[currentData.length - 1].date;
                 const cutoff = new Date(lastDate.getTime());
                 if (months === Infinity) {
@@ -40686,6 +40687,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         onclick="window.selectFsDuration('3y')">3Y</button>
                     <button class="fs-pill" data-value="4y" onclick="window.selectFsDuration('4y')">4Y</button>
                     <button class="fs-pill" data-value="5y" onclick="window.selectFsDuration('5y')">5Y</button>
+                    <button class="fs-pill" data-value="10y" onclick="window.selectFsDuration('10y')">10Y</button>
                     <button class="fs-pill" data-value="all" onclick="window.selectFsDuration('all')">A</button>
                 </div>
                 <!-- Multi-chart layout: how many charts share the screen.
@@ -46595,7 +46597,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             }, { passive: true });
 
             /* ── Full chart: drag to pan (TradingView style, no zoom) ──
-               The visible span is fixed by the duration pills (1Y … 5Y); this
+               The visible span is fixed by the duration pills (1Y … 10Y); this
                only slides that window through history. One continuous position
                P (candles back from the latest, fractional) drives the renderer:
                _panOffset = floor(P), _panFrac = the remainder, which shifts the
@@ -47879,7 +47881,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                 // Period filter
                 if (period !== 'all') {
-                    const pyrs = { '1y': 1, '2y': 2, '3y': 3, '4y': 4, '5y': 5, '6m': 0.5 };
+                    const pyrs = { '1y': 1, '2y': 2, '3y': 3, '4y': 4, '5y': 5, '10y': 10, '6m': 0.5 };
                     const yrs = pyrs[period] || 3;
                     const cutoff = new Date();
                     if (yrs === 0.5) cutoff.setMonth(cutoff.getMonth() - 6);
@@ -56490,7 +56492,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const HIDE_MS = 350;    // grace period after the pointer leaves
         const TYPES = [['candle', 'Candle', 'Candles'], ['color', 'Color', 'Colored candles'], ['hollow', 'Hollow', 'Hollow candles'],
             ['ha', 'HA', 'Heikin Ashi'], ['bars', 'Bars', 'OHLC bars'], ['line', 'Line', 'Line'], ['area', 'Area', 'Area']];
-        const DURS = [['1y', '1Y'], ['2y', '2Y'], ['3y', '3Y'], ['4y', '4Y'], ['5y', '5Y'], ['all', 'All']];
+        const DURS = [['1y', '1Y'], ['2y', '2Y'], ['3y', '3Y'], ['4y', '4Y'], ['5y', '5Y'], ['10y', '10Y'], ['all', 'All']];
         const DRAW = [['hline', '— Level', 'Horizontal level'], ['trend', '↗ Trend', 'Trend line'],
             ['rect', '▭ Zone', 'Zone box: click one corner, then the opposite corner']];
 
