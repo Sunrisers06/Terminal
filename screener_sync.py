@@ -602,14 +602,36 @@ class Screener:
         self._last_request = time.monotonic()
         if r.status_code in (403, 429) or self._is_challenge(r):
             raise BlockedError(f'screener.in refused the login (HTTP {r.status_code})')
-        still_on_form = self._on_auth_page(r) or BeautifulSoup(r.text, 'html.parser').select_one(
-            'input[name="password"]') is not None
+        page = BeautifulSoup(r.text, 'html.parser')
+        still_on_form = self._on_auth_page(r) or page.select_one('input[name="password"]') is not None
         if still_on_form:
-            raise LoginError('screener.in did not accept the username/password. Check the '
-                             'SCREENER_USERNAME and SCREENER_PASSWORD secrets (an account that '
-                             'only uses "Continue with Google" has no password — set one on '
-                             'screener.in first).')
+            raise LoginError('screener.in did not accept the login. ' + self._login_diagnosis(r, page))
         log('   ✓ logged in')
+
+    def _login_diagnosis(self, r, page) -> str:
+        """What screener.in said, with the email masked. Never the password."""
+        said = []
+        for el in page.select('.errorlist, .errornote, .form-error, .error, .alert, .messages, '
+                              '[class*="error"], [role="alert"]'):
+            t = re.sub(r'\s+', ' ', el.get_text(' ')).strip()
+            if t and t not in said:
+                said.append(t)
+        msg = ' | '.join(said)[:300]
+        if self._username:
+            msg = msg.replace(self._username, '<your email>')
+        if self._password and self._password in msg:
+            msg = '(message hidden)'
+        body = r.text.lower()
+        hint = []
+        if any(k in body for k in ('otp', 'verification code', 'verify your', 'captcha')):
+            hint.append('screener.in asked for an extra check (OTP / verification / captcha) — it does not '
+                        'trust logins from GitHub servers')
+        hint.append(f'HTTP {r.status_code} at {urlparse(r.url).path}')
+        if self._password != self._password.strip():
+            hint.append('the password secret starts or ends with a space — re-paste it without spaces')
+        return (f'screener.in says: "{msg}". ' if msg else 'screener.in gave no error text. ') + \
+            '; '.join(hint) + '. Check SCREENER_USERNAME / SCREENER_PASSWORD (an account that only uses ' \
+            '"Continue with Google" has no password — set one on screener.in first).'
 
     def get(self, url: str, save_as: str | None = None) -> BeautifulSoup:
         """One page, with retries for network errors / 5xx, one re-login if the
@@ -1291,7 +1313,7 @@ def cmd_apply(report: dict, data_dir: str, sheets: Sheets | None = None) -> tupl
 
 def get_credentials():
     user = os.environ.get('SCREENER_USERNAME', '').strip()
-    pw = os.environ.get('SCREENER_PASSWORD', '')
+    pw = os.environ.get('SCREENER_PASSWORD', '').rstrip('\r\n')    # a pasted secret often ends in a newline
     if (not user or not pw) and sys.stdin.isatty() and not GH:
         import getpass
         try:
