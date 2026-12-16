@@ -1,9 +1,10 @@
-name: screener.in + MoneyWorks4Me sync
+name: screener.in + MoneyWorks4Me + Trendlyne sync
 
 # Runs "python screener_sync.py": logs in to screener.in, reads the seven
 # sources ONE BY ONE (results, upcoming, bulk, block, SAST, insider,
-# announcements) at a reading pace, then MoneyWorks4Me company news (public,
-# no login; if its firewall refuses us only that source stops), and saves
+# announcements) at a reading pace, then MoneyWorks4Me company news and
+# Trendlyne market insights (public, no login; if a site refuses us only that
+# source stops), and saves
 # only what is new — to the parquet files here AND to the Google Sheets.
 #
 # Started by cron-job.org every day at 01:00 IST through workflow_dispatch
@@ -65,7 +66,7 @@ jobs:
     env:
       FILES: >-
         Results.parquet Upcoming_Result.parquet BulkTrades.parquet BlockTrades.parquet
-        SastTrades.parquet InsiderTrades.parquet NSE_news.parquet news.parquet
+        SastTrades.parquet InsiderTrades.parquet NSE_news.parquet news.parquet insights.parquet
         screener_sync_state.json
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +82,7 @@ jobs:
       - name: Install packages
         run: pip install -r requirements-screener.txt
 
-      - name: Read screener.in + MoneyWorks4Me (one source at a time)
+      - name: Read screener.in, MoneyWorks4Me, Trendlyne (one source at a time)
         id: scrape
         env:
           SCREENER_USERNAME: ${{ secrets.SCREENER_USERNAME }}
