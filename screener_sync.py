@@ -18,6 +18,9 @@ the extension writes and the Terminal reads them unchanged.
     mw4meNews         moneyworks4me.com company news news.parquet             prepend (no login)
     trendlyneNews     trendlyne.com market insights  insights.parquet         prepend (no login)
     surveillance      NSE ASM/ESM/GSM + SME lists    SURVEILLANCE.parquet     rewrite (no login)
+    trendlyneSheet    insights.parquet (no website)  → Sheet TrendlyneNews    prepend (Sheets only)
+      Trendlyne shows GitHub's servers a "Human Verification" page, so the
+      extension fetches it from home; this copies its new rows to the Sheet.
 
 Two targets, like the extension: the parquet files in this repo (GitHub) and
 the Google Sheets (service account from the GOOGLE_CREDENTIALS secret). Each
@@ -947,6 +950,10 @@ SOURCES = {
                       'default': False},
     'surveillance': {'aliases': ['nse', 'sm', 'asm'], 'file': 'SURVEILLANCE.parquet', 'kind': 'surveillance',
                      'max_pages': 1, 'site': 'nse'},
+    # No website: copies new rows of insights.parquet (written by the extension)
+    # to the TrendlyneNews sheet.
+    'trendlyneSheet': {'aliases': ['trendlynesheet'], 'file': 'insights.parquet', 'kind': 'mirror',
+                       'max_pages': 1, 'site': 'local', 'key': trendlyne_key},
 }
 
 RESULTS_FINAL = ['S.No.', 'Company', 'Ticker', 'Link', 'Price (Rs)', 'M.Cap (Cr)', 'P/E',
@@ -994,7 +1001,8 @@ def source_columns(sid: str) -> list[str]:
     if kind == 'trades':
         return ['S.No.'] + SOURCES[sid]['columns']
     return {'results': RESULTS_FINAL, 'upcoming': UPCOMING_COLS, 'news': NEWS_COLS,
-            'mw4me': MW4ME_COLS, 'trendlyne': TRENDLYNE_COLS, 'surveillance': SURV_COLS}[kind]
+            'mw4me': MW4ME_COLS, 'trendlyne': TRENDLYNE_COLS, 'surveillance': SURV_COLS,
+            'mirror': TRENDLYNE_COLS}[kind]
 
 
 # ── Google Sheets (the extension's second target) ──────────────────────────
@@ -1014,6 +1022,7 @@ SHEETS = {
     'mw4meNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'MoneyWork4Me'),
     'trendlyneNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'TrendlyneNews'),
     'surveillance': ('1rlG9c8byneWs9kDbDdKv-NSRHzOMXQYED5xkNcQijVU', 'SM'),
+    'trendlyneSheet': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'TrendlyneNews'),
 }
 LABEL = {'github': 'GH', 'sheets': 'GS'}
 
@@ -1504,7 +1513,33 @@ def scrape_surveillance(sc, sid, targets, _max_pages):
     return _plan(sid, 'rewrite', 4, states)
 
 
-SCRAPERS = {'surveillance': scrape_surveillance, 'trendlyne': scrape_trendlyne, 'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
+MIRROR_CAP = 5000
+
+
+def scrape_mirror(_client, sid, targets, _max_pages):
+    """Rows at the top of the parquet file that the Sheet does not have yet."""
+    gh = next((t for t in targets if t['name'] == 'github'), {'records': []})
+    sheet = next((t for t in targets if t['name'] == 'sheets'), None)
+    if sheet is None:
+        log('   Google Sheets not available — nothing to copy')
+        return _plan(sid, 'prepend', 0, [])
+    key = SOURCES[sid]['key']
+    stop = {key(r) for r in sheet['records'][:4]}
+    new, caught = [], False
+    for r in gh['records']:
+        if key(r) in stop:
+            caught = True
+            break
+        if len(new) >= MIRROR_CAP:
+            break
+        new.append(r)
+    if not stop:
+        caught = len(new) < MIRROR_CAP
+    log(f'   {len(new)} row(s) in {SOURCES[sid]["file"]} not yet in the sheet')
+    return _plan(sid, 'prepend', 0, [{'name': 'sheets', 'new': new, 'stopped': caught}])
+
+
+SCRAPERS = {'mirror': scrape_mirror, 'surveillance': scrape_surveillance, 'trendlyne': scrape_trendlyne, 'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
             'upcoming': scrape_upcoming, 'news': scrape_news}
 
 
@@ -1522,7 +1557,7 @@ def sheets_target(sheets: Sheets, sid: str) -> dict:
     if kind in ('upcoming', 'surveillance'):
         sheets._tab(sheet_id, tab)                 # only check the tab exists; it is rewritten
         return {'name': 'sheets', 'records': []}
-    top = 4 if kind in ('news', 'mw4me', 'trendlyne') else None
+    top = 4 if kind in ('news', 'mw4me', 'trendlyne', 'mirror') else None
     return {'name': 'sheets', 'records': sheets.records(sheet_id, tab, cols, top)}
 
 
@@ -1660,7 +1695,8 @@ def _scrape_one(client, sid, args, report, sheets):
     """Scrape one source into report; LoginError/BlockedError propagate."""
     cfg = SOURCES[sid]
     log(f'\n━━ {sid} → {cfg["file"]}' + (f' + sheet {SHEETS[sid][1]}' if sheets else ''))
-    client.set_pace(PAGE_DELAY)
+    if client is not None:
+        client.set_pace(PAGE_DELAY)
     max_pages = args.max_pages or cfg['max_pages']
     try:
         targets = [github_target(sid, args.data_dir)]
@@ -1747,6 +1783,10 @@ def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
                 report['failed'][sid] = str(e)
         report['pages_fetched'] += client.pages_fetched
 
+    # 3) no website: copy saved rows to the Sheets
+    for sid in [s for s in sources if SOURCES[s].get('site') == 'local']:
+        _scrape_one(None, sid, args, report, sheets)
+
     if not report['failed']:
         code = 0
     else:
@@ -1765,7 +1805,8 @@ def pending_for_github(report: dict) -> dict:
 
 SHORT_NAMES = {'latestResults': 'Results', 'upcomingResults': 'Upcoming', 'bulkTrades': 'Bulk',
                'blockTrades': 'Block', 'sastTrades': 'SAST', 'insiderTrades': 'Insider',
-               'news': 'News', 'mw4meNews': 'MW4Me', 'trendlyneNews': 'Trendlyne', 'surveillance': 'NSE SM'}
+               'news': 'News', 'mw4meNews': 'MW4Me', 'trendlyneNews': 'Trendlyne', 'surveillance': 'NSE SM',
+               'trendlyneSheet': 'Trendlyne→Sheet'}
 
 
 def _cell(plan, name, res, dry_run):
@@ -1820,14 +1861,17 @@ def short_status(report: dict, results: dict | None, dry_run: bool) -> str:
         name, r = SHORT_NAMES.get(plan['source'], plan['source']), results.get(plan['source'], {})
         gh = r.get('github')
         if dry_run:
-            n = len(plan['targets']['github']['rows'])
+            n = len((plan['targets'].get('github') or {'rows': []})['rows'])
         elif gh and gh['msg'].startswith('WRITE FAILED'):
             parts.append(f'{name} ❌')
             bad = True
             continue
         else:
             n = gh['added'] if gh and gh['written'] else 0
-        t = plan['targets']['github']
+        t = plan['targets'].get('github') or plan['targets'].get('sheets') or {'rows': [], 'caught_up': True}
+        if 'github' not in plan['targets']:
+            gs0 = r.get('sheets')
+            n = len(t['rows']) if dry_run else (gs0['added'] if gs0 and gs0['written'] else 0)
         gap = ' ⚠️gap' if not t['caught_up'] and plan['mode'] == 'prepend' and t['rows'] else ''
         parts.append((f'{name} +{n}' if n else f'{name} 0') + gap)
         gs = r.get('sheets')
