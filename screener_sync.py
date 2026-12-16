@@ -17,6 +17,7 @@ the extension writes and the Terminal reads them unchanged.
     news              /announcements/               NSE_news.parquet         prepend
     mw4meNews         moneyworks4me.com company news news.parquet             prepend (no login)
     trendlyneNews     trendlyne.com market insights  insights.parquet         prepend (no login)
+    surveillance      NSE ASM/ESM/GSM + SME lists    SURVEILLANCE.parquet     rewrite (no login)
 
 Two targets, like the extension: the parquet files in this repo (GitHub) and
 the Google Sheets (service account from the GOOGLE_CREDENTIALS secret). Each
@@ -66,6 +67,8 @@ from __future__ import annotations
 
 import argparse
 import copy
+import csv
+import io
 import json
 import os
 import random
@@ -84,6 +87,10 @@ from bs4 import BeautifulSoup, Comment, NavigableString, Tag
 BASE = 'https://www.screener.in'
 MW4ME = 'https://www.moneyworks4me.com'
 TRENDLYNE = 'https://trendlyne.com'
+# www.nseindia.com/api/report* now answers 301 → www.nseindia.in, which serves
+# the CSV directly. The SME list is a static file on NSE's archive server.
+NSE_REPORTS = 'https://www.nseindia.in/api/report{}?csv=true'
+NSE_SME = 'https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv'
 IST = timezone(timedelta(hours=5, minutes=30))     # India has no DST
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
@@ -659,7 +666,8 @@ class Screener:
             '; '.join(hint) + '. Check SCREENER_USERNAME / SCREENER_PASSWORD (an account that only uses ' \
             '"Continue with Google" has no password — set one on screener.in first).'
 
-    def get(self, url: str, save_as: str | None = None, as_json: bool = False, headers: dict | None = None):
+    def get(self, url: str, save_as: str | None = None, as_json: bool = False, headers: dict | None = None,
+            as_text: bool = False):
         """One page, with retries for network errors / 5xx, one re-login if the
         session drops, and an immediate stop if we're being refused."""
         relogged = False
@@ -717,6 +725,13 @@ class Screener:
                 os.makedirs(self.save_html, exist_ok=True)
                 with open(os.path.join(self.save_html, save_as), 'w', encoding='utf-8') as f:
                     f.write(r.text)
+            if as_text:
+                if 'charset' not in str((getattr(r, 'headers', None) or {}).get('Content-Type', '')).lower():
+                    try:
+                        r.encoding = 'utf-8'      # NSE sends text/csv without a charset
+                    except AttributeError:
+                        pass
+                return r.text.lstrip('\ufeff')
             if as_json:
                 try:
                     return r.json()
@@ -750,6 +765,19 @@ class Trendlyne(Screener):
     def __init__(self, save_html: str | None = None):
         super().__init__('', '', save_html)
         self._referer = TRENDLYNE + '/market-insights/'
+
+    def login(self):
+        pass
+
+
+class NSE(Screener):
+    """NSE surveillance CSVs. No login."""
+    needs_login = False
+    name = 'nseindia'
+
+    def __init__(self, save_html: str | None = None):
+        super().__init__('', '', save_html)
+        self._referer = 'https://www.nseindia.in/'
 
     def login(self):
         pass
@@ -898,7 +926,12 @@ SOURCES = {
                   'site': 'mw4me', 'key': 'Link'},
     # max_pages = how many days back to look (one request per day)
     'trendlyneNews': {'aliases': ['trendlyne', 'insights'], 'file': 'insights.parquet', 'kind': 'trendlyne',
-                      'max_pages': 10, 'site': 'trendlyne', 'key': trendlyne_key},
+                      'max_pages': 10, 'site': 'trendlyne', 'key': trendlyne_key,
+                      # Trendlyne answers HTTP 405 to GitHub's servers (works from home):
+                      # not in "all"; run it by name where it is allowed.
+                      'default': False},
+    'surveillance': {'aliases': ['nse', 'sm', 'asm'], 'file': 'SURVEILLANCE.parquet', 'kind': 'surveillance',
+                     'max_pages': 1, 'site': 'nse'},
 }
 
 RESULTS_FINAL = ['S.No.', 'Company', 'Ticker', 'Link', 'Price (Rs)', 'M.Cap (Cr)', 'P/E',
@@ -913,6 +946,7 @@ UPCOMING_COLS = ['Company', 'Ticker', 'Link', 'Result Date']
 NEWS_COLS = ['date', 'ticker', 'company_url', 'title', 'summary', 'announcement_url']
 MW4ME_COLS = ['Date', 'Headline', 'Link']
 TRENDLYNE_COLS = ['timestamp', 'ticker', 'tag', 'market_insight', 'insight_url']
+SURV_COLS = ['Ticker', 'ASM STAGE', 'ESM STAGE', 'GSM STAGE', 'SME']
 _TL_TS = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:00$')
 
 _MW4ME_DATE = re.compile(r'^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$')
@@ -920,7 +954,7 @@ _MW4ME_DATE = re.compile(r'^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$')
 
 def resolve_sources(spec: str) -> list[str]:
     if not spec or spec.strip().lower() == 'all':
-        return list(SOURCES)
+        return [s for s, c in SOURCES.items() if c.get('default', True)]
     lookup = {}
     for sid, cfg in SOURCES.items():
         lookup[sid.lower()] = sid
@@ -945,7 +979,7 @@ def source_columns(sid: str) -> list[str]:
     if kind == 'trades':
         return ['S.No.'] + SOURCES[sid]['columns']
     return {'results': RESULTS_FINAL, 'upcoming': UPCOMING_COLS, 'news': NEWS_COLS,
-            'mw4me': MW4ME_COLS, 'trendlyne': TRENDLYNE_COLS}[kind]
+            'mw4me': MW4ME_COLS, 'trendlyne': TRENDLYNE_COLS, 'surveillance': SURV_COLS}[kind]
 
 
 # ── Google Sheets (the extension's second target) ──────────────────────────
@@ -964,6 +998,7 @@ SHEETS = {
     'news': ('17PiFFcOOM-DorU6ETTOgykUgkFWhlyg5l690HRveaLs', 'SC_news'),
     'mw4meNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'MoneyWork4Me'),
     'trendlyneNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'TrendlyneNews'),
+    'surveillance': ('1rlG9c8byneWs9kDbDdKv-NSRHzOMXQYED5xkNcQijVU', 'SM'),
 }
 LABEL = {'github': 'GH', 'sheets': 'GS'}
 
@@ -1377,7 +1412,78 @@ def scrape_trendlyne(sc, sid, targets, max_days):
     return _plan(sid, 'prepend', i + 1, states)
 
 
-SCRAPERS = {'trendlyne': scrape_trendlyne, 'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
+def nse_csv(text: str) -> list[list[str]]:
+    """CSV rows, cells trimmed; quoted cells may hold newlines (NSE's headers do)."""
+    rows = []
+    for row in csv.reader(io.StringIO(text.lstrip('\ufeff'))):
+        row = [c.strip() for c in row]
+        if len(row) > 1 or (row and row[0]):
+            rows.append(row)
+    return rows
+
+
+def _nse_headers(rows):
+    return [h.replace('\ufeff', '').replace('ï»¿', '').strip().strip('"\'').lower() for h in rows[0]]
+
+
+def nse_symbol_stage(rows: list[list[str]], label: str) -> dict:
+    """{ticker: stage} like scrapers.js extractSymbolStage: the "(13)" part of a
+    stage is dropped, 'Long Term' / 'Short Term' section rows are skipped, the
+    first entry for a ticker wins."""
+    if not rows:
+        raise LayoutError(f'NSE {label}: empty CSV')
+    h = _nse_headers(rows)
+    si = next((i for i, x in enumerate(h) if 'symbol' in x), -1)
+    gi = next((i for i, x in enumerate(h) if 'stage' in x), -1)
+    if si < 0 or gi < 0:
+        raise LayoutError(f'NSE {label}: no SYMBOL/STAGE column in {rows[0]}')
+    out = {}
+    for row in rows[1:]:
+        if len(row) <= max(si, gi):
+            continue
+        t = row[si].strip().strip('"\'').upper()
+        if not t or 'TERM' in t:
+            continue
+        stage = re.sub(r'\(.*?\)', '', row[gi].strip().strip('"\'')).strip()
+        out.setdefault(t, stage)
+    return out
+
+
+def nse_sme_symbols(rows: list[list[str]]) -> set:
+    if not rows:
+        return set()
+    h = _nse_headers(rows)
+    si = next((i for i, x in enumerate(h) if 'symbol' in x), 0)
+    return {row[si].strip().strip('"\'').upper() for row in rows[1:]
+            if len(row) > si and row[si].strip() and 'TERM' not in row[si].upper()}
+
+
+def scrape_surveillance(sc, sid, targets, _max_pages):
+    """ASM / ESM / GSM stages + SME flag, one row per ticker (full rewrite).
+    Every list must arrive and parse, or nothing is written."""
+    data = {}
+    for label in ('ASM', 'ESM', 'GSM'):
+        text = sc.get(NSE_REPORTS.format(label), save_as=f'{sid}-{label}.csv', as_text=True,
+                      headers={'Accept': 'text/csv,application/json,text/plain,*/*'})
+        data[label] = nse_symbol_stage(nse_csv(text), label)
+        log(f'   {label}: {len(data[label])} tickers')
+    text = sc.get(NSE_SME, save_as=f'{sid}-SME.csv', as_text=True, headers={'Accept': 'text/csv,*/*'})
+    sme = nse_sme_symbols(nse_csv(text))
+    log(f'   SME: {len(sme)} tickers')
+    if not data['ASM'] or not sme:
+        raise LayoutError(f'{sid}: ASM ({len(data["ASM"])}) or SME ({len(sme)}) list came back empty')
+    tickers = sorted(set(data['ASM']) | set(data['ESM']) | set(data['GSM']) | sme)
+    rows = [{'Ticker': t, 'ASM STAGE': data['ASM'].get(t, ''), 'ESM STAGE': data['ESM'].get(t, ''),
+             'GSM STAGE': data['GSM'].get(t, ''), 'SME': 'SME' if t in sme else ''} for t in tickers]
+    old = next((len(t['records']) for t in targets if t['name'] == 'github'), 0)
+    if old and len(rows) < 0.5 * old:
+        raise SourceError(f'{sid}: only {len(rows)} tickers vs {old} saved — not rewriting (NSE sent partial lists?)')
+    log(f'   {len(rows)} tickers in total (was {old})')
+    states = [{'name': t['name'], 'new': rows, 'stopped': True} for t in targets]
+    return _plan(sid, 'rewrite', 4, states)
+
+
+SCRAPERS = {'surveillance': scrape_surveillance, 'trendlyne': scrape_trendlyne, 'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
             'upcoming': scrape_upcoming, 'news': scrape_news}
 
 
@@ -1392,7 +1498,7 @@ def github_target(sid: str, data_dir: str) -> dict:
 def sheets_target(sheets: Sheets, sid: str) -> dict:
     sheet_id, tab = SHEETS[sid]
     cols, kind = source_columns(sid), SOURCES[sid]['kind']
-    if kind == 'upcoming':
+    if kind in ('upcoming', 'surveillance'):
         sheets._tab(sheet_id, tab)                 # only check the tab exists; it is rewritten
         return {'name': 'sheets', 'records': []}
     top = 4 if kind in ('news', 'mw4me', 'trendlyne') else None
@@ -1578,7 +1684,7 @@ def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
                 log(f'⏭  {sid}: already done today at {at} IST — skipped (use force to run again)')
                 sources.remove(sid)
     on_screener = [s for s in sources if SOURCES[s].get('site', 'screener') == 'screener']
-    public = {'mw4me': MoneyWorks4Me, 'trendlyne': Trendlyne}      # no login
+    public = {'mw4me': MoneyWorks4Me, 'trendlyne': Trendlyne, 'nse': NSE}      # no login
     report = args._report
 
     # 1) screener.in — one login, sources one by one
@@ -1638,7 +1744,7 @@ def pending_for_github(report: dict) -> dict:
 
 SHORT_NAMES = {'latestResults': 'Results', 'upcomingResults': 'Upcoming', 'bulkTrades': 'Bulk',
                'blockTrades': 'Block', 'sastTrades': 'SAST', 'insiderTrades': 'Insider',
-               'news': 'News', 'mw4meNews': 'MW4Me', 'trendlyneNews': 'Trendlyne'}
+               'news': 'News', 'mw4meNews': 'MW4Me', 'trendlyneNews': 'Trendlyne', 'surveillance': 'NSE SM'}
 
 
 def _cell(plan, name, res, dry_run):
@@ -1660,7 +1766,7 @@ def _cell(plan, name, res, dry_run):
 
 def write_summary(report: dict, results: dict | None, dry_run: bool):
     results = results or {}
-    lines = ['## screener.in + MoneyWorks4Me + Trendlyne sync' + (' (dry run — nothing written)' if dry_run else ''), '',
+    lines = ['## Terminal data sync (screener.in, MoneyWorks4Me, Trendlyne, NSE)' + (' (dry run — nothing written)' if dry_run else ''), '',
              '| Source | Pages | GitHub parquet | Google Sheet |', '|---|---|---|---|']
     for plan in report['plans']:
         r = results.get(plan['source'], {})
