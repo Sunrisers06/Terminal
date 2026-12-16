@@ -1,9 +1,9 @@
-name: screener.in + MoneyWorks4Me + Trendlyne sync
+name: Terminal data sync
 
 # Runs "python screener_sync.py": logs in to screener.in, reads the seven
 # sources ONE BY ONE (results, upcoming, bulk, block, SAST, insider,
 # announcements) at a reading pace, then MoneyWorks4Me company news and
-# Trendlyne market insights (public, no login; if a site refuses us only that
+# NSE surveillance lists (public, no login; if a site refuses us only that
 # source stops), and saves
 # only what is new — to the parquet files here AND to the Google Sheets.
 #
@@ -67,6 +67,7 @@ jobs:
       FILES: >-
         Results.parquet Upcoming_Result.parquet BulkTrades.parquet BlockTrades.parquet
         SastTrades.parquet InsiderTrades.parquet NSE_news.parquet news.parquet insights.parquet
+        SURVEILLANCE.parquet
         screener_sync_state.json
     steps:
       - uses: actions/checkout@v4
