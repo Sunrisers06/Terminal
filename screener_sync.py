@@ -596,6 +596,21 @@ class Screener:
             time.sleep(random.uniform(*BETWEEN_SOURCES))
 
     @staticmethod
+    def _why(r) -> str:
+        """', server X: <first words of the page>' — to tell a firewall from a bug."""
+        headers = getattr(r, 'headers', None) or {}
+        server = headers.get('Server') or headers.get('server') or ''
+        body = re.sub(r'<[^>]+>', ' ', (getattr(r, 'text', '') or '')[:2000])
+        body = re.sub(r'\s+', ' ', body).strip()[:140]
+        extra = [f'server {server}'] if server else []
+        for h in ('x-cache', 'x-amz-cf-pop', 'cf-ray'):
+            if headers.get(h):
+                extra.append(f'{h} {headers.get(h)}')
+        if body:
+            extra.append(f'"{body}"')
+        return (', ' + ', '.join(extra)) if extra else ''
+
+    @staticmethod
     def _is_challenge(r: requests.Response) -> bool:
         head = r.text[:4000] if r.text else ''
         return ('Just a moment' in head or 'cf-chl' in head or 'Attention Required' in head
@@ -698,8 +713,8 @@ class Screener:
                 warn(f'HTTP 429 (slow down) — waiting {wait}s')
                 time.sleep(wait)
                 continue
-            if r.status_code == 403 or self._is_challenge(r):
-                raise BlockedError(f'{self.name} refused {url} (HTTP {r.status_code}) — stopping so '
+            if r.status_code in (403, 405) or self._is_challenge(r):
+                raise BlockedError(f'{self.name} refused {url} (HTTP {r.status_code}{self._why(r)}) — stopping so '
                                f'we are not flagged')
             if r.status_code >= 500:
                 if attempt >= 4:
@@ -717,7 +732,7 @@ class Screener:
                 attempt = 0
                 continue
             if r.status_code != 200:
-                raise SourceError(f'{url}: HTTP {r.status_code}')
+                raise SourceError(f'{url}: HTTP {r.status_code}{self._why(r)}')
 
             self.pages_fetched += 1
             self._referer = url
@@ -1376,11 +1391,17 @@ def scrape_trendlyne(sc, sid, targets, max_days):
     states = [{'name': t['name'], 'stop': {trendlyne_key(r) for r in t['records'][:4]},
                'seen': set(), 'new': [], 'stopped': False} for t in targets]
     today, i = ist_today(), 0
+    # A browser opens the market-insights page first (it sets Trendlyne's cookies)
+    # and the page then asks the API for the data, with the page as Referer.
+    first_day = today.strftime('%Y-%m-%d')
+    sc.get(f'{TRENDLYNE}/market-insights/?start_date={first_day}&end_date={first_day}', save_as=f'{sid}-page.html')
+    csrf = sc.s.cookies.get('csrftoken')
     for i in range(max_days):
         day = (today - timedelta(days=i)).strftime('%Y-%m-%d')
         data = sc.get(f'{TRENDLYNE}/equity/api/market-insight/?start_date={day}&end_date={day}',
                       save_as=f'{sid}-{day}.json', as_json=True,
-                      headers={'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest'})
+                      headers={'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest',
+                               **({'X-CSRFToken': csrf} if csrf else {})})
         body = data.get('body') if isinstance(data, dict) else None
         items = body.get('marketInsights') if isinstance(body, dict) else None
         if not isinstance(items, list):
