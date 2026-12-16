@@ -1,0 +1,171 @@
+name: screener.in + MoneyWorks4Me sync
+
+# Runs "python screener_sync.py": logs in to screener.in, reads the seven
+# sources ONE BY ONE (results, upcoming, bulk, block, SAST, insider,
+# announcements) at a reading pace, then MoneyWorks4Me company news (public,
+# no login; if its firewall refuses us only that source stops), and saves
+# only what is new — to the parquet files here AND to the Google Sheets.
+#
+# Started by cron-job.org every day at 01:00 IST through workflow_dispatch
+# (no GitHub `schedule:` — GitHub starts cron runs hours late). Also has a
+# "Run workflow" button in the Actions tab.
+#
+# Exactly ONE commit and ONE push per run, holding every file that changed.
+# If main moved meanwhile (the extension or the MF job pushed), the commit is
+# rebuilt on top of the new main from the saved scrape — screener.in is NOT
+# read again — and pushed once more. Rows already present are skipped.
+#
+# Secrets needed (Settings → Secrets and variables → Actions):
+#   SCREENER_USERNAME   screener.in login email
+#   SCREENER_PASSWORD   screener.in password
+#   GOOGLE_CREDENTIALS  the whole creds.json (Google service account) — without
+#                       it the run updates GitHub only
+# Optional — a short status message on your phone after every run:
+#   TELEGRAM_BOT_TOKEN  the bot's token (the same bot as the IPO alerts is fine)
+#   TELEGRAM_CHAT_ID    the chat / group id (a group id starts with -100)
+#   TELEGRAM_THREAD_ID  only for a group with topics: the topic's number
+#                       (e.g. "Research"); leave unset for a normal chat
+
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Sources: all, or a list like "bulk,block,news"'
+        type: string
+        default: 'all'
+      max_pages:
+        description: 'Page limit per source (0 = built-in limits)'
+        type: string
+        default: '0'
+      dry_run:
+        description: 'Dry run: read the sites and Sheets, write nothing anywhere'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Never two runs at once: a second start waits for the first to finish.
+concurrency:
+  group: screener-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      FILES: >-
+        Results.parquet Upcoming_Result.parquet BulkTrades.parquet BlockTrades.parquet
+        SastTrades.parquet InsiderTrades.parquet NSE_news.parquet news.parquet
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-screener.txt
+
+      - name: Install packages
+        run: pip install -r requirements-screener.txt
+
+      - name: Read screener.in + MoneyWorks4Me (one source at a time)
+        id: scrape
+        env:
+          SCREENER_USERNAME: ${{ secrets.SCREENER_USERNAME }}
+          SCREENER_PASSWORD: ${{ secrets.SCREENER_PASSWORD }}
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+          SOURCES: ${{ inputs.sources || 'all' }}
+          MAX_PAGES: ${{ inputs.max_pages || '0' }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set +e
+          case "$MAX_PAGES" in ''|*[!0-9]*) echo "::error::max_pages must be a number"; exit 2 ;; esac
+          python screener_sync.py run --sources "$SOURCES" --max-pages "$MAX_PAGES" --out "$RUNNER_TEMP/screener_pending.json" \
+            --status-file "$RUNNER_TEMP/status.txt" $DRY_RUN
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Scrape exit code: $code"
+          # 2 = nothing scraped (login failed / blocked): stop here, but no commit to make.
+          exit 0
+
+      - name: Commit and push (single push)
+        id: push
+        if: ${{ !inputs.dry_run && steps.scrape.outputs.code != '2' }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+
+          stage() {
+            for f in $FILES; do [ -f "$f" ] && git add -- "$f"; done
+          }
+
+          stage
+          if git diff --cached --quiet; then
+            echo "Nothing new — no commit, no push."
+            exit 0
+          fi
+          MSG="screener.in sync — $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M') IST"
+          git commit -q -m "$MSG"
+
+          for i in 1 2 3 4 5; do
+            if git push -q origin HEAD:main; then
+              echo "Pushed: $(git log -1 --format='%h %s')"
+              exit 0
+            fi
+            echo "Push rejected (main moved). Rebuilding the commit on the new main… ($i/5)"
+            sleep $((i * 10))
+            git fetch -q --depth 1 origin main
+            git reset -q --hard origin/main
+            python screener_sync.py apply "$RUNNER_TEMP/screener_pending.json"
+            stage
+            if git diff --cached --quiet; then
+              echo "Everything was already on main — nothing to push."
+              exit 0
+            fi
+            git commit -q -m "$MSG"
+          done
+          echo "::error::Could not push after 5 attempts."
+          exit 1
+
+      - name: Send status to Telegram
+        if: always()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
+          PUSH: ${{ steps.push.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then echo "Telegram not set up — skipped."; exit 0; fi
+          f="$RUNNER_TEMP/status.txt"
+          [ -s "$f" ] || echo "❌ Terminal sync did not finish" > "$f"
+          [ "$PUSH" = "failure" ] && echo "❌ Push to GitHub failed" >> "$f"
+          echo "$RUN_URL" >> "$f"
+          thread=()
+          [ -n "$TG_THREAD" ] && thread=(--data-urlencode "message_thread_id=${TG_THREAD}")
+          code=$(curl -sS --max-time 20 -o "$RUNNER_TEMP/tg.json" -w "%{http_code}" \
+            "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT}" "${thread[@]}" --data-urlencode "text@${f}" \
+            --data-urlencode "disable_web_page_preview=true") || code=000
+          if [ "$code" = "200" ]; then
+            echo "Telegram: sent."
+          else
+            # Telegram's error text (e.g. "chat not found", "message thread not found"); never the token.
+            echo "::warning::Telegram send failed (HTTP $code): $(grep -o '"description":"[^"]*"' "$RUNNER_TEMP/tg.json" 2>/dev/null)"
+          fi
+
+      - name: Final status
+        if: always()
+        env:
+          CODE: ${{ steps.scrape.outputs.code }}
+        run: |
+          case "$CODE" in
+            0) echo "All sources OK." ;;
+            1) echo "::error::Some sources failed — see the summary. The others were saved."; exit 1 ;;
+            2) echo "::error::Nothing was read (login failed or screener.in refused). Nothing changed."; exit 1 ;;
+            *) echo "::error::Scrape step did not finish (code '$CODE')."; exit 1 ;;
+          esac
