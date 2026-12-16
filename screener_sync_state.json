@@ -1,8 +1,44 @@
 {
+ "blockTrades": {
+  "date": "2026-12-16",
+  "github_added": 0,
+  "sheets_added": 0,
+  "time": "08:36"
+ },
+ "bulkTrades": {
+  "date": "2026-12-16",
+  "github_added": 191,
+  "sheets_added": 191,
+  "time": "08:36"
+ },
+ "latestResults": {
+  "date": "2026-12-16",
+  "github_added": 2,
+  "sheets_added": 2,
+  "time": "08:36"
+ },
  "mw4meNews": {
   "date": "2026-12-16",
   "github_added": 39,
   "sheets_added": 39,
   "time": "08:20"
+ },
+ "news": {
+  "date": "2026-12-16",
+  "github_added": 119,
+  "sheets_added": 119,
+  "time": "08:36"
+ },
+ "sastTrades": {
+  "date": "2026-12-16",
+  "github_added": 0,
+  "sheets_added": 0,
+  "time": "08:36"
+ },
+ "upcomingResults": {
+  "date": "2026-12-16",
+  "github_added": 5,
+  "sheets_added": 5,
+  "time": "08:36"
  }
 }
