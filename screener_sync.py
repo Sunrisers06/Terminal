@@ -16,6 +16,7 @@ the extension writes and the Terminal reads them unchanged.
     insiderTrades     /trades/insiders/             InsiderTrades.parquet    prepend
     news              /announcements/               NSE_news.parquet         prepend
     mw4meNews         moneyworks4me.com company news news.parquet             prepend (no login)
+    trendlyneNews     trendlyne.com market insights  insights.parquet         prepend (no login)
 
 Two targets, like the extension: the parquet files in this repo (GitHub) and
 the Google Sheets (service account from the GOOGLE_CREDENTIALS secret). Each
@@ -82,6 +83,7 @@ from bs4 import BeautifulSoup, Comment, NavigableString, Tag
 
 BASE = 'https://www.screener.in'
 MW4ME = 'https://www.moneyworks4me.com'
+TRENDLYNE = 'https://trendlyne.com'
 IST = timezone(timedelta(hours=5, minutes=30))     # India has no DST
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
@@ -199,32 +201,50 @@ def _relative_day(raw: str, pad: bool) -> str | None:
     return None
 
 
-def norm_date_trades(raw) -> str:
-    """'14 Dec 2026' → '14-Dec-2026' (bulk / block / sast)."""
-    raw = (raw or '').strip()
-    m = re.search(r'(\d{1,2})\s+(\w+)\s+(\d{4})', raw, re.ASCII)
+_MONTHS = {m: f'{i:02d}' for i, m in enumerate(
+    ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
+
+
+def _day_mon_year(raw: str):
+    """(day, 'Mon', year) from '14 Dec 2026', '14 December 2026' or
+    'Dec 14, 2026' / 'December 14, 2026' — screener shows all of these."""
+    m = re.search(r'(\d{1,2})\s+([A-Za-z]{3,})\.?\s+(\d{4})', raw)
     if m:
-        mon = m.group(2)[:3]
-        return f'{int(m.group(1))}-{mon[:1].upper()}{mon[1:].lower()}-{m.group(3)}'
-    return _relative_day(raw, pad=False) or raw
+        d, mon, y = m.group(1), m.group(2), m.group(3)
+    else:
+        m = re.search(r'([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})', raw)
+        if not m:
+            return None
+        mon, d, y = m.group(1), m.group(2), m.group(3)
+    mon = mon[:3].capitalize()
+    if mon.lower() not in _MONTHS:
+        return None
+    return int(d), mon, y
+
+
+def _norm_date(raw, pad: bool) -> str:
+    raw = (raw or '').strip()
+    dmy = _day_mon_year(raw)
+    if dmy:
+        d, mon, y = dmy
+        return f'{d:02d}-{mon}-{y}' if pad else f'{d}-{mon}-{y}'
+    return _relative_day(raw, pad=pad) or raw
+
+
+def norm_date_trades(raw) -> str:
+    """→ '14-Dec-2026' (bulk / block / sast)."""
+    return _norm_date(raw, pad=False)
 
 
 def norm_date_insider(raw) -> str:
-    """'Dec 14, 2026' → '14-Dec-2026'."""
-    raw = (raw or '').strip()
-    m = re.search(r'(\w{3})\s+(\d{1,2}),\s+(\d{4})', raw, re.ASCII)
-    if m:
-        return f'{int(m.group(2))}-{m.group(1)}-{m.group(3)}'
-    return _relative_day(raw, pad=False) or raw
+    """→ '14-Dec-2026'. The extension saved '14 December 2026' unchanged when
+    screener showed that form; it is normalised here (dedup matches both)."""
+    return _norm_date(raw, pad=False)
 
 
 def norm_date_news(raw) -> str:
-    """'Dec 5, 2026' → '05-Dec-2026'."""
-    raw = (raw or '').strip()
-    m = re.search(r'(\w{3})\s+(\d{1,2}),\s+(\d{4})', raw, re.ASCII)
-    if m:
-        return f'{m.group(2).zfill(2)}-{m.group(1)}-{m.group(3)}'
-    return _relative_day(raw, pad=True) or raw
+    """→ '05-Dec-2026'."""
+    return _norm_date(raw, pad=True)
 
 
 # ── Page extractors (ported from sync/extractors.js) ───────────────────────
@@ -279,10 +299,6 @@ def extract_latest_results(soup: BeautifulSoup):
                 row[f'{name} (Current)'], row[f'{name} (Previous)'], row[f'{name} (YoY Qtr)'] = v
         rows.append(row)
     return rows, False
-
-
-_MONTHS = {m: f'{i:02d}' for i, m in enumerate(
-    ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
 
 
 def extract_upcoming_results(soup: BeautifulSoup):
@@ -515,6 +531,7 @@ def extract_mw4me(soup: BeautifulSoup):
 # ── Layout checks: refuse to save rows that no longer look right ───────────
 
 _TRADE_DATE = re.compile(r'^\d{1,2}-[A-Za-z]{3}-\d{4}$')
+_ANY_DATE = object()          # check_layout: any date _canon_date understands
 _ISO_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 
@@ -523,8 +540,13 @@ def check_layout(source: str, rows: list[dict], field: str, pattern=None, min_sh
     matching `pattern`). Otherwise the parser is reading the wrong thing."""
     if not rows:
         return
-    good = sum(1 for r in rows if (r.get(field) or '').strip()
-               and (pattern is None or pattern.match(r[field].strip())))
+    def fits(v):
+        if pattern is None:
+            return True
+        if pattern is _ANY_DATE:
+            return _canon_date(v) is not None
+        return bool(pattern.match(v))
+    good = sum(1 for r in rows if (r.get(field) or '').strip() and fits(r[field].strip()))
     if good / len(rows) < min_share:
         sample = json.dumps(rows[0], ensure_ascii=False)[:300]
         raise LayoutError(f'{source}: only {good}/{len(rows)} rows have a valid "{field}" — '
@@ -637,7 +659,7 @@ class Screener:
             '; '.join(hint) + '. Check SCREENER_USERNAME / SCREENER_PASSWORD (an account that only uses ' \
             '"Continue with Google" has no password — set one on screener.in first).'
 
-    def get(self, url: str, save_as: str | None = None) -> BeautifulSoup:
+    def get(self, url: str, save_as: str | None = None, as_json: bool = False, headers: dict | None = None):
         """One page, with retries for network errors / 5xx, one re-login if the
         session drops, and an immediate stop if we're being refused."""
         relogged = False
@@ -646,7 +668,7 @@ class Screener:
             attempt += 1
             self._wait_turn()
             try:
-                r = self.s.get(url, timeout=(15, 60), headers={'Referer': self._referer})
+                r = self.s.get(url, timeout=(15, 60), headers={'Referer': self._referer, **(headers or {})})
                 err = None
             except requests.RequestException as e:
                 r, err = None, e
@@ -695,6 +717,11 @@ class Screener:
                 os.makedirs(self.save_html, exist_ok=True)
                 with open(os.path.join(self.save_html, save_as), 'w', encoding='utf-8') as f:
                     f.write(r.text)
+            if as_json:
+                try:
+                    return r.json()
+                except ValueError:
+                    raise LayoutError(f'{url}: expected JSON, got {r.headers.get("Content-Type", "?")}') from None
             soup = BeautifulSoup(r.text, 'html5lib')
             if self.needs_login and soup.select_one('input[name="password"]') \
                     and soup.select_one('input[name="csrfmiddlewaretoken"]'):
@@ -710,6 +737,19 @@ class MoneyWorks4Me(Screener):
     def __init__(self, save_html: str | None = None):
         super().__init__('', '', save_html)
         self._referer = MW4ME + '/'
+
+    def login(self):
+        pass
+
+
+class Trendlyne(Screener):
+    """Public JSON the market-insights page itself loads. No login."""
+    needs_login = False
+    name = 'trendlyne.com'
+
+    def __init__(self, save_html: str | None = None):
+        super().__init__('', '', save_html)
+        self._referer = TRENDLYNE + '/market-insights/'
 
     def login(self):
         pass
@@ -819,6 +859,11 @@ def state_updates(report: dict, results: dict, sheets_given: bool) -> dict:
     return out
 
 
+def trendlyne_key(r: dict) -> str:
+    """The extension's identity for an insight: tag || text || url."""
+    return f"{r.get('tag', '')}||{r.get('market_insight', '')}||{r.get('insight_url', '')}"
+
+
 # ── Sources ────────────────────────────────────────────────────────────────
 
 TRADE_COLS = ['Company', 'Ticker', 'Company Link', 'Person', 'Person Link', 'Date', 'Type',
@@ -851,6 +896,9 @@ SOURCES = {
              'key': 'announcement_url'},
     'mw4meNews': {'aliases': ['mw4me', 'moneyworks'], 'file': 'news.parquet', 'kind': 'mw4me', 'max_pages': 10,
                   'site': 'mw4me', 'key': 'Link'},
+    # max_pages = how many days back to look (one request per day)
+    'trendlyneNews': {'aliases': ['trendlyne', 'insights'], 'file': 'insights.parquet', 'kind': 'trendlyne',
+                      'max_pages': 10, 'site': 'trendlyne', 'key': trendlyne_key},
 }
 
 RESULTS_FINAL = ['S.No.', 'Company', 'Ticker', 'Link', 'Price (Rs)', 'M.Cap (Cr)', 'P/E',
@@ -864,6 +912,9 @@ RESULTS_STOP = ['Company', 'Qtr Name (Current)', 'Qtr Name (Previous)', 'Qtr Nam
 UPCOMING_COLS = ['Company', 'Ticker', 'Link', 'Result Date']
 NEWS_COLS = ['date', 'ticker', 'company_url', 'title', 'summary', 'announcement_url']
 MW4ME_COLS = ['Date', 'Headline', 'Link']
+TRENDLYNE_COLS = ['timestamp', 'ticker', 'tag', 'market_insight', 'insight_url']
+_TL_TS = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:00$')
+
 _MW4ME_DATE = re.compile(r'^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$')
 
 
@@ -894,7 +945,7 @@ def source_columns(sid: str) -> list[str]:
     if kind == 'trades':
         return ['S.No.'] + SOURCES[sid]['columns']
     return {'results': RESULTS_FINAL, 'upcoming': UPCOMING_COLS, 'news': NEWS_COLS,
-            'mw4me': MW4ME_COLS}[kind]
+            'mw4me': MW4ME_COLS, 'trendlyne': TRENDLYNE_COLS}[kind]
 
 
 # ── Google Sheets (the extension's second target) ──────────────────────────
@@ -912,6 +963,7 @@ SHEETS = {
     'insiderTrades': ('1FUxxA-RfttyXJD4xk6Oq12jkuaybGM46uDjqOEMZK6A', 'InsiderTrades'),
     'news': ('17PiFFcOOM-DorU6ETTOgykUgkFWhlyg5l690HRveaLs', 'SC_news'),
     'mw4meNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'MoneyWork4Me'),
+    'trendlyneNews': ('17tU7IR4AA0jfWYSdK1WlYnzr4NKb3VtIu8_Rc4r2nQU', 'TrendlyneNews'),
 }
 LABEL = {'github': 'GH', 'sheets': 'GS'}
 
@@ -1082,7 +1134,7 @@ def scrape_trades(sc, sid: str, targets: list[dict], max_pages: int):
                 raise LayoutError(f'{sid}: page 1 has no rows — layout changed or not logged in')
             _end_of_list(states)
             break
-        check_layout(sid, rows, 'Date', _TRADE_DATE)
+        check_layout(sid, rows, 'Date', _ANY_DATE)
         check_layout(sid, rows, 'Company')
         for row in rows:
             if is_invalid_ticker(row.get('Ticker')):
@@ -1245,7 +1297,7 @@ def scrape_news(sc, sid, targets, max_pages):
             return f'{BASE}/announcements/'
         return f'{BASE}/announcements/{nxt}' if nxt else None     # no "load more": end of feed
     return _scrape_feed(sc, sid, targets, max_pages, 'announcement_url', url_for,
-                        extract_news, 'date', _TRADE_DATE, skip_row=lambda r: r['ticker'].isdigit())
+                        extract_news, 'date', _ANY_DATE, skip_row=lambda r: r['ticker'].isdigit())
 
 
 def scrape_mw4me(sc, sid, targets, max_pages):
@@ -1258,7 +1310,74 @@ def scrape_mw4me(sc, sid, targets, max_pages):
     return _scrape_feed(sc, sid, targets, max_pages, 'Link', url_for, extract, 'Date', _MW4ME_DATE)
 
 
-SCRAPERS = {'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
+def trendlyne_row(item: dict) -> dict:
+    """One API item → the extension's insights.parquet row."""
+    ts = re.sub(r'\s+', ' ', str(item.get('timeStamp') or '')).strip()
+    m = re.search(r'(\d{1,2})\s+([A-Za-z]{3})[a-z]*,?\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?', ts, re.I)
+    timestamp = ''
+    if m and m.group(2)[:3].lower() in _MONTHS:
+        hh = int(m.group(4))
+        if m.group(6):
+            if m.group(6).upper() == 'PM' and hh < 12:
+                hh += 12
+            if m.group(6).upper() == 'AM' and hh == 12:
+                hh = 0
+        timestamp = (f'{m.group(3)}-{_MONTHS[m.group(2)[:3].lower()]}-{int(m.group(1)):02d} '
+                     f'{hh:02d}:{m.group(5)}:00')
+    url = str(item.get('url') or item.get('completeUrl') or '')
+    mt = re.search(r'/(?:equity|stock|portfolio)/\d+/([^/]+)/', url, re.I)
+    ticker = (mt.group(1) if mt else str(item.get('stockCode') or 'UNKNOWN')).upper()
+    insight_url = str(item.get('screenRedirectUrl') or '')
+    if insight_url.startswith('/'):
+        insight_url = TRENDLYNE + insight_url
+    return {'timestamp': timestamp, 'ticker': ticker, 'tag': str(item.get('label') or 'General').strip(),
+            'market_insight': re.sub(r'\s+', ' ', str(item.get('notification') or '')).strip(),
+            'insight_url': insight_url}
+
+
+def scrape_trendlyne(sc, sid, targets, max_days):
+    """Walk back one day at a time from today (IST), newest first, until every
+    target reaches an insight it already has."""
+    states = [{'name': t['name'], 'stop': {trendlyne_key(r) for r in t['records'][:4]},
+               'seen': set(), 'new': [], 'stopped': False} for t in targets]
+    today, i = ist_today(), 0
+    for i in range(max_days):
+        day = (today - timedelta(days=i)).strftime('%Y-%m-%d')
+        data = sc.get(f'{TRENDLYNE}/equity/api/market-insight/?start_date={day}&end_date={day}',
+                      save_as=f'{sid}-{day}.json', as_json=True,
+                      headers={'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest'})
+        body = data.get('body') if isinstance(data, dict) else None
+        items = body.get('marketInsights') if isinstance(body, dict) else None
+        if not isinstance(items, list):
+            raise LayoutError(f'{sid}: Trendlyne answered without a marketInsights list — the API changed')
+        rows = [trendlyne_row(it) for it in items if isinstance(it, dict)]
+        check_layout(sid, rows, 'market_insight')
+        check_layout(sid, rows, 'timestamp', _TL_TS)
+        rows = sorted((r for r in rows if r['timestamp'].startswith(day)), key=lambda r: r['timestamp'], reverse=True)
+        if len(items) >= 200 and (body.get('curtailMessage') or '') and len(rows) >= 200:
+            warn(f'{sid}: Trendlyne capped {day} at 200 insights — some from that day may be missing')
+        before = [len(st['new']) for st in states]
+        for row in rows:
+            k = trendlyne_key(row)
+            for st in states:
+                if not st['stopped'] and k in st['stop']:
+                    st['stopped'] = True
+            if _all_stopped(states):
+                break
+            for st in states:
+                if st['stopped'] or k in st['seen']:
+                    continue
+                st['seen'].add(k)
+                st['new'].append(row)
+        log(f'   {day}: {len(rows)} insights · ' + ' · '.join(
+            f'[{LABEL[st["name"]]}] +{len(st["new"]) - b}' + (' ✓' if st['stopped'] else '')
+            for st, b in zip(states, before)))
+        if _all_stopped(states):
+            break
+    return _plan(sid, 'prepend', i + 1, states)
+
+
+SCRAPERS = {'trendlyne': scrape_trendlyne, 'mw4me': scrape_mw4me, 'trades': scrape_trades, 'results': scrape_results,
             'upcoming': scrape_upcoming, 'news': scrape_news}
 
 
@@ -1276,7 +1395,7 @@ def sheets_target(sheets: Sheets, sid: str) -> dict:
     if kind == 'upcoming':
         sheets._tab(sheet_id, tab)                 # only check the tab exists; it is rewritten
         return {'name': 'sheets', 'records': []}
-    top = 4 if kind in ('news', 'mw4me') else None
+    top = 4 if kind in ('news', 'mw4me', 'trendlyne') else None
     return {'name': 'sheets', 'records': sheets.records(sheet_id, tab, cols, top)}
 
 
@@ -1321,8 +1440,9 @@ def apply_github(plan: dict, data_dir: str) -> dict:
     as_plan_names = remap(columns, existing, plan['columns'])
     key = SOURCES[sid].get('key')
     if key:
-        have = {r[key] for r in as_plan_names}
-        fresh = [r for r in rows if not r[key] or r[key] not in have]
+        kf = key if callable(key) else (lambda r, k=key: r[k])
+        have = {kf(r) for r in as_plan_names}
+        fresh = [r for r in rows if not kf(r) or kf(r) not in have]
     else:
         fp_cols = SOURCES[sid]['fp']
         have = {fingerprint(r, fp_cols) for r in as_plan_names}
@@ -1458,7 +1578,7 @@ def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
                 log(f'⏭  {sid}: already done today at {at} IST — skipped (use force to run again)')
                 sources.remove(sid)
     on_screener = [s for s in sources if SOURCES[s].get('site', 'screener') == 'screener']
-    on_mw4me = [s for s in sources if SOURCES[s].get('site') == 'mw4me']
+    public = {'mw4me': MoneyWorks4Me, 'trendlyne': Trendlyne}      # no login
     report = args._report
 
     # 1) screener.in — one login, sources one by one
@@ -1482,18 +1602,23 @@ def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
         finally:
             report['pages_fetched'] += sc.pages_fetched if sc else 0
 
-    # 2) MoneyWorks4Me — no login; a block here stops only this source
-    if on_mw4me:
-        if on_screener:
+    # 2) MoneyWorks4Me, Trendlyne — no login; a block stops only that source
+    first = not on_screener
+    for site, client_cls in public.items():
+        todo = [s for s in sources if SOURCES[s].get('site') == site]
+        if not todo:
+            continue
+        if not first:
             time.sleep(random.uniform(*BETWEEN_SOURCES))
-        mw = MoneyWorks4Me(save_html=args.save_html)
-        for sid in on_mw4me:
+        first = False
+        client = client_cls(save_html=args.save_html)
+        for sid in todo:
             try:
-                _scrape_one(mw, sid, args, report, sheets)
+                _scrape_one(client, sid, args, report, sheets)
             except BlockedError as e:
                 error(str(e))
                 report['failed'][sid] = str(e)
-        report['pages_fetched'] += mw.pages_fetched
+        report['pages_fetched'] += client.pages_fetched
 
     if not report['failed']:
         code = 0
@@ -1513,7 +1638,7 @@ def pending_for_github(report: dict) -> dict:
 
 SHORT_NAMES = {'latestResults': 'Results', 'upcomingResults': 'Upcoming', 'bulkTrades': 'Bulk',
                'blockTrades': 'Block', 'sastTrades': 'SAST', 'insiderTrades': 'Insider',
-               'news': 'News', 'mw4meNews': 'MW4Me'}
+               'news': 'News', 'mw4meNews': 'MW4Me', 'trendlyneNews': 'Trendlyne'}
 
 
 def _cell(plan, name, res, dry_run):
@@ -1535,7 +1660,7 @@ def _cell(plan, name, res, dry_run):
 
 def write_summary(report: dict, results: dict | None, dry_run: bool):
     results = results or {}
-    lines = ['## screener.in + MoneyWorks4Me sync' + (' (dry run — nothing written)' if dry_run else ''), '',
+    lines = ['## screener.in + MoneyWorks4Me + Trendlyne sync' + (' (dry run — nothing written)' if dry_run else ''), '',
              '| Source | Pages | GitHub parquet | Google Sheet |', '|---|---|---|---|']
     for plan in report['plans']:
         r = results.get(plan['source'], {})
