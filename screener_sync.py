@@ -22,6 +22,10 @@ the Google Sheets (service account from the GOOGLE_CREDENTIALS secret). Each
 keeps its own "up to" point, so a Sheet that is behind or ahead of the parquet
 still ends up right. A Sheets problem never blocks the GitHub update.
 
+Once a day per source: a source that finished today (IST) — every target
+written — is recorded in screener_sync_state.json and skipped by any later run
+that day, so a re-run only does what is left. --force ignores this.
+
 Two phases, so a GitHub write can be safely repeated:
     scrape  log in, read pages, save what is new to a pending JSON file
     apply   add the pending rows to the parquet files on disk
@@ -755,6 +759,66 @@ def remap(columns: list[str], records: list[dict], expected: list[str]) -> list[
             for r in records]
 
 
+# ── Once-a-day state ───────────────────────────────────────────────────────
+
+STATE_FILE = 'screener_sync_state.json'
+
+
+def load_state(data_dir: str) -> dict:
+    path = os.path.join(data_dir, STATE_FILE)
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (ValueError, OSError) as e:
+        warn(f'{STATE_FILE} unreadable ({type(e).__name__}) — treating every source as not done today')
+        return {}
+
+
+def save_state(data_dir: str, updates: dict) -> None:
+    """Merge per-source entries into the state file (atomic write)."""
+    if not updates:
+        return
+    state = load_state(data_dir)
+    state.update(updates)
+    path = os.path.join(data_dir, STATE_FILE)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(state, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write('\n')
+    os.replace(tmp, path)
+
+
+def done_today(state: dict, sid: str) -> str | None:
+    """'HH:MM' if this source already finished today (IST), else None."""
+    e = state.get(sid) or {}
+    return e.get('time') if e.get('date') == ist_today().strftime('%Y-%m-%d') else None
+
+
+def state_updates(report: dict, results: dict, sheets_given: bool) -> dict:
+    """Sources whose every target was written (or had nothing new) this run."""
+    now = ist_today()
+    out = {}
+    for plan in report['plans']:
+        sid, r = plan['source'], results.get(plan['source'], {})
+        gh = r.get('github')
+        if not gh or gh['msg'].startswith('WRITE FAILED'):
+            continue
+        if sheets_given:
+            if report.get('sheets_off') or sid in report['sheets_failed']:
+                continue
+            gs = r.get('sheets')
+            if 'sheets' in plan['targets'] and (not gs or gs['msg'].startswith('WRITE FAILED')):
+                continue
+        out[sid] = {'date': now.strftime('%Y-%m-%d'), 'time': now.strftime('%H:%M'),
+                    'github_added': gh['added'] if gh['written'] else 0,
+                    'sheets_added': (r['sheets']['added'] if r.get('sheets', {}).get('written') else 0)
+                    if 'sheets' in r else None}
+    return out
+
+
 # ── Sources ────────────────────────────────────────────────────────────────
 
 TRADE_COLS = ['Company', 'Ticker', 'Company Link', 'Person', 'Person Link', 'Date', 'Type',
@@ -1384,6 +1448,15 @@ def _scrape_one(client, sid, args, report, sheets):
 
 def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
     sources = resolve_sources(args.sources)
+    if not args.force:
+        state = load_state(args.data_dir)
+        for sid in list(sources):
+            at = done_today(state, sid)
+            if at:
+                report_skip = args._report.setdefault('done_today', {})
+                report_skip[sid] = at
+                log(f'⏭  {sid}: already done today at {at} IST — skipped (use force to run again)')
+                sources.remove(sid)
     on_screener = [s for s in sources if SOURCES[s].get('site', 'screener') == 'screener']
     on_mw4me = [s for s in sources if SOURCES[s].get('site') == 'mw4me']
     report = args._report
@@ -1425,13 +1498,13 @@ def cmd_scrape(args, sheets: Sheets | None) -> tuple[int, dict]:
     if not report['failed']:
         code = 0
     else:
-        code = 2 if not report['plans'] else 1
+        code = 2 if not report['plans'] and not report.get('done_today') else 1
     return code, report
 
 
 def pending_for_github(report: dict) -> dict:
     """What `apply` needs after a push conflict: the GitHub rows only."""
-    return {'started': report['started'], 'plans': [
+    return {'started': report['started'], 'state_updates': report.get('state_updates', {}), 'plans': [
         {**{k: v for k, v in p.items() if k != 'targets'},
          'targets': {'github': p['targets']['github']}} for p in report['plans'] if 'github' in p['targets']]}
 
@@ -1472,6 +1545,8 @@ def write_summary(report: dict, results: dict | None, dry_run: bool):
         lines.append(f'| {plan["source"]} | {plan["pages"]} | {_cell(plan, "github", r.get("github"), dry_run)} | {gs} |')
     for sid, msg in report['failed'].items():
         lines.append(f'| {sid} | – | ❌ {msg[:200]} | – |')
+    for sid, at in report.get('done_today', {}).items():
+        lines.append(f'| {sid} | – | ✔ done today at {at} — skipped | ✔ |')
     if report['fatal']:
         lines += ['', f'**Stopped:** {report["fatal"]}']
     if report.get('sheets_off'):
@@ -1508,8 +1583,10 @@ def short_status(report: dict, results: dict | None, dry_run: bool) -> str:
             sheet_bad.append(name)
     for sid in report['failed']:
         parts.append(f'{SHORT_NAMES.get(sid, sid)} ❌')
+    for sid in report.get('done_today', {}):
+        parts.append(f'{SHORT_NAMES.get(sid, sid)} ✔')
     bad = bad or bool(sheet_bad)
-    icon = '❌' if report['failed'] and not report['plans'] else ('⚠️' if bad else '✅')
+    icon = '❌' if report['failed'] and not report['plans'] and not report.get('done_today') else ('⚠️' if bad else '✅')
     when = ist_today().strftime('%d-%b %H:%M')
     lines = [f'{icon} Terminal sync {when} IST' + (' (dry run)' if dry_run else ''), ' · '.join(parts)]
     if report.get('sheets_off'):
@@ -1518,6 +1595,8 @@ def short_status(report: dict, results: dict | None, dry_run: bool) -> str:
         lines.append('Sheets ❌ ' + ', '.join(sheet_bad))
     elif report['plans']:
         lines.append('Sheets ✅')
+    if report.get('done_today'):
+        lines.append('✔ = already done today, skipped')
     if report['fatal']:
         lines.append('Stopped: ' + report['fatal'][:150])
     for sid, msg in list(report['failed'].items())[:3]:
@@ -1540,6 +1619,7 @@ def main(argv=None) -> int:
         sp.add_argument('--save-html', default=None, help='also save every fetched page here (debugging)')
         sp.add_argument('--dry-run', action='store_true', help='read only, write nothing anywhere')
         sp.add_argument('--no-sheets', action='store_true', help='leave Google Sheets alone')
+        sp.add_argument('--force', action='store_true', help='run sources even if already done today')
         sp.add_argument('--out', default=None, help='save the pending GitHub rows to this JSON file')
         sp.add_argument('--status-file', default=None, help='write the short status (Telegram text) here')
     ap = sub.add_parser('apply', help='write saved GitHub rows again (after a push conflict)')
@@ -1551,6 +1631,7 @@ def main(argv=None) -> int:
         with open(args.pending, encoding='utf-8') as f:
             pending = json.load(f)
         code, _ = cmd_apply(pending, args.data_dir, sheets=None)
+        save_state(args.data_dir, pending.get('state_updates', {}))
         return code
 
     if args.max_pages < 0:
@@ -1563,15 +1644,19 @@ def main(argv=None) -> int:
     sheets = open_sheets(args, args._report)
     code, report = cmd_scrape(args, sheets)
 
+    results = None
+    if args.cmd == 'run' and not args.dry_run:
+        apply_code, results = cmd_apply(report, args.data_dir, sheets)
+        code = max(code, apply_code)
+        report['state_updates'] = state_updates(report, results,
+                                                bool(os.environ.get('GOOGLE_CREDENTIALS', '').strip())
+                                                and not args.no_sheets)
+        save_state(args.data_dir, report['state_updates'])
     if args.out:
         tmp = args.out + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(pending_for_github(report), f, ensure_ascii=False)
         os.replace(tmp, args.out)
-    results = None
-    if args.cmd == 'run' and not args.dry_run:
-        apply_code, results = cmd_apply(report, args.data_dir, sheets)
-        code = max(code, apply_code)
     if args.dry_run:
         for plan in report['plans']:
             for name, t in plan['targets'].items():

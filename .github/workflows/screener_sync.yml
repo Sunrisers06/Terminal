@@ -10,6 +10,10 @@ name: screener.in + MoneyWorks4Me sync
 # (no GitHub `schedule:` — GitHub starts cron runs hours late). Also has a
 # "Run workflow" button in the Actions tab.
 #
+# Once a day per source: a source that finished today is recorded in
+# screener_sync_state.json and skipped by later runs that day (tick "force"
+# to run it again). A re-run only does what is left.
+#
 # Exactly ONE commit and ONE push per run, holding every file that changed.
 # If main moved meanwhile (the extension or the MF job pushed), the commit is
 # rebuilt on top of the new main from the saved scrape — screener.in is NOT
@@ -41,6 +45,10 @@ on:
         description: 'Dry run: read the sites and Sheets, write nothing anywhere'
         type: boolean
         default: false
+      force:
+        description: 'Run sources even if already done today'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -58,6 +66,7 @@ jobs:
       FILES: >-
         Results.parquet Upcoming_Result.parquet BulkTrades.parquet BlockTrades.parquet
         SastTrades.parquet InsiderTrades.parquet NSE_news.parquet news.parquet
+        screener_sync_state.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,11 +90,12 @@ jobs:
           SOURCES: ${{ inputs.sources || 'all' }}
           MAX_PAGES: ${{ inputs.max_pages || '0' }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
         run: |
           set +e
           case "$MAX_PAGES" in ''|*[!0-9]*) echo "::error::max_pages must be a number"; exit 2 ;; esac
           python screener_sync.py run --sources "$SOURCES" --max-pages "$MAX_PAGES" --out "$RUNNER_TEMP/screener_pending.json" \
-            --status-file "$RUNNER_TEMP/status.txt" $DRY_RUN
+            --status-file "$RUNNER_TEMP/status.txt" $DRY_RUN $FORCE
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "Scrape exit code: $code"
