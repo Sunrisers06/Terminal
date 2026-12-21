@@ -46229,6 +46229,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
                 canvas.addEventListener('mousemove', onPreviewMove);
                 canvas.addEventListener('touchmove', onPreviewMove, { passive: true });
+                // Apple Pencil / S Pen: hover and drag arrive as pen pointer events
+                canvas.addEventListener('pointermove', function (e) { if (e.pointerType === 'pen') onPreviewMove(e); }, { passive: true });
 
                 // ── Right-click: cancel current drawing / deactivate mode ──
                 canvas.addEventListener('contextmenu', function (e) {
@@ -47151,9 +47153,106 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 let justDragged = false;
                 let step = 8, max = 0;
                 /* Touch extras: long-press = crosshair scrub (no pan), double-tap
-                   = back to latest, a second finger ends the pan (no pinch zoom). */
+                   = back to latest, two fingers = pinch zoom (see below).
+                   A pen (Apple Pencil, S Pen) is a precise pointer: it pans like
+                   a mouse at once — no long-press scrub, a small slop — and its
+                   hover moves the crosshair; double-tap still resets. */
                 let lpTimer = 0, lastTap = null, touchDblT = 0;
                 const LONG_PRESS_MS = 380, TAP_SLOP = 10;
+
+                /* ── Two-finger pinch: zoom (iPad / phone) ──
+                   Fingers apart = zoom in, together = zoom out, the candle between
+                   the fingers stays between them, and moving both fingers pans at
+                   the same time (like a map). Zoom limits and state are the same
+                   as the mouse wheel's (_zoomN), so the wheel, the duration pills
+                   and double-tap reset keep working. Lifting a finger rests the
+                   chart on a whole candle; the remaining finger does not pan. */
+                const tps = new Map();           // touch pointers down: id → {clientX, clientY}
+                let pinch = null;
+                const pinchPts = function (cv, rect) {
+                    const a = [...tps.values()];
+                    const p1 = window._getRotatedCoords ? window._getRotatedCoords(a[0], cv, rect) : { mx: a[0].clientX - rect.left, my: a[0].clientY - rect.top };
+                    const p2 = window._getRotatedCoords ? window._getRotatedCoords(a[1], cv, rect) : { mx: a[1].clientX - rect.left, my: a[1].clientY - rect.top };
+                    return { d: Math.max(8, Math.hypot(p2.mx - p1.mx, p2.my - p1.my)), mx: (p1.mx + p2.mx) / 2 };
+                };
+                const pinchStart = function (target) {
+                    if (isGrid) {
+                        const b = _fsPanBoxAt(target);
+                        if (!b) return;
+                        _fsPanFocus(b);
+                    }
+                    const ts = _fsPanTargets();
+                    const cv = ts[0], st = cv && cv._chartState;
+                    if (!st || !st.n || !st.pW) return;
+                    // whatever the first finger was doing stops: no pan, no scrub, no glide
+                    if (down) { down.multi = true; clearTimeout(lpTimer); }
+                    samples = [];
+                    if (_fsPan.dragging) { _fsPan.dragging = false; surf.classList.remove('fs-panning'); }
+                    _fsPanStop();
+                    clearTimeout(_fsPan.wheelT);
+                    _fsPan.wheelT = 0;
+                    _fsPanSync(ts);
+                    const rect = cv.getBoundingClientRect();
+                    const g = pinchPts(cv, rect);
+                    const n0 = (cv._zoomN && cv._zoomKey === st.period) ? cv._zoomN : st.n;
+                    const fx = Math.max(0, Math.min(1, (g.mx - st.PP.l) / st.pW));
+                    // the candle under the fingers' midpoint, in candles back from the latest
+                    pinch = { ts, cv, rect, d0: g.d, n0, c: _fsPan.pos + (1 - fx) * st.n };
+                    lastTap = null;
+                };
+                const pinchMove = function () {
+                    const P = pinch, cv = P.cv, st = cv._chartState;
+                    if (!st || !st.pW) return;
+                    const g = pinchPts(cv, P.rect);
+                    const n1 = Math.max(st.zoomMin, Math.min(st.zoomMax, P.n0 * P.d0 / g.d));
+                    const N = Math.round(n1);
+                    const fx = Math.max(0, Math.min(1, (g.mx - st.PP.l) / st.pW));
+                    const maxNew = Math.max(0, (st.totalLen || 0) - N);
+                    const pos = Math.max(0, Math.min(maxNew, P.c - (1 - fx) * N));
+                    P.ts.forEach(c => {
+                        c._zoomN = n1;
+                        c._zoomKey = st.period;
+                        if (c._chartState) c._chartState.maxPanOffset = Math.max(c._chartState.maxPanOffset || 0, maxNew);
+                    });
+                    _fsPan.pos = pos;
+                    _fsPan.settle = true;
+                    _fsPanQueue();
+                };
+                const onTouchPtMove = function (e) {
+                    if (e.pointerType !== 'touch' || !tps.has(e.pointerId)) return;
+                    tps.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+                    if (!pinch) return;
+                    if (e.cancelable) e.preventDefault();
+                    if (tps.size >= 2) pinchMove();
+                };
+                const onTouchPtUp = function (e) {
+                    if (!tps.delete(e.pointerId)) return;
+                    if (pinch && tps.size < 2) {
+                        pinch = null;
+                        _fsPanAnimTo(_fsPan.pos, 110);          // rest on a whole candle
+                    }
+                    if (!tps.size) {
+                        window.removeEventListener('pointermove', onTouchPtMove);
+                        window.removeEventListener('pointerup', onTouchPtUp);
+                        window.removeEventListener('pointercancel', onTouchPtUp);
+                    }
+                };
+                surf.addEventListener('pointerdown', function (e) {
+                    if (e.pointerType !== 'touch') return;
+                    if (window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active)) return;
+                    if (skip && e.target && e.target.closest && e.target.closest(skip)) return;
+                    if (!tps.size) {
+                        window.addEventListener('pointermove', onTouchPtMove, { passive: false });
+                        window.addEventListener('pointerup', onTouchPtUp);
+                        window.addEventListener('pointercancel', onTouchPtUp);
+                    }
+                    tps.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+                    if (tps.size === 2 && !pinch) pinchStart(e.target);
+                }, true);
+                // Safari's own pinch gesture (page zoom) must not take over the chart
+                ['gesturestart', 'gesturechange'].forEach(function (t) {
+                    surf.addEventListener(t, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+                });
 
                 /* Chart-space x/y of the pointer. The rect is read once at
                    pointerdown; _getRotatedCoords maps the rotated phone layout. */
@@ -47166,7 +47265,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                 const onMove = function (e) {
                     if (!down || e.pointerId !== down.id) return;
-                    if (down.scrub || down.multi) {        // finger is reading values, not panning
+                    if (down.scrub || down.multi || pinch) {   // finger is reading values / pinching, not panning
                         if (e.cancelable) e.preventDefault();
                         return;
                     }
@@ -47206,7 +47305,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (!_fsPan.dragging) {
                         samples = [];
                         // double-tap (touch) → back to the latest candle
-                        if (dblReset && was.touch && !was.scrub && !was.multi && !was.moved && e && e.type === 'pointerup') {
+                        if (dblReset && (was.touch || was.pen) && !was.scrub && !was.multi && !was.moved && e && e.type === 'pointerup') {
                             const now = performance.now();
                             if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
                                 lastTap = null;
@@ -47241,8 +47340,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 };
 
                 surf.addEventListener('pointerdown', function (e) {
-                    if (!e.isPrimary) {
-                        // second finger: stop following the first one (no zoom)
+                    if (!e.isPrimary || pinch) {
+                        // second finger: stop following the first one (the pinch zooms)
                         if (down && down.touch) { down.multi = true; samples = []; clearTimeout(lpTimer); }
                         return;
                     }
@@ -47268,8 +47367,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                     dragRect = mainCv.getBoundingClientRect();
                     const p0 = getChartXY(e), x = p0.mx;
-                    const touch = e.pointerType !== 'mouse';
-                    down = { id: e.pointerId, x0: x, y0: p0.my, last: x, touch, scrub: false, multi: false, moved: false };
+                    const touch = e.pointerType === 'touch';          // a finger: jitter slop, long-press scrub
+                    const pen = e.pointerType === 'pen';              // Apple Pencil / S Pen: precise, pans at once
+                    down = { id: e.pointerId, x0: x, y0: p0.my, last: x, touch, pen, scrub: false, multi: false, moved: false };
                     samples = [{ t: performance.now(), x }];
                     if (touch) {
                         // hold still → crosshair mode: the finger scrubs values instead of panning
@@ -47286,7 +47386,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     window.addEventListener('pointermove', onMove, { passive: false });
                     window.addEventListener('pointerup', onUp);
                     window.addEventListener('pointercancel', onUp);
-                    if (e.pointerType === 'mouse') e.preventDefault();   // no text selection
+                    if (!touch) e.preventDefault();   // mouse / pen: no text selection, no pen scribble or magnifier
                 });
 
                 // The click that ends a drag must not reach chart / box click handlers.
@@ -47296,7 +47396,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                 // A long-press must not open the browser's context menu.
                 surf.addEventListener('contextmenu', function (e) {
-                    if (down && down.touch) e.preventDefault();
+                    if (down && (down.touch || down.pen)) e.preventDefault();
                 }, true);
 
                 if (dblReset) {
