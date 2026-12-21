@@ -45434,6 +45434,40 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             window._fsQTrend = { active: false, state: 0, p1: null };
             window._fsQLines = [];  // completed trendlines with return%
 
+            /* Drawing-tool buttons (score chips, top bar, side panel) on touch / pen: the browser sends a click
+               only for a tap that hardly moved and lifted soon, and a pen tip often slides a few px or rests —
+               so the click was lost and the button needed a second tap. Here a lift on the same button within
+               24 px and 1.2 s is the click; the browser's own click that may follow is then dropped. */
+            (function () {
+                const SEL = '#fs-mini-financial-card .iscore, #fs-topbar .fstb-btn, .fs-draw-btn, #fs-quick-trend-btn';
+                let dn = null, doneEl = null, doneT = -1e9;
+                document.addEventListener('pointerdown', function (e) {
+                    if (e.pointerType === 'mouse' || !e.isPrimary) { dn = null; return; }
+                    const el = e.target && e.target.closest && e.target.closest(SEL);
+                    dn = el ? { id: e.pointerId, el, x: e.clientX, y: e.clientY, t: performance.now() } : null;
+                }, true);
+                document.addEventListener('pointerup', function (e) {
+                    const d = dn;
+                    dn = null;
+                    if (!d || e.pointerId !== d.id) return;
+                    if (performance.now() - d.t > 1200 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return;
+                    const hit = document.elementFromPoint(e.clientX, e.clientY);
+                    if (!hit || !(hit === d.el || d.el.contains(hit) || Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8)) return;
+                    doneEl = d.el;
+                    doneT = performance.now();
+                    d.el.click();                                   // runs the button's own onclick / listener
+                }, true);
+                document.addEventListener('pointercancel', function () { dn = null; }, true);
+                document.addEventListener('click', function (e) {
+                    if (!e.isTrusted || !doneEl || performance.now() - doneT > 1500) return;
+                    if (e.target === doneEl || doneEl.contains(e.target)) {
+                        doneEl = null;
+                        e.preventDefault();
+                        e.stopImmediatePropagation();               // already done on the lift: not twice
+                    }
+                }, true);
+            })();
+
             window.fsDrawMode = function (mode) {
                 const canvas = document.getElementById('fs-draw-canvas');
                 const hBtn = document.getElementById('fs-draw-hline-btn');
@@ -45795,11 +45829,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 if (!canvas) return;
                 const wrapper = document.getElementById('fs-chart-wrapper');
                 if (!wrapper) return;
-                canvas.width = wrapper.clientWidth;
-                canvas.height = wrapper.clientHeight;
-                canvas.style.width = wrapper.clientWidth + 'px';
-                canvas.style.height = wrapper.clientHeight + 'px';
+                const cw_ = wrapper.clientWidth, ch_ = wrapper.clientHeight;
+                if (canvas.width !== cw_ || canvas.height !== ch_) {   // re-allocating every paint made a pen drag lag
+                    canvas.width = cw_;
+                    canvas.height = ch_;
+                    canvas.style.width = cw_ + 'px';
+                    canvas.style.height = ch_ + 'px';
+                }
                 const ctx = canvas.getContext('2d');
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 ctx.save();
                 const _dst = _fsDrawState();
@@ -46186,33 +46224,98 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     }
                 }
 
-                // ── Mouse click ──
+                /* Finger, capacitive stylus (a finger to the browser) and pen: a trend line / zone is drawn
+                   either tap · tap (point 1, then point 2) or in one stroke — press at point 1, slide, lift at
+                   point 2. A Level is a tap. An Apple Pencil sends pointer AND touch events: the pen path
+                   (pointer events) takes it, the touch path stands aside for _PEN_GAP ms. */
+                const _isDrawing = () => !!(window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active));
+                const _twoPoint = () => !!(window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect' ||
+                    (window._fsQTrend && window._fsQTrend.active));
+                const _pending = () => !!(_fsDrawPending || (window._fsQTrend && window._fsQTrend.active && window._fsQTrend.state === 1));
+                const _PEN_GAP = 350, _SLOP = 12;          // an Apple Pencil's touch events follow its pointer events at once
+                let _penT = -1e9, _penTapT = -1e9;
+
+                // ── Mouse click (also a pen tap the pen path did not take) ──
                 canvas.addEventListener('click', function (e) {
-                    if (!window._fsDrawMode && !(window._fsQTrend && window._fsQTrend.active)) return;
+                    if (!_isDrawing()) return;
+                    if (performance.now() - _penTapT < _PEN_GAP) return;     // the pen path already placed it
                     const coords = _getCoords(e);
                     _handleCanvasPoint(coords.mx, coords.my);
                 });
 
-                // ── Touch tap (iPad / mobile) ──
-                let _touchStartX = 0, _touchStartY = 0;
+                // ── Touch (iPad / mobile, finger or capacitive stylus) ──
+                let _touchStartX = 0, _touchStartY = 0, _touchDrag = false;
                 canvas.addEventListener('touchstart', function (e) {
-                    if (!window._fsDrawMode && !(window._fsQTrend && window._fsQTrend.active)) return;
+                    if (!_isDrawing() || performance.now() - _penT < _PEN_GAP) return;
                     const coords = _getCoords(e);
                     _touchStartX = coords.mx;
                     _touchStartY = coords.my;
+                    _touchDrag = false;
+                }, { passive: true });
+
+                canvas.addEventListener('touchmove', function (e) {
+                    if (_touchDrag || !_twoPoint() || _pending() || performance.now() - _penT < _PEN_GAP) return;
+                    const c = _getCoords(e);
+                    if (Math.hypot(c.mx - _touchStartX, c.my - _touchStartY) <= _SLOP) return;
+                    _touchDrag = true;                                  // a stroke: point 1 where it began
+                    _handleCanvasPoint(_touchStartX, _touchStartY);
                 }, { passive: true });
 
                 canvas.addEventListener('touchend', function (e) {
-                    if (!window._fsDrawMode && !(window._fsQTrend && window._fsQTrend.active)) return;
-                    // Only treat as tap if finger didn't move much (< 10px)
+                    if (!_isDrawing() || performance.now() - _penT < _PEN_GAP) return;
                     const coords = _getCoords(e);
+                    if (_touchDrag) {                                   // the stroke ends: point 2 where it lifted
+                        _touchDrag = false;
+                        if (e.cancelable) e.preventDefault();
+                        if (_pending()) _handleCanvasPoint(coords.mx, coords.my);
+                        return;
+                    }
+                    // a tap: the finger didn't move much
                     const dx = coords.mx - _touchStartX, dy = coords.my - _touchStartY;
-                    if (Math.hypot(dx, dy) > 10) return;
-                    e.preventDefault();
+                    if (Math.hypot(dx, dy) > _SLOP) return;
+                    if (e.cancelable) e.preventDefault();
                     _handleCanvasPoint(coords.mx, coords.my);
                 }, { passive: false });
 
+                // ── Pen (Apple Pencil, S Pen): tap, or press-slide-lift; a pen tap that slid a few px still counts ──
+                let _pen = null;
+                canvas.addEventListener('pointerdown', function (e) {
+                    if (e.pointerType !== 'pen' || !_isDrawing()) return;
+                    _penT = performance.now();
+                    const c = _getCoords(e);
+                    _pen = { id: e.pointerId, x: c.mx, y: c.my, drag: false };
+                    try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+                    e.preventDefault();
+                });
+                canvas.addEventListener('pointermove', function (e) {
+                    if (e.pointerType !== 'pen') return;
+                    if (e.buttons) _penT = performance.now();           // on the glass (a hovering pen must not block a finger)
+                    if (!_pen || e.pointerId !== _pen.id || _pen.drag || !_twoPoint() || _pending()) return;
+                    const c = _getCoords(e);
+                    if (Math.hypot(c.mx - _pen.x, c.my - _pen.y) <= _SLOP) return;
+                    _pen.drag = true;
+                    _handleCanvasPoint(_pen.x, _pen.y);
+                });
+                const _penUp = function (e) {
+                    if (e.pointerType !== 'pen') return;
+                    _penT = performance.now();
+                    const P = _pen;
+                    _pen = null;
+                    if (!P || e.pointerId !== P.id || e.type === 'pointercancel' || !_isDrawing()) return;
+                    const c = _getCoords(e);
+                    if (P.drag) {
+                        if (_pending()) _handleCanvasPoint(c.mx, c.my);
+                    } else {
+                        if (Math.hypot(c.mx - P.x, c.my - P.y) > 3 * _SLOP) return;   // a slip, not a tap
+                        _handleCanvasPoint(P.x, P.y);
+                    }
+                    _penTapT = performance.now();
+                };
+                canvas.addEventListener('pointerup', _penUp);
+                canvas.addEventListener('pointercancel', _penUp);
+
                 // ── Mousemove: show live preview for in-progress trend ──
+                let _pvRaf = 0;
                 function onPreviewMove(e) {
                     let needsPaint = false;
                     const coords = _getCoords(e);
@@ -46225,7 +46328,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         window._fsQTrend.p2 = { x: coords.mx, y: coords.my };
                         needsPaint = true;
                     }
-                    if (needsPaint) _fsPaintDrawings();
+                    if (needsPaint && !_pvRaf) {
+                        _pvRaf = requestAnimationFrame(function () { _pvRaf = 0; _fsPaintDrawings(); });
+                    }
                 }
                 canvas.addEventListener('mousemove', onPreviewMove);
                 canvas.addEventListener('touchmove', onPreviewMove, { passive: true });
@@ -56678,6 +56783,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 if (!t || bar.contains(e.target)) return;
                 const top = area.getBoundingClientRect().top;
                 if (t.clientY - top <= ZONE + 10) { bar.classList.contains('show') ? hide() : show(); }
+                else hide();
+            }, { passive: true });
+            area.addEventListener('pointerdown', function (e) {
+                if (e.pointerType !== 'pen' || bar.contains(e.target)) return;
+                const top = area.getBoundingClientRect().top;
+                if (e.clientY - top <= ZONE + 10) { bar.classList.contains('show') ? hide() : show(); }
                 else hide();
             }, { passive: true });
         }
