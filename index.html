@@ -41133,7 +41133,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         <button class="fs-ind-btn" data-ind="rs" onclick="window.fsToggleIndicator('rs')" title="Deliv % / Deliv Vol / MRS pane">Deliv · MRS</button>
                         <button class="fs-ind-btn" data-ind="trades" style="color:#00e676;" onclick="window.fsToggleIndicator('trades')" title="Your BUY (▲ below low) / SELL (▼ above high) fills from the trade log — units only; hover a pill for price and every fill."><i class="fs-ind-dot"></i>Trades</button>
                         <button class="fs-ind-btn" data-ind="deals" style="color:#22d3ee;" onclick="window.fsToggleIndicator('deals')" title="Deals strip at the bottom — all four Deals-pane feeds. Green = buy / acquisition, red = sell, orange = both; ♛ grey crown = the week includes an insider filing (buy, sell, ESOP, pledge, gift …); ♛ gold crown = a Superman investor traded that week (same list as the Deals pane's Superman filter; gold crown with a grey ring = Superman and insider in the same week; 🦸 marks them in the list). Number in a circle = trades that week (SAST ₹ ≈ qty × that week's close). Grey circle / badge = other disclosures (ESOP, pledge, gift, off-market — not in net). ⚡D next to the label = intraday round trips (same person buys and sells the same day, sell ₹ amount within ±10% of buy ₹ amount) — hidden from the strip, click it to list them. Hover or tap for who, role, ₹ Cr and the net."><i class="fs-ind-dot"></i>Deals</button>
-                        <button class="fs-ind-btn" data-ind="base" style="color:#2dd4bf;" onclick="window.fsToggleIndicator('base')" title="Auto Base: finds flat bases (5+ weeks, up to 15% deep), cups, cups with handle (7+ weeks, 12–40% deep) and VCPs (3+ shrinking pullbacks) and marks the buy point. ▲ = first close above it · ▲? = this candle is not closed yet · ✓ = rose 20% before closing 8% under the buy point · ✗ = the other way round."><i class="fs-ind-dot"></i>Auto Base</button>
+                        <button class="fs-ind-btn" data-ind="base" style="color:#2dd4bf;" onclick="window.fsToggleIndicator('base')" title="Auto Base: finds flat bases (5+ weeks, up to 15% deep), cups, cups with handle (7+ weeks, 12–40% deep) and VCPs (3+ shrinking pullbacks) and marks the buy point. ▲ = first close above it · ▲? = this candle is not closed yet · ✓ = rose 20% before closing 8% under the buy point · ✗ = the other way round · ★ = breaks out at a 3-year high (did better in the 2010–2026 check). Flat bases and VCPs are fainter: they did little better than the average stock."><i class="fs-ind-dot"></i>Auto Base</button>
+                        <button class="fs-ind-btn" data-ind="htf" style="color:#fb923c;" onclick="window.fsToggleIndicator('htf')" title="F · High tight flag: up 80%+ in about 2 months, then 3–6 weeks at most 25% below that high, then a weekly close above it. Rare and fast. Filled dot = working or still open, hollow dot = closed 8% under the buy price before rising 20%. Weekly candles only."><i class="fs-ind-dot"></i>F · Tight Flag</button>
+                        <button class="fs-ind-btn" data-ind="w3t" style="color:#c4b5fd;" onclick="window.fsToggleIndicator('w3t')" title="3 · Three weeks tight: three weekly closes within 1.5% of each other near the 52-week high in an uptrend, then a close above their high. Filled dot = working or still open, hollow dot = closed 8% under the buy price before rising 20%. Weekly candles only."><i class="fs-ind-dot"></i>3 · 3W Tight</button>
+                        <button class="fs-ind-btn" data-ind="pb10" style="color:#fde047;" onclick="window.fsToggleIndicator('pb10')" title="P · First pullback: after 8+ weeks above its 10-week average, an uptrending stock touches the average and closes above it. Buy price = that close. Filled dot = working or still open, hollow dot = closed 8% under the buy price before rising 20%. Weekly candles only."><i class="fs-ind-dot"></i>P · 10W Pullback</button>
+                        <button class="fs-ind-btn" data-ind="asc" style="color:#86efac;" onclick="window.fsToggleIndicator('asc')" title="A · Ascending base: three 4-week steps, each with a higher high and a higher low, then a close above the last one. Filled dot = working or still open, hollow dot = closed 8% under the buy price before rising 20%. Weekly candles only."><i class="fs-ind-dot"></i>A · Ascending</button>
                         <button class="fs-ind-btn" data-ind="srz" style="color:#fbbf24;" onclick="window.fsToggleIndicator('srz')" title="Support / resistance zones: price areas where the chart turned 3 or more times (last 5 years; 10 on monthly). Red R = above the price, green S = below, amber = price is inside. 4× = turned there 4 times. Up to 3 each side."><i class="fs-ind-dot"></i>S/R Zones</button>
                         <button class="fs-ind-btn" data-ind="xlink" style="color:#7dd3fc;" onclick="window.fsToggleIndicator('xlink')" title="Link Cursor (multi-chart): point at or touch one chart and see the same date, price and % change on all the others"><i class="fs-ind-dot"></i>Link Cursor</button>
                     </div>
@@ -54518,7 +54522,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
        the hidden panes give their height to the price chart. Your own indicator choices are never changed: the Terminal saves
        _fsInd with JSON.stringify, and the proxy hands it the real object. A chip clicked in the sidebar while SMC only is on
        shows that one indicator for this session.                                                                         */
-    const HIDE = ["ma10", "ma20", "ma30", "ma40", "st", "idx", "vol", "vp", "ad", "adstats", "rs", "trades", "deals", "base", "srz"];
+    const HIDE = ["ma10", "ma20", "ma30", "ma40", "st", "idx", "vol", "vp", "ad", "adstats", "rs", "trades", "deals", "base", "srz", "htf", "w3t", "pb10", "asc"];
     function installOnly(w) {
       const S = w.__wbSMC;
       S.allow = new Set();
@@ -57356,7 +57360,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
     <script>
     /* ══════════════════════════════════════════════════════
        AUTO LAYERS for the full chart and its grid boxes
-       (sidebar → Indicators: "Auto Base", "S/R Zones", "Link Cursor")
+       (sidebar → Indicators: "Auto Base", "S/R Zones",
+       "Link Cursor" and the four signals below)
        + Weekly / Monthly candles (sidebar → view options, top bar).
 
        Bases: a high after an advance (the lip), then a rest that stays under it.
@@ -57367,6 +57372,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
          Every candle is judged only with what was known then; a base ends on the
          first CLOSE above its buy point. Result: ✓ = +20% came before a close 8%
          under the buy point, ✗ = the other way round.
+         ★ = the breakout is also a 3-year high. Flat bases and VCPs are drawn
+         fainter: in a check on NSE weekly data (2010–2026) they did little better
+         than the average stock.
+       Signals (weekly candles only), the four that did better in the same check:
+         F High tight flag · 3 Three weeks tight · P First pullback to the 10-week
+         average · A Ascending base.
        Zones: confirmed turning points grouped by price; 3+ separate turns.
        Nothing here changes data, ranks or filters: it is only drawn.
     ══════════════════════════════════════════════════════ */
@@ -57536,6 +57547,94 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
                 a = Math.max(a + 1, next);
             }
+            // ★: breaking out at (or, still building, just under) a 3-year high
+            const Y3 = mon ? 36 : 156;
+            out.forEach(q => {
+                const i = q.brk > 0 ? q.brk : q.end + 1;
+                if (i <= Y3) return;
+                let h = 0;
+                for (let k = i - Y3; k < i; k++) if (b[k].high > h) h = b[k].high;
+                q.star = (q.brk > 0 ? b[i].close : q.buy) >= h;
+            });
+            return out;
+        }
+
+        /* ── Signals ──
+           F: up 80%+ within 9 weeks, then 3–6 weeks at most 25% under that high; close above it.
+           3: three closes within 1.5% of each other, near the 52-week high, in an uptrend; close above their high.
+           P: 8+ weeks wholly above the 10-week average, then a touch of it and a close above it, in an uptrend.
+           A: three 4-week steps, each with a higher high and a higher low, each 8–22% deep; close above the last.
+           Uptrend = above a rising 40-week average, with the 10-week average above it too. */
+        const SIG = {
+            htf: { l: 'F', c: '251,146,60' }, w3t: { l: '3', c: '196,181,253' },
+            pb10: { l: 'P', c: '253,224,71' }, asc: { l: 'A', c: '134,239,172' }
+        };
+        function findSignals(b, openLast) {
+            const N = b.length, out = [], last = {};
+            const sum = new Float64Array(N + 1);
+            for (let i = 0; i < N; i++) sum[i + 1] = sum[i] + b[i].close;
+            const ma = (k, i) => i < k - 1 ? NaN : (sum[i + 1] - sum[i + 1 - k]) / k;
+            const hi = (f, t) => { let m = 0; for (let k = Math.max(0, f); k <= t; k++) if (b[k].high > m) m = b[k].high; return m; };
+            const lo = (f, t) => { let m = Infinity; for (let k = Math.max(0, f); k <= t; k++) if (b[k].low < m) m = b[k].low; return m; };
+            const up = i => b[i].close > ma(40, i) && ma(10, i) > ma(40, i) && ma(40, i) > ma(40, i - 4);
+            // The set-up standing after candle e: its buy point and first candle, or null.
+            const SET = {
+                htf: e => {
+                    for (let L = 2; L <= 5; L++) {
+                        const a = e - L;
+                        if (a < 9) continue;
+                        const H = b[a].high;
+                        if (H >= lo(a - 8, a) * 1.8 && hi(a + 1, e) <= H && lo(a + 1, e) >= H * 0.75) return { buy: H, a };
+                    }
+                    return null;
+                },
+                w3t: e => {
+                    const c = k => b[k].close;
+                    if (e < 3 || Math.abs(c(e - 1) / c(e - 2) - 1) >= 0.015 || Math.abs(c(e) / c(e - 1) - 1) >= 0.015) return null;
+                    return c(e) >= hi(e - 51, e) * 0.85 ? { buy: hi(e - 2, e), a: e - 2 } : null;
+                },
+                asc: e => {
+                    if (e < 40) return null;
+                    const s = [11, 7, 3].map(o => [hi(e - o, e - o + 3), lo(e - o, e - o + 3)]);
+                    if (!(s[1][0] > s[0][0] && s[2][0] > s[1][0] && s[1][1] > s[0][1] && s[2][1] > s[1][1])) return null;
+                    return s.every(q => 1 - q[1] / q[0] >= 0.08 && 1 - q[1] / q[0] <= 0.22) ? { buy: s[2][0], a: e - 11 } : null;
+                }
+            };
+            let jump = -1e9;                         // an unadjusted split or bonus looks like a huge move: no signals for a year after
+            const done = (k, q, i) => {
+                if (last[k] != null && i - last[k] < 8) return;
+                last[k] = i;
+                let res = 'open';
+                for (let j = i + 1; j < N && j <= i + 52; j++) {
+                    if (b[j].close < q.buy * 0.92) { res = 'bad'; break; }
+                    if (b[j].high >= q.buy * 1.2) { res = 'good'; break; }
+                }
+                out.push({ k, i, a: q.a, buy: q.buy, res, pending: !!openLast && i === N - 1 });
+            };
+            for (let i = 1; i < N; i++) {
+                const c = b[i].close, g = c / b[i - 1].close;
+                if (g > 2.5 || g < 0.3) jump = i;
+                if (i < 12 || i - jump < 60) continue;
+                let q = SET.htf(i - 1);
+                if (q && c > q.buy) done('htf', q, i);
+                if (!up(i)) continue;
+                q = SET.w3t(i - 1);
+                if (q && c > q.buy) done('w3t', q, i);
+                q = SET.asc(i - 1);
+                if (q && c > q.buy) done('asc', q, i);
+                if (b[i].low <= ma(10, i) * 1.01 && c > ma(10, i)) {
+                    let k = i - 1;
+                    while (k > i - 9 && b[k].low > ma(10, k)) k--;
+                    if (k === i - 9) done('pb10', { buy: c, a: i }, i);
+                }
+            }
+            // set-ups waiting for their close above the buy point (this week's unfinished candle is not part of them)
+            const e = openLast ? N - 2 : N - 1;
+            if (e > 12 && N - jump >= 60) ['htf', 'w3t', 'asc'].forEach(k => {
+                if (last[k] != null && N - 1 - last[k] < 8) return;
+                const q = SET[k](e);
+                if (q && (k === 'htf' || up(e)) && b[N - 1].close <= q.buy && b[N - 1].close >= q.buy * 0.88) out.push({ k, i: -1, a: q.a, buy: q.buy, res: 'now' });
+            });
             return out;
         }
 
@@ -57605,21 +57704,23 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const d = new Date(ms(l) + 5.5 * 36e5), k = (d.getUTCDay() + 6) % 7;
             return Date.now() < Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - k + 4, 10, 0);
         }
-        window._fsAutoFind = { bases: findBases, zones: findZones };     // for checks from the console
+        window._fsAutoFind = { bases: findBases, zones: findZones, signals: findSignals };     // for checks from the console
 
         function collect(o) {
             const on = window._fsIndOn, rp = window._fsReplay;
             if (window._fsTrainingMode) return null;                    // no hints inside a trainer
             const wantB = on(true, 'base'), wantZ = on(true, 'srz');
-            if (!wantB && !wantZ) return null;
+            const sig = o.mon ? [] : Object.keys(SIG).filter(k => on(true, k));      // weekly rules
+            if (!wantB && !wantZ && !sig.length) return null;
             let b = o.data;
             const replay = !!(rp && rp.active && o.isFs);
             if (replay && rp.partialCandle && b.length > 1) b = b.slice(0, -1);   // only finished candles count
             if (b.length < 12) return null;
             const id = o.UC + '|' + (o.mon ? 'M' : 'W') + '|';
-            const r = { b, bases: [], zones: [] };
+            const r = { b, bases: [], zones: [], sigs: [] };
+            const open = !replay && lastOpen(b, o.mon);
+            if (sig.length) r.sigs = cached('S' + id + open + '|' + sigOf(b), () => findSignals(b, open)).filter(q => sig.indexOf(q.k) >= 0);
             if (wantB) {
-                const open = !replay && lastOpen(b, o.mon);
                 r.bases = cached('B' + id + open + '|' + sigOf(b), () => findBases(b, o.mon, open));
             }
             if (wantZ) {
@@ -57639,7 +57740,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             return r;
         }
 
-        const COL = { R: '248,113,113', S: '74,222,128', P: '251,191,36' }, BASE = '45,212,191';
+        const weak = q => q.type === 'Flat base' || q.type === 'VCP';
+        const COL = { R: '248,113,113', S: '74,222,128', P: '251,191,36' }, BASE = '45,212,191', GOLD = '250,204,21';
         const fmt = v => v >= 1000 ? Math.round(v).toLocaleString('en-IN') : v >= 100 ? v.toFixed(1) : v.toFixed(2);
 
         // Under the candles: zone bands and base boxes.
@@ -57663,9 +57765,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const l = Math.max(x0, X(q.a)), e = Math.min(x1, X(q.brk > 0 ? q.brk : q.end));
                 if (e <= x0 + 2 || l >= x1) return;
                 const t = Y(q.H), d = Y(q.low), now = q.brk < 0;
-                ctx.fillStyle = 'rgba(' + BASE + ',' + (now ? 0.12 : 0.07) + ')';
+                ctx.fillStyle = 'rgba(' + BASE + ',' + (now ? 0.12 : 0.07) * (weak(q) ? 0.5 : 1) + ')';
                 ctx.fillRect(l, t, e - l, d - t);
-                ctx.strokeStyle = 'rgba(' + BASE + ',' + (now ? 0.6 : 0.3) + ')';
+                ctx.strokeStyle = 'rgba(' + BASE + ',' + (now ? 0.6 : 0.3) * (weak(q) ? 0.55 : 1) + ')';
                 ctx.lineWidth = 1;
                 ctx.strokeRect(l + 0.5, t + 0.5, Math.max(1, e - l - 1), Math.max(1, d - t - 1));
             });
@@ -57680,7 +57782,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const X = i => st.toX(i - st.actualStart), small = !o.isFs || o.compact;
             const px = small ? 8.5 : 10.5, h = px + 5, placed = [], unit = o.mon ? 'mo' : 'wk';
             const inY = y => y > yT && y < yB;
-            const label = (txt, x, y, al, rgb, must) => {
+            const label = (txt, x, y, al, rgb, must, a) => {
                 ctx.font = '700 ' + px + 'px ' + FONT;
                 const w = ctx.measureText(txt).width + 8;
                 let bx = al === 'r' ? x - w : al === 'c' ? x - w / 2 : x;
@@ -57692,7 +57794,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     placed.push([bx, by, w]);
                     ctx.fillStyle = 'rgba(2,6,23,0.8)';
                     ctx.fillRect(bx, by, w, h);
-                    ctx.fillStyle = 'rgb(' + rgb + ')';
+                    ctx.fillStyle = 'rgba(' + rgb + ',' + (a || 1) + ')';
                     ctx.fillText(txt, bx + 4, by + h / 2 + 0.5);
                     return;
                 }
@@ -57717,18 +57819,47 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     label('BUY ' + fmt(q.buy), x1 - 2, yb - h / 2 - 2, 'r', BASE, true);
                 }
                 const mark = now ? '' : q.pending ? ' ▲?' : q.res === 'good' ? ' ✓' : q.res === 'bad' ? ' ✗' : ' ▲';
-                const txt = small && !live ? q.type.replace('Cup + handle', 'C+H').replace(' base', '') + mark
-                    : q.type + ' · ' + len + unit + ' · ' + Math.round(q.depth * 100) + '%' + mark;
+                const star = q.star ? '★ ' : '';
+                const txt = star + (small && !live ? q.type.replace('Cup + handle', 'C+H').replace(' base', '') + mark
+                    : q.type + ' · ' + len + unit + ' · ' + Math.round(q.depth * 100) + '%' + mark);
                 ctx.font = '700 ' + px + 'px ' + FONT;
                 if (live || e - l > ctx.measureText(txt).width * 0.6) {
                     const y = st.toY(q.low) + h / 2 + 2;
-                    label(txt, (l + e) / 2, y + h / 2 > yB ? yB - h / 2 - 1 : y, 'c', q.res === 'bad' ? '148,163,184' : BASE, live);
+                    label(txt, (l + e) / 2, y + h / 2 > yB ? yB - h / 2 - 1 : y, 'c', q.res === 'bad' ? '148,163,184' : q.star ? GOLD : BASE, live, weak(q) ? 0.65 : 1);
                 }
                 if (!now && X(q.brk) >= x0 && X(q.brk) <= x1) {      // the breakout candle
                     const x = X(q.brk), y = Math.min(yB - 2, st.toY(r.b[q.brk].low) + 3), s = small ? 3 : 4.5;
-                    ctx.fillStyle = q.res === 'bad' ? 'rgb(148,163,184)' : 'rgb(' + BASE + ')';
+                    ctx.fillStyle = q.res === 'bad' ? 'rgb(148,163,184)' : 'rgb(' + (q.star ? GOLD : BASE) + ')';
                     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s, y + s * 1.7); ctx.lineTo(x + s, y + s * 1.7); ctx.closePath(); ctx.fill();
                 }
+            });
+            // signals: a lettered dot under the candle; the buy price while it is fresh or still waiting
+            const at = {}, rad = small ? 4.5 : 6.5, basesOn = new Set(r.bases.map(q => q.brk));
+            r.sigs.forEach(q => {
+                const g = SIG[q.k], wait = q.i < 0, live = wait || (N - 1 - q.i <= 8 && q.res === 'open');
+                const x = X(wait ? q.a : q.i), yb = st.toY(q.buy);
+                if (live && inY(yb) && x < x1) {
+                    ctx.strokeStyle = 'rgba(' + g.c + ',0.9)';
+                    ctx.lineWidth = 1.2;
+                    ctx.setLineDash(wait ? [2, 3] : [6, 4]);
+                    ctx.beginPath(); ctx.moveTo(Math.max(x0, X(q.a)), yb); ctx.lineTo(x1, yb); ctx.stroke();
+                    ctx.setLineDash([]);
+                    label(g.l + ' BUY ' + (wait ? 'above ' : '') + fmt(q.buy) + (q.pending ? ' ▲?' : ''), x1 - 2, yb - h / 2 - 2, 'r', g.c, true);
+                }
+                if (wait || x < x0 || x > x1) return;
+                const y = st.toY(r.b[q.i].low) + (basesOn.has(q.i) ? 13 : 4) + rad + (at[q.i] || 0) * (rad * 2 + 2);
+                at[q.i] = (at[q.i] || 0) + 1;
+                if (y + rad > yB) return;
+                const bad = q.res === 'bad';
+                ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+                ctx.fillStyle = bad ? 'rgba(2,6,23,0.75)' : 'rgb(' + g.c + ')';
+                ctx.fill();
+                if (bad) { ctx.strokeStyle = 'rgba(' + g.c + ',0.6)'; ctx.lineWidth = 1; ctx.stroke(); }
+                ctx.fillStyle = bad ? 'rgba(' + g.c + ',0.8)' : '#020617';
+                ctx.font = '800 ' + (small ? 7 : 9) + 'px ' + FONT;
+                ctx.textAlign = 'center';
+                ctx.fillText(g.l, x, y + 0.5);
+                ctx.textAlign = 'left';
             });
             r.zones.forEach(z => {
                 const y = st.toY(Math.sqrt(z.lo * z.hi));
