@@ -48580,6 +48580,23 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             display: flex;
         }
 
+        /* Out of the way until a tap near its place on the right edge (see
+           initSafeTop); it goes away again by itself after a few seconds. */
+        body.safe-top-avail #safe-top-toggle#safe-top-toggle:not(.sts-show) {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        body.safe-top-avail #safe-top-toggle.sts-show {
+            opacity: 0.9;
+        }
+
+        /* Touch screens: a second quick tap on a control is a tap, not a zoom.
+           :where() keeps this weaker than any rule a control already has. */
+        :where(html.fs-touch-nav) :where(button, a, label, summary, [onclick], [role="button"], [role="tab"]) {
+            touch-action: manipulation;
+        }
+
         body.safe-top-avail #safe-top-toggle:active {
             opacity: 1;
             background: rgba(59, 130, 246, 0.45);
@@ -48765,11 +48782,155 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 document.body.classList.toggle('safe-top-on');
                 syncBtn();
                 redrawPanes();
+                chipShow(2500);
             };
+
+            /* The chip is hidden until a tap near it (the right edge, a little above
+               to a little below its place). Only a tap: a drag there still belongs to
+               the chart. It takes taps a moment after it appears, so the tap that
+               called it cannot also press it. */
+            var chipT = 0, near = null;
+            function chipShow(ms) {
+                var btn = document.getElementById('safe-top-toggle');
+                if (!btn) return;
+                btn.classList.add('sts-show');
+                clearTimeout(chipT);
+                chipT = setTimeout(function () { btn.classList.remove('sts-show'); }, ms);
+            }
+            window.addEventListener('pointerdown', function (e) {
+                near = null;
+                var btn = document.getElementById('safe-top-toggle');
+                if (!btn || !document.body.classList.contains('safe-top-avail') || btn.classList.contains('sts-show')) return;
+                var r = btn.getBoundingClientRect();
+                if (e.clientX < window.innerWidth - 60 || e.clientY < r.top - 50 || e.clientY > r.bottom + 50) return;
+                near = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            }, true);
+            window.addEventListener('pointerup', function (e) {
+                var n = near;
+                near = null;
+                if (!n || e.pointerId !== n.id || Math.hypot(e.clientX - n.x, e.clientY - n.y) > 24) return;
+                setTimeout(function () { chipShow(4000); }, 250);
+            }, true);
+            window.addEventListener('pointercancel', function () { near = null; }, true);
 
             applyGate();
             window.addEventListener('resize', applyGate);
             window.addEventListener('orientationchange', applyGate);
+        })();
+    </script>
+
+    <script>
+        /* ── Every button, chip, tab, row and link: no lost taps by pen or finger ──
+           A browser sends a click only for a tap that hardly moved, lifted soon and
+           was the only touch on the glass. A pen tip slides or rests, and a palm lies
+           on the screen, so taps got lost all over the app. Here a tap (within 24 px
+           and 1.2 s) that got no click soon after its lift is given one. A tap that
+           the browser did click is left alone, and so are scrolls (the browser cancels
+           those pointers and something moves), drags and anything that handles its own touch. */
+        (function () {
+            'use strict';
+            var CTRL = 'button, a[href], label, summary, [onclick], [role="button"], [role="tab"], ' +
+                'input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"]';
+            var WAIT = 90, SLOP = 24, HOLD = 1200;
+            var downs = new Map();       // pointer id → tap that may still count
+            var waiting = null;          // lifted tap whose click has not come yet
+            var ghostT = -1e9;           // when a click was given: a late browser click is dropped
+
+            function controlOf(t) {
+                if (!t || !t.closest || t.closest('canvas, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])')) return null;
+                var c = t.closest(CTRL);
+                if (c) return c;
+                // rows and chips wired from script: the hand cursor marks them
+                try { return getComputedStyle(t).cursor === 'pointer' ? t : null; } catch (e) { return null; }
+            }
+
+            window.addEventListener('pointerdown', function (e) {
+                ghostT = -1e9;
+                if (e.isPrimary) downs.clear();        // nothing older is still on the glass
+                if (e.pointerType === 'mouse') return;
+                var el = controlOf(e.target);
+                if (!el) return;
+                downs.set(e.pointerId, { el: el, target: e.target, x: e.clientX, y: e.clientY, t: performance.now(), evs: [e] });
+            }, true);
+
+            // a control that cancels its own touch does its own work: no click for it
+            function note(e) {
+                downs.forEach(function (d) { if (d.el.contains(e.target)) d.evs.push(e); });
+                if (waiting && waiting.el.contains(e.target)) waiting.evs.push(e);
+            }
+            var starts = new Map();      // touch id → where it landed
+            window.addEventListener('touchstart', function (e) {
+                note(e);
+                Array.prototype.forEach.call(e.changedTouches, function (c) { starts.set(c.identifier, { x: c.clientX, y: c.clientY }); });
+            }, { capture: true, passive: true });
+            /* After some 10-15 px the browser takes a touch for a scroll and cancels its
+               pointer, even where nothing can scroll. If nothing did scroll and the
+               finger lifted close by, it was a tap. */
+            window.addEventListener('touchend', function (e) {
+                note(e);
+                Array.prototype.forEach.call(e.changedTouches, function (c) {
+                    var s = starts.get(c.identifier);
+                    starts.delete(c.identifier);
+                    if (!s) return;
+                    downs.forEach(function (d, id) {
+                        if (!d.cancelled || Math.hypot(d.x - s.x, d.y - s.y) > 2) return;
+                        downs.delete(id);
+                        lift(d, c.clientX, c.clientY);
+                    });
+                });
+            }, { capture: true, passive: true });
+            window.addEventListener('touchmove', function (e) {
+                Array.prototype.forEach.call(e.changedTouches, function (c) {
+                    var s = starts.get(c.identifier);
+                    if (s && Math.hypot(c.clientX - s.x, c.clientY - s.y) > SLOP) starts.delete(c.identifier);
+                });
+            }, { capture: true, passive: true });
+            window.addEventListener('touchcancel', function (e) {
+                Array.prototype.forEach.call(e.changedTouches, function (c) { starts.delete(c.identifier); });
+            }, { capture: true, passive: true });
+            window.addEventListener('scroll', function (e) {
+                downs.forEach(function (d, id) { if (e.target.contains && e.target.contains(d.el)) downs.delete(id); });
+            }, { capture: true, passive: true });
+
+            window.addEventListener('pointermove', function (e) {
+                var d = downs.get(e.pointerId);
+                if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > SLOP) downs.delete(e.pointerId);
+            }, { capture: true, passive: true });
+            window.addEventListener('pointercancel', function (e) {
+                var d = downs.get(e.pointerId);
+                if (d && e.pointerType === 'touch') d.cancelled = true; else downs.delete(e.pointerId);
+            }, true);
+            window.addEventListener('contextmenu', function () { downs.clear(); }, true);
+
+            window.addEventListener('pointerup', function (e) {
+                var d = downs.get(e.pointerId);
+                downs.delete(e.pointerId);
+                if (d) lift(d, e.clientX, e.clientY);
+            }, true);
+
+            function lift(d, x, y) {
+                if (performance.now() - d.t > HOLD || Math.hypot(x - d.x, y - d.y) > SLOP) return;
+                waiting = d;
+                setTimeout(function () {
+                    if (waiting === d) waiting = null;
+                    if (d.clicked || !d.el.isConnected || d.el.disabled) return;
+                    if (d.evs.some(function (v) { return v.defaultPrevented; })) return;
+                    ghostT = performance.now();
+                    var t = d.target.isConnected ? d.target : d.el;
+                    t.dispatchEvent(new MouseEvent('click', {
+                        bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: d.x, clientY: d.y
+                    }));
+                }, WAIT);
+            }
+
+            window.addEventListener('click', function (e) {
+                if (waiting) waiting.clicked = true;
+                if (e.isTrusted && e.detail > 0 && performance.now() - ghostT < 700) {
+                    ghostT = -1e9;
+                    e.preventDefault();
+                    e.stopImmediatePropagation();      // this tap has had its click
+                }
+            }, true);
         })();
     </script>
 
