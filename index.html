@@ -533,6 +533,9 @@
             }
         }
 
+        /* the pop-up's charts own every touch: two fingers zoom the chart, not the page */
+        #csp-hover-popup canvas { touch-action: none !important; }
+
         #csph-canvas-price {
             display: none;
             width: 100%;
@@ -24197,10 +24200,17 @@
                 // Dynamically detect data frequency (daily/weekly/monthly)
                 let candlesPerMonth = 21.1; // Default to daily
                 if (currentData.length > 1) {
-                    const sampleCount = Math.min(20, currentData.length - 1);
-                    const diffDays = Math.abs(currentData[sampleCount].date - currentData[0].date) / (1000 * 60 * 60 * 24);
-                    const avgDaysPerCandle = diffDays / sampleCount;
-                    candlesPerMonth = 30.4368 / avgDaysPerCandle;
+                    /* The usual gap (median) between the latest candles. The average over
+                       the OLDEST 20 was wrong for a stock with holes in its early years —
+                       HINDZINC has no trades from 2003 to 2006 — and squeezed "3 years"
+                       into a handful of candles. */
+                    const gaps = [];
+                    for (let i = Math.max(1, currentData.length - 60); i < currentData.length; i++) {
+                        const g = Math.abs(currentData[i].date - currentData[i - 1].date) / 86400000;
+                        if (g > 0) gaps.push(g);
+                    }
+                    gaps.sort((a, b) => a - b);
+                    if (gaps.length) candlesPerMonth = 30.4368 / gaps[gaps.length >> 1];
                 }
 
                 // standardSlots: the fixed grid width for the selected period.
@@ -47793,8 +47803,90 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
                 const onUp = function (e) { if (down && e.pointerId === down.id) finish(e); };
 
+                /* ── Zoom by touch, as on the full chart ──
+                   One finger / stylus / pen on the date line: slide right = zoom in,
+                   left = zoom out, two quick taps = back to normal. Two fingers
+                   anywhere on the chart: pinch. */
+                const touches = new Map();       // touch pointers on a chart: id → {x, y, pc}
+                let strip = null, pinch = null, stripTap = null;
+                const keepOpen = pc => { if (isPopup(pc) && typeof window.cancelCandleClose === 'function') window.cancelCandleClose(); };
+                const pinchGeo = pc => {
+                    const a = [...touches.values()].filter(t => t.pc === pc);
+                    return a.length < 2 ? null : { d: Math.max(8, Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y)), x: (a[0].x + a[1].x) / 2 };
+                };
+                const onZoomMove = function (e) {
+                    const t = touches.get(e.pointerId);
+                    if (t) { t.x = e.clientX; t.y = e.clientY; }
+                    if (pinch && t && t.pc === pinch.pc) {
+                        const pc = pinch.pc, g = pinchGeo(pc);
+                        if (!g || !pc._chartState) return;
+                        keepOpen(pc);
+                        zoomWheel(pc, { deltaY: Math.log(pinch.d / g.d) / 0.0016, deltaMode: 0, clientX: g.x });
+                        const m = stateOf(pc);
+                        if (!m.wheeling) { m.pos = livePos(pc); m.anim = null; }
+                        m.pos = Math.max(0, Math.min(maxOf(pc), m.pos + (g.x - pinch.x) / stepOf(pc)));   // both fingers moving: pan
+                        wheelHold(pc);
+                        pinch.d = g.d;
+                        pinch.x = g.x;
+                        return;
+                    }
+                    if (!strip || e.pointerId !== strip.id || !strip.pc._chartState) return;
+                    if (!strip.moved && Math.abs(e.clientX - strip.x0) < 6) return;
+                    const dx = e.clientX - strip.last;
+                    strip.moved = true;
+                    strip.last = e.clientX;
+                    keepOpen(strip.pc);
+                    if (dx) zoomWheel(strip.pc, { deltaY: -strip.gain * dx, deltaMode: 0, clientX: 1e6 });   // the newest candle stays put
+                };
+                const onZoomUp = function (e) {
+                    touches.delete(e.pointerId);
+                    if (pinch && !pinchGeo(pinch.pc)) {
+                        pinch = null;
+                        justDragged = true;
+                        setTimeout(function () { justDragged = false; }, 0);
+                    }
+                    if (strip && e.pointerId === strip.id) {
+                        const s = strip, tapped = !s.moved && e.type === 'pointerup';
+                        strip = null;
+                        if (s.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 0); }
+                        if (tapped && stripTap && stripTap.pc === s.pc && e.timeStamp - stripTap.t < 450) {
+                            stripTap = null;
+                            resetToLatest(s.pc, true);
+                        } else stripTap = tapped ? { pc: s.pc, t: e.timeStamp } : null;
+                    }
+                    if (!touches.size && !strip) {
+                        window.removeEventListener('pointermove', onZoomMove);
+                        window.removeEventListener('pointerup', onZoomUp);
+                        window.removeEventListener('pointercancel', onZoomUp);
+                    }
+                };
                 document.addEventListener('pointerdown', function (e) {
-                    if (!e.isPrimary || down) return;
+                    if (e.pointerType === 'mouse') return;
+                    if (e.isPrimary) { touches.clear(); pinch = null; strip = null; }
+                    const cv = e.target && e.target.closest && e.target.closest(SEL);
+                    if (!cv || cv.closest('#fs-chart-modal')) return;     // the full chart has its own
+                    const pc = ownerOf(cv), st = pc && pc._chartState;
+                    if (!st || !st.n || !st.PP) return;
+                    if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY, pc });
+                    const g = pinchGeo(pc);
+                    if (g) {
+                        if (down) finish(null);                    // the first finger stops panning
+                        strip = null;
+                        pinch = { pc, d: g.d, x: g.x };
+                    } else if (e.isPrimary) {
+                        const r = pc.getBoundingClientRect(), up = r.bottom - e.clientY;
+                        if (up >= -4 && up <= Math.max(28, st.PP.b || 0)) {
+                            strip = { id: e.pointerId, pc, x0: e.clientX, last: e.clientX, moved: false,
+                                gain: 2.5 * Math.max(1, Math.min(2.4, 600 / (r.width || 600))) };
+                        }
+                    }
+                    window.addEventListener('pointermove', onZoomMove, { passive: true });
+                    window.addEventListener('pointerup', onZoomUp);
+                    window.addEventListener('pointercancel', onZoomUp);
+                });
+
+                document.addEventListener('pointerdown', function (e) {
+                    if (!e.isPrimary || down || strip || pinch) return;
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
                     const cv = e.target && e.target.closest && e.target.closest(SEL);
                     if (!cv || cv.closest('#fs-chart-modal')) return;     // the full chart has its own
