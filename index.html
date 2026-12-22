@@ -47488,8 +47488,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
                 /* ── Date strip: slide = zoom (pen, stylus or one finger) ──
                    Right = wider candles, left = more history. A pen cannot pinch, and
-                   everywhere else its slide pans. Two quick taps there reset the view. */
-                let strip = null, stripTapT = -1e9;
+                   everywhere else its slide pans. Two quick taps there reset the view.
+                   Grid: each box has its own strip and zooms alone, like its pan. */
+                let strip = null, stripTapT = -1e9, stripTapCv = null, stripEndT = -1e9, stripReset = false;
                 const onStripMove = function (e) {
                     if (!strip || e.pointerId !== strip.id) return;
                     if (e.cancelable) e.preventDefault();
@@ -47498,32 +47499,48 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (!strip.moved && Math.abs(x - strip.x0) < 6) return;
                     strip.moved = true;
                     strip.last = x;
-                    if (dx) _fsZoomBy(-2.5 * dx);
+                    if (dx) _fsZoomBy(-strip.gain * dx);
                 };
                 const onStripUp = function (e) {
                     if (!strip || e.pointerId !== strip.id) return;
                     const tapped = !strip.moved && e.type === 'pointerup', now = performance.now();
                     if (strip.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 0); }
+                    const cv = strip.cv;
                     strip = null;
                     window.removeEventListener('pointermove', onStripMove);
                     window.removeEventListener('pointerup', onStripUp);
                     window.removeEventListener('pointercancel', onStripUp);
-                    if (tapped && now - stripTapT < 350) { stripTapT = -1e9; touchDblT = now; _fsResetView(); }
-                    else stripTapT = tapped ? now : -1e9;
+                    // the taps' own times: a busy page may hear of the second one late
+                    stripReset = tapped && cv === stripTapCv && e.timeStamp - stripTapT < 450;
+                    stripTapT = tapped && !stripReset ? e.timeStamp : -1e9;
+                    stripTapCv = cv;
+                    stripEndT = tapped ? now : -1e9;
+                    if (stripReset) { touchDblT = now; _fsResetView(); }
                 };
-                if (!isGrid) surf.addEventListener('pointerdown', function (e) {
+                // grid: those two taps reset the box, they must not also open it alone
+                if (isGrid) surf.addEventListener('dblclick', function (e) {
+                    if (performance.now() - stripEndT > 1000) return;
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                    if (!stripReset) { stripReset = true; _fsResetView(); }
+                }, true);
+                surf.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || !strip) stripEndT = -1e9; }, true);
+                surf.addEventListener('pointerdown', function (e) {
                     if (e.pointerType === 'mouse' || !e.isPrimary || pinch || down || strip) return;
                     if (window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active)) return;
                     if (e.target && e.target.closest && e.target.closest(skip)) return;
-                    const st = mainCv && mainCv._chartState;
-                    if (!st || !st.n || mainCv.style.display === 'none') return;
-                    dragRect = mainCv.getBoundingClientRect();
-                    const p = getChartXY(e), H = mainCv.clientHeight;
-                    if (p.my > H + 4 || p.my < H - Math.max(30, st.PP.b || 0)) return;
+                    const cv = isGrid ? _fsPanBoxAt(e.target) : mainCv, st = cv && cv._chartState;
+                    if (!st || !st.n || cv.style.display === 'none') return;
+                    dragRect = cv.getBoundingClientRect();
+                    const p = getChartXY(e), H = cv.clientHeight;
+                    if (p.my > H + 4 || p.my < H - Math.max(isGrid ? 26 : 30, st.PP.b || 0)) return;
+                    if (isGrid) _fsPanFocus(cv);
                     e.stopImmediatePropagation();          // not a pan
                     e.preventDefault();
                     _fsPanStop();
-                    strip = { id: e.pointerId, x0: p.mx, last: p.mx, moved: false };
+                    // a small box has less room to slide, so the same slide does more
+                    const gain = 2.5 * Math.max(1, Math.min(2.4, 600 / (cv.clientWidth || 600)));
+                    strip = { id: e.pointerId, cv, gain, x0: p.mx, last: p.mx, moved: false };
                     window.addEventListener('pointermove', onStripMove, { passive: false });
                     window.addEventListener('pointerup', onStripUp);
                     window.addEventListener('pointercancel', onStripUp);
