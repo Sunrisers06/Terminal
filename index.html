@@ -22864,7 +22864,15 @@
             function _computeDelivSeries(rows, series) {
                 for (let i = 0; i < rows.length; i++) {
                     const r = rows[i];
-                    const pct = _delivPctAt(series, r.date.getTime());
+                    let pct = 0;
+                    if (r._wk) {                          // a month: its weeks' delivered shares / traded shares
+                        let dv = 0, tv = 0;
+                        for (const w of r._wk) {
+                            const p = _delivPctAt(series, w.date.getTime());
+                            if (p > 0 && w.vol > 0) { dv += w.vol * p / 100; tv += w.vol; }
+                        }
+                        pct = tv > 0 ? dv / tv * 100 : 0;
+                    } else pct = _delivPctAt(series, r.date.getTime());
                     r.delivPer = pct;
                     r.delivVol = r.vol ? r.vol * pct / 100 : 0;
                 }
@@ -23810,7 +23818,16 @@
                 // The volume pane draws its own milestone sparks; point it back at the
                 // price canvas, which holds the redraw state (_chartState).
                 if (vCv) vCv._ownerPCv = pCv;
-                const allRaw = _index ? (_index.get(UC) || []) : [];
+                let allRaw = _index ? (_index.get(UC) || []) : [];
+                // Monthly candles (full chart and its grid boxes): built from the weekly ones.
+                const _mon = !!(window._fsMonthlyNow && allRaw.length && (pCv.id === 'fs-chart-pcv' || (widthEl && widthEl._fsgFitH)) && window._fsMonthlyNow());
+                if (_mon) allRaw = window._fsToMonthly(allRaw);
+                if (!!pCv._fsMon !== _mon) {      // switched: open at the period's own span, on the latest candle
+                    pCv._fsMon = _mon;
+                    pCv._zoomN = 0; pCv._panOffset = 0; pCv._panFrac = 0; pCv._panAnchorIdx = null; pCv._fsScale = null;
+                    pCv._hoverX = pCv._hoverY = pCv._hoverIdx = pCv._hoverCanvas = null;
+                    if (pCv.id === 'fs-chart-pcv' && typeof window._fsPanReset === 'function') window._fsPanReset();
+                }
 
                 // Resolve or dynamically insert the third canvas (A/D & OBV Pane)
                 let indCv = null;
@@ -23899,7 +23916,7 @@
                 if (!window._chartCalcCache) window._chartCalcCache = new Map();
                 const _lastRaw = allRaw[allRaw.length - 1];
                 const _calcCacheKey = [
-                    UC,
+                    _mon ? UC + '~M' : UC,
                     allRaw.length,
                     _lastRaw.date.getTime(),
                     _lastRaw.close
@@ -23989,7 +24006,8 @@
                         benchTicker = 'NIFTY50';
                     }
 
-                    const benchRawFull = _index ? (_index.get(benchTicker) || []) : [];
+                    let benchRawFull = _index ? (_index.get(benchTicker) || []) : [];
+                    if (_mon) benchRawFull = window._fsToMonthly(benchRawFull);
                     const benchByDate = new Map();
                     benchRawFull.forEach(br => benchByDate.set(br.date.getTime(), br.close));
 
@@ -24032,7 +24050,7 @@
                             : null;
                     });
 
-                    window._chartCalcCache.set(_calcCacheKey, { fullProcessed, benchTicker, ticker: UC });
+                    window._chartCalcCache.set(_calcCacheKey, { fullProcessed, benchTicker, ticker: _mon ? UC + '~M' : UC });
                     if (window._chartCalcCache.size > 240) {
                         const firstKey = window._chartCalcCache.keys().next().value;
                         window._chartCalcCache.delete(firstKey);
@@ -24260,7 +24278,7 @@
                    keeps following new candles as before. A step back shrinks
                    the series and the offset follows it the other way. */
                 if (pCv) {
-                    const lenKey = UC + '|' + period;
+                    const lenKey = UC + '|' + period + (_mon ? '|M' : '');
                     const prevLen = pCv._panLenKey === lenKey ? pCv._panLastLen : 0;
                     // A different ticker or period on this canvas opens on the latest
                     // candle (the full chart's duration switch re-anchors just below).
@@ -24595,7 +24613,7 @@
                     if (!canvas || canvas._hasCrosshairEvent) return;
 
                     const onPointerMove = (e) => {
-                        if (pCv._fsPanBusy) return;
+                        if (pCv._fsPanBusy) { if (window._fsLinkHover) window._fsLinkHover(pCv, null); return; }
                         const state = pCv._chartState;
                         if (!state || !state.raw || state.n === 0) return;
 
@@ -24614,6 +24632,7 @@
                         pCv._hoverY = my;
                         pCv._hoverIdx = idx;
                         pCv._hoverCanvas = canvas;
+                        if (window._fsLinkHover) window._fsLinkHover(pCv, state.raw[idx].date);
 
                         scheduleCrosshairDraw();
                     };
@@ -24625,6 +24644,7 @@
                         pCv._hoverY = null;
                         pCv._hoverIdx = null;
                         pCv._hoverCanvas = null;
+                        if (window._fsLinkHover) window._fsLinkHover(pCv, null);
                         scheduleCrosshairDraw();
                     };
 
@@ -24797,6 +24817,11 @@
                     pc.fillStyle = '#ffffff';
                     pc.fillText(fmtP(val), W - 4, y);
                 }
+
+                // ── Auto bases and support / resistance zones, under everything drawn from here on ──
+                const _auto = indFs && window._fsAutoUnder
+                    ? { st: pCv._chartState, pCv, UC, data: currentData, end: actualEnd, mon: _mon, isFs, compact: isFs && fsCompact } : null;
+                if (_auto) window._fsAutoUnder(pc, _auto);
 
                 // ── Crosshair lines — under the MAs, candles and volume bars ──
                 drawCrosshairLines(pc, pCv._hoverX, pCv._hoverY, PP, W, PH, pCv._hoverCanvas === pCv);
@@ -25141,6 +25166,8 @@
                         hoverIdx: pCv._hoverCanvas ? pCv._hoverIdx : null
                     });
                 }
+
+                if (_auto) window._fsAutoOver(pc, _auto);
 
                 _panUnclip(pc);
 
@@ -25783,7 +25810,7 @@
                     // sidebar → Indicators → A/D Grade. Fixed on the last candle
                     // by default; clicking a chip makes them follow the cursor.
                     indCv._gradeRects = null;
-                    if ((isFs || (widthEl && widthEl._fsgFitH)) && window._fsInd && window._fsInd.adstats !== false) {
+                    if (!_mon && (isFs || (widthEl && widthEl._fsgFitH)) && window._fsInd && window._fsInd.adstats !== false) {   // defined on weeks: not on monthly candles
                         const follow = !!window._fsGradeFollow;
                         const hIdx = pCv._hoverIdx;
                         const hov = follow && hIdx !== undefined && hIdx !== null && raw[hIdx];
@@ -38143,7 +38170,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
 
         /* ── Multi-chart grid (full chart) ── */
-        .fs-layout-pills {
+        .fs-layout-pills,
+        .fs-tf-pills {
             display: flex;
             gap: 1px;
             width: 100%;
@@ -38495,6 +38523,49 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             flex: 1 1 auto;
             min-height: 0;
             overflow: hidden;
+        }
+
+        /* Link Cursor: the hovered date on the other boxes */
+        .fsg-link {
+            position: absolute;
+            width: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .fsg-link i {
+            position: absolute;
+            inset: 0 auto 0 0;
+            border-left: 1px dashed rgba(125, 211, 252, 0.85);
+        }
+
+        .fsg-link b {
+            position: absolute;
+            width: 7px;
+            height: 7px;
+            margin: -3.5px 0 0 -3.5px;
+            border-radius: 50%;
+            background: #7dd3fc;
+            box-shadow: 0 0 0 2px rgba(2, 6, 23, 0.8);
+        }
+
+        .fsg-link span {
+            position: absolute;
+            left: 5px;
+            padding: 1px 5px;
+            font-size: 9.5px;
+            font-weight: 700;
+            line-height: 13px;
+            white-space: nowrap;
+            color: #e0f2fe;
+            background: rgba(2, 6, 23, 0.88);
+            border: 1px solid rgba(125, 211, 252, 0.45);
+            border-radius: 4px;
+        }
+
+        .fsg-link span.l {
+            left: auto;
+            right: 5px;
         }
 
         .fsg-ts {
@@ -40724,6 +40795,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     <button class="fs-pill" data-value="10y" onclick="window.selectFsDuration('10y')">10Y</button>
                     <button class="fs-pill" data-value="all" onclick="window.selectFsDuration('all')">A</button>
                 </div>
+                <div class="fs-tf-pills" title="Candle size: one candle per week or per month (full chart and multi-chart)">
+                    <button class="fs-pill active-pill" data-tf="W" onclick="window.setFsTF('W')" title="Weekly candles">Weekly</button>
+                    <button class="fs-pill" data-tf="M" onclick="window.setFsTF('M')" title="Monthly candles, built from the weekly ones. Moving averages then count months (MA10 = 10 months). A/D Grade and SMC are weekly readings and are not shown. Replay and trainers always run on weekly candles.">Monthly</button>
+                </div>
                 <!-- Multi-chart layout: how many charts share the screen.
                      Boxes take the list's tickers in order, a page at a time. -->
                 <div class="fs-layout-pills" title="Chart layout — number of chart boxes (G cycles)">
@@ -41040,10 +41115,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 </div>
                 <div class="fs-section-content">
                     <div class="fs-ind-row" id="fs-ind-row">
-                        <button class="fs-ind-btn" data-ind="ma10" style="color:#ffd700;" onclick="window.fsToggleIndicator('ma10')" title="10-week moving average"><i class="fs-ind-dot"></i>MA10</button>
-                        <button class="fs-ind-btn" data-ind="ma20" style="color:#60a5fa;" onclick="window.fsToggleIndicator('ma20')" title="20-week moving average"><i class="fs-ind-dot"></i>MA20</button>
-                        <button class="fs-ind-btn" data-ind="ma30" style="color:#a78bfa;" onclick="window.fsToggleIndicator('ma30')" title="30-week moving average"><i class="fs-ind-dot"></i>MA30</button>
-                        <button class="fs-ind-btn" data-ind="ma40" style="color:#ec4899;" onclick="window.fsToggleIndicator('ma40')" title="40-week moving average"><i class="fs-ind-dot"></i>MA40</button>
+                        <button class="fs-ind-btn" data-ind="ma10" style="color:#ffd700;" onclick="window.fsToggleIndicator('ma10')" title="10-week moving average (10-month on monthly candles)"><i class="fs-ind-dot"></i>MA10</button>
+                        <button class="fs-ind-btn" data-ind="ma20" style="color:#60a5fa;" onclick="window.fsToggleIndicator('ma20')" title="20-week moving average (20-month on monthly candles)"><i class="fs-ind-dot"></i>MA20</button>
+                        <button class="fs-ind-btn" data-ind="ma30" style="color:#a78bfa;" onclick="window.fsToggleIndicator('ma30')" title="30-week moving average (30-month on monthly candles)"><i class="fs-ind-dot"></i>MA30</button>
+                        <button class="fs-ind-btn" data-ind="ma40" style="color:#ec4899;" onclick="window.fsToggleIndicator('ma40')" title="40-week moving average (40-month on monthly candles)"><i class="fs-ind-dot"></i>MA40</button>
                         <button class="fs-ind-btn" data-ind="st" onclick="window.fsToggleIndicator('st')" title="ATR SuperTrend band (Holdings only)">SuperTrend</button>
                         <!-- ATR multiplier for the SuperTrend band (shown only when the ticker is marked HOLD) -->
                         <span id="fs-atr-mult-toggle" style="display:none; gap:3px; align-items:center;">
@@ -41058,6 +41133,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         <button class="fs-ind-btn" data-ind="rs" onclick="window.fsToggleIndicator('rs')" title="Deliv % / Deliv Vol / MRS pane">Deliv · MRS</button>
                         <button class="fs-ind-btn" data-ind="trades" style="color:#00e676;" onclick="window.fsToggleIndicator('trades')" title="Your BUY (▲ below low) / SELL (▼ above high) fills from the trade log — units only; hover a pill for price and every fill."><i class="fs-ind-dot"></i>Trades</button>
                         <button class="fs-ind-btn" data-ind="deals" style="color:#22d3ee;" onclick="window.fsToggleIndicator('deals')" title="Deals strip at the bottom — all four Deals-pane feeds. Green = buy / acquisition, red = sell, orange = both; ♛ grey crown = the week includes an insider filing (buy, sell, ESOP, pledge, gift …); ♛ gold crown = a Superman investor traded that week (same list as the Deals pane's Superman filter; gold crown with a grey ring = Superman and insider in the same week; 🦸 marks them in the list). Number in a circle = trades that week (SAST ₹ ≈ qty × that week's close). Grey circle / badge = other disclosures (ESOP, pledge, gift, off-market — not in net). ⚡D next to the label = intraday round trips (same person buys and sells the same day, sell ₹ amount within ±10% of buy ₹ amount) — hidden from the strip, click it to list them. Hover or tap for who, role, ₹ Cr and the net."><i class="fs-ind-dot"></i>Deals</button>
+                        <button class="fs-ind-btn" data-ind="base" style="color:#2dd4bf;" onclick="window.fsToggleIndicator('base')" title="Auto Base: finds flat bases (5+ weeks, up to 15% deep), cups, cups with handle (7+ weeks, 12–40% deep) and VCPs (3+ shrinking pullbacks) and marks the buy point. ▲ = first close above it · ▲? = this candle is not closed yet · ✓ = rose 20% before closing 8% under the buy point · ✗ = the other way round."><i class="fs-ind-dot"></i>Auto Base</button>
+                        <button class="fs-ind-btn" data-ind="srz" style="color:#fbbf24;" onclick="window.fsToggleIndicator('srz')" title="Support / resistance zones: price areas where the chart turned 3 or more times (last 5 years; 10 on monthly). Red R = above the price, green S = below, amber = price is inside. 4× = turned there 4 times. Up to 3 each side."><i class="fs-ind-dot"></i>S/R Zones</button>
+                        <button class="fs-ind-btn" data-ind="xlink" style="color:#7dd3fc;" onclick="window.fsToggleIndicator('xlink')" title="Link Cursor (multi-chart): point at or touch one chart and see the same date, price and % change on all the others"><i class="fs-ind-dot"></i>Link Cursor</button>
                     </div>
                 </div>
             </div>
@@ -45648,23 +45726,28 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             function _fsSeriesKey(raw) {
                 return raw && raw.length ? raw.length + '|' + raw[0].date.getTime() + '|' + raw[raw.length - 1].date.getTime() : '';
             }
+            const _FS_MONTH = 30.4368 * 864e5;
+            // A month candle is dated the 1st but drawn over the whole month: index k = mid-month.
             function _fsIdxToTime(i, raw) {
                 if (!raw || !raw.length || !isFinite(i)) return null;
+                const step = raw._fsMonthly ? _FS_MONTH : _FS_WEEK;
+                if (raw._fsMonthly) i += 0.5;
                 const n = raw.length, k = Math.floor(i), f = i - k;
-                if (k < 0) return raw[0].date.getTime() + i * _FS_WEEK;
-                if (k >= n - 1) return raw[n - 1].date.getTime() + (i - (n - 1)) * _FS_WEEK;
+                if (k < 0) return raw[0].date.getTime() + i * step;
+                if (k >= n - 1) return raw[n - 1].date.getTime() + (i - (n - 1)) * step;
                 const t0 = raw[k].date.getTime(), t1 = raw[k + 1].date.getTime();
                 return t0 + f * (t1 - t0);
             }
             function _fsTimeToIdx(t, raw) {
                 const n = raw.length;
+                const step = raw._fsMonthly ? _FS_MONTH : _FS_WEEK, mid = raw._fsMonthly ? 0.5 : 0;
                 const first = raw[0].date.getTime(), last = raw[n - 1].date.getTime();
-                if (t <= first) return (t - first) / _FS_WEEK;
-                if (t >= last) return (n - 1) + (t - last) / _FS_WEEK;
+                if (t <= first) return (t - first) / step - mid;
+                if (t >= last) return (n - 1) + (t - last) / step - mid;
                 let lo = 0, hi = n - 1;
                 while (hi - lo > 1) { const m = (lo + hi) >> 1; if (raw[m].date.getTime() <= t) lo = m; else hi = m; }
                 const t0 = raw[lo].date.getTime(), t1 = raw[hi].date.getTime();
-                return lo + (t1 > t0 ? (t - t0) / (t1 - t0) : 0);
+                return lo + (t1 > t0 ? (t - t0) / (t1 - t0) : 0) - mid;
             }
             function _fsFixAnchor(a, st) {
                 if (!a || a.t == null || !st || !st.allRaw || !st.allRaw.length) return;
@@ -53223,7 +53306,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const d = ($('fs-duration-select') || {}).value || '3y';
                 const dur = d === 'all' ? 'All' : d.toUpperCase();
                 const boxes = layout === 1 ? '1 chart' : layout + ' charts';
-                t.textContent = dur + ' · ' + boxes + ' · ' + (CT_LABEL[window._fsChartType] || 'Candles');
+                t.textContent = dur + (window._fsTF === 'M' ? ' · Monthly' : '') + ' · ' + boxes + ' · ' + (CT_LABEL[window._fsChartType] || 'Candles');
             }
             function setViewOpen(open) {
                 const box = $('fs-view-opts'), chip = $('fs-view-chip');
@@ -53411,8 +53494,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 };
             }
 
-            /* Deliv · MRS mode and the SuperTrend ATR multiplier change every box. */
-            ['fsToggleRscvMode', 'setFsAtrMult'].forEach(function (name) {
+            /* Deliv · MRS mode, the SuperTrend ATR multiplier and Weekly / Monthly change every box. */
+            ['fsToggleRscvMode', 'setFsAtrMult', 'setFsTF'].forEach(function (name) {
                 const orig = window[name];
                 if (typeof orig !== 'function') return;
                 window[name] = function () {
@@ -54435,12 +54518,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
        the hidden panes give their height to the price chart. Your own indicator choices are never changed: the Terminal saves
        _fsInd with JSON.stringify, and the proxy hands it the real object. A chip clicked in the sidebar while SMC only is on
        shows that one indicator for this session.                                                                         */
-    const HIDE = ["ma10", "ma20", "ma30", "ma40", "st", "idx", "vol", "vp", "ad", "adstats", "rs", "trades", "deals"];
+    const HIDE = ["ma10", "ma20", "ma30", "ma40", "st", "idx", "vol", "vp", "ad", "adstats", "rs", "trades", "deals", "base", "srz"];
     function installOnly(w) {
       const S = w.__wbSMC;
       S.allow = new Set();
       const real = w._fsInd && typeof w._fsInd === "object" ? w._fsInd : {};
-      const forced = () => cfg.on && cfg.only;
+      // monthly candles: SMC reads weeks and is not drawn, so nothing is hidden for it
+      const forced = () => cfg.on && cfg.only && !(w._fsMonthlyNow && w._fsMonthlyNow());
       w._fsInd = new Proxy(real, {
         get(t, k) {
           if (k === "toJSON") return () => t;
@@ -54470,6 +54554,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
     /* ---------------------------------------------------------------- data: the ticker's whole weekly history */
     function barsFor(w, st, cardMode) {
+      if (st.allRaw && st.allRaw._fsMonthly) return null;   // SMC is a weekly reading
       const UC = String(st.ticker || "").toUpperCase();
       const map = w._ohlcvTickers, cache = w._chartCalcCache;
       let full = map && map.get ? map.get(UC) : null;   // the same bars the chart and the SMC filter scan use
@@ -57105,6 +57190,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             cursor: pointer;
             transition: background-color 0.12s, color 0.12s, border-color 0.12s;
         }
+        #fs-topbar.tight { gap: 3px; padding: 4px; }
+        #fs-topbar.tight .fstb-grp { gap: 0; }
+        #fs-topbar.tight .fstb-btn { padding: 0 5px; }
         .fstb-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
         .fstb-btn.on {
             color: #fff;
@@ -57149,6 +57237,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<div class="fstb-grp">' + TYPES.map(t => btn('', t[1], 'Chart type: ' + t[2] + ' (T cycles)', ' data-ct="' + t[0] + '"')).join('') + '</div>' +
                 '<span class="fstb-sep"></span>' +
                 '<div class="fstb-grp">' + DURS.map(d => btn('', d[1], 'Duration: ' + (d[0] === 'all' ? 'all history' : d[1]), ' data-dur="' + d[0] + '"')).join('') + '</div>' +
+                '<span class="fstb-sep"></span>' +
+                '<div class="fstb-grp">' + btn('', 'W', 'Weekly candles', ' data-tf="W"') + btn('', 'M', 'Monthly candles', ' data-tf="M"') + '</div>' +
                 '<span class="fstb-sep"></span>' +
                 '<div class="fstb-grp">' + DRAW.map(d => btn('', d[1], d[2] + ' — click again to stop', ' data-draw="' + d[0] + '"')).join('') +
                     btn('', '📐 Quick', 'Quick Trendline: click point 1, then point 2 for the return %', ' data-qt="1"') +
@@ -57218,6 +57308,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             clearTimeout(hideT);
             if (bar.classList.contains('show')) return;
             sync();
+            bar.classList.remove('tight');
+            bar.classList.toggle('tight', bar.scrollWidth > bar.clientWidth + 1);     // iPad width: closer buttons, so all of them fit
             bar.classList.add('show');
         }
         function hide() { clearTimeout(hideT); bar.classList.remove('show'); }
@@ -57232,6 +57324,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (d.ct && window.setFsChartType) window.setFsChartType(d.ct);
             else if (d.zoom && window.fsZoomStep) window.fsZoomStep(d.zoom);
             else if (d.dur && window.selectFsDuration) window.selectFsDuration(d.dur);
+            else if (d.tf && window.setFsTF) window.setFsTF(d.tf);
             else if (d.draw && window.fsDrawMode) window.fsDrawMode(d.draw);
             else if (d.qt && window.fsToggleQuickTrend) window.fsToggleQuickTrend();
             else if (d.clear && window.fsClearDrawings) window.fsClearDrawings();
@@ -57248,7 +57341,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const qt = !!(window._fsQTrend && window._fsQTrend.active);
             bar.querySelectorAll('.fstb-btn').forEach(b => {
                 const d = b.dataset;
-                const on = d.ct ? d.ct === ct : d.dur ? d.dur === dur : d.draw ? d.draw === dm : d.qt ? qt : false;
+                const on = d.ct ? d.ct === ct : d.dur ? d.dur === dur : d.tf ? d.tf === window._fsTF : d.draw ? d.draw === dm : d.qt ? qt : false;
                 b.classList.toggle('on', on);
                 b.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
@@ -57258,6 +57351,447 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
         else build();
+    })();
+    </script>
+    <script>
+    /* ══════════════════════════════════════════════════════
+       AUTO LAYERS for the full chart and its grid boxes
+       (sidebar → Indicators: "Auto Base", "S/R Zones", "Link Cursor")
+       + Weekly / Monthly candles (sidebar → view options, top bar).
+
+       Bases: a high after an advance (the lip), then a rest that stays under it.
+         Flat base — 5+ weeks, not deeper than 15%.
+         VCP       — 3+ pullbacks, each clearly smaller than the one before.
+         Cup / Cup + handle — 7+ weeks, 12–40% deep, back near the lip; the
+         handle is a small pullback in the upper half.
+         Every candle is judged only with what was known then; a base ends on the
+         first CLOSE above its buy point. Result: ✓ = +20% came before a close 8%
+         under the buy point, ✗ = the other way round.
+       Zones: confirmed turning points grouped by price; 3+ separate turns.
+       Nothing here changes data, ranks or filters: it is only drawn.
+    ══════════════════════════════════════════════════════ */
+    (function () {
+        'use strict';
+        const DAY = 864e5, FONT = '"Lexend",monospace';
+        const ms = r => r.date.getTime();
+
+        /* ── Weekly → monthly ──
+           A week belongs to the month that holds its Wednesday (most of its trading
+           days), so a month built from weeks can differ a little from a true one.
+           The candle is dated the 1st, so trades and deals find it by calendar day. */
+        const monCache = new WeakMap();
+        window._fsToMonthly = function (wk) {
+            if (!wk || !wk.length) return wk || [];
+            const l = wk[wk.length - 1];
+            const sig = wk.length + '|' + ms(l) + '|' + l.close + '|' + l.high + '|' + l.low + '|' + l.vol;
+            const hit = monCache.get(wk);
+            if (hit && hit.sig === sig) return hit.out;
+            const out = [];
+            let cur = null, key = -1;
+            for (const r of wk) {
+                const m = new Date(ms(r) + 2 * DAY), k = m.getFullYear() * 12 + m.getMonth();
+                if (k !== key) {
+                    key = k;
+                    cur = Object.assign({}, r, { date: new Date(m.getFullYear(), m.getMonth(), 1), vol: r.vol || 0, _wk: [r] });
+                    out.push(cur);
+                } else {
+                    if (r.high > cur.high) cur.high = r.high;
+                    if (r.low < cur.low) cur.low = r.low;
+                    cur.close = r.close;
+                    cur.vol += r.vol || 0;
+                    cur._wk.push(r);
+                }
+            }
+            out._fsMonthly = true;
+            monCache.set(wk, { sig, out });
+            return out;
+        };
+        const TF_KEY = 'fs_chart_tf';
+        window._fsTF = 'W';
+        try { if (localStorage.getItem(TF_KEY) === 'M') window._fsTF = 'M'; } catch (e) { }
+        // Replay and the trainers step week by week: always weekly there.
+        window._fsMonthlyNow = function () {
+            return window._fsTF === 'M' && !window._fsTrainingMode && !(window._fsReplay && window._fsReplay.active);
+        };
+        window._fsSyncTf = function () {
+            document.querySelectorAll('.fs-tf-pills .fs-pill').forEach(b => {
+                const on = b.dataset.tf === window._fsTF;
+                b.classList.toggle('active-pill', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        };
+        window.setFsTF = function (tf) {
+            tf = tf === 'M' ? 'M' : 'W';
+            if (tf === window._fsTF) return;
+            window._fsTF = tf;
+            try { localStorage.setItem(TF_KEY, tf); } catch (e) { }
+            window._fsSyncTf();
+            if (window._fsSyncIndBtns) window._fsSyncIndBtns();
+            const m = document.getElementById('fs-chart-modal');
+            if (m && m.style.display === 'flex') window.renderFullScreenChart();
+        };
+
+        /* ── Bases ── */
+        function rules(mon) {
+            return mon
+                ? { flat: 3, cup: 4, vcp: 4, max: 15, prior: 10, lip: 6, handle: 1, watch: 12, unit: 'mo' }
+                : { flat: 5, cup: 7, vcp: 6, max: 65, prior: 40, lip: 20, handle: 1, watch: 52, unit: 'wk' };
+        }
+        // The base that stands on candle j for a lip on candle a, or null.
+        function standing(b, a, j, H, R) {
+            const L = j - a;
+            if (L < Math.min(R.flat, R.cup)) return null;
+            let m = a + 1;
+            for (let i = a + 1; i <= j; i++) if (b[i].low < b[m].low) m = i;
+            const low = b[m].low, depth = (H - low) / H, c = b[j].close;
+            if (depth > 0.40 || c < low + (H - low) * 0.4) return null;
+
+            if (L >= R.vcp && depth <= 0.35) {
+                /* swings: a pullback ends once price has won back half of it */
+                const cons = [];
+                let hi = a, lo = -1;
+                for (let i = a + 1; i <= j; i++) {
+                    if (lo < 0 || b[i].low < b[lo].low) {
+                        if (lo < 0 && b[i].high > b[hi].high && i > a + 1) { hi = i; continue; }
+                        lo = i;
+                    }
+                    const back = (b[i].close - b[lo].low) / ((b[hi].high - b[lo].low) || 1);
+                    if (i > lo && back >= 0.5) {
+                        let p = i;
+                        while (p + 1 <= j && b[p + 1].high >= b[p].high) p++;
+                        for (let q = lo + 1; q <= p; q++) if (b[q].high > b[p].high) p = q;
+                        cons.push({ d: (b[hi].high - b[lo].low) / b[hi].high, hi, lo });
+                        hi = p; lo = -1; i = p;
+                    }
+                }
+                if (lo > 0) cons.push({ d: (b[hi].high - b[lo].low) / b[hi].high, hi, lo });
+                const n = cons.length;
+                if (n >= 3) {
+                    let k = n - 1, steps = 1;
+                    while (k > 0 && cons[k].d <= cons[k - 1].d * 0.8) { k--; steps++; }
+                    if (steps >= 3 && k === 0 && cons[n - 1].d <= 0.12 && cons[0].d >= 0.1) {
+                        const buy = b[cons[n - 1].hi].high;
+                        if (c >= buy * 0.88) return { type: 'VCP', buy, low, depth, cons: cons.map(x => x.d) };
+                    }
+                }
+            }
+            if (depth <= 0.15) return L >= R.flat ? { type: 'Flat base', buy: H, low, depth } : null;
+            if (L < R.cup) return null;
+            // cup: the low sits in the middle part, with some time spent near it
+            const at = (m - a) / L;
+            if (at < 0.15 || at > 0.9) return null;
+            let near = 0;
+            for (let i = a + 1; i <= j; i++) if (b[i].low <= low + (H - low) * 0.35) near++;
+            if (near < 3 && R.unit === 'wk') return null;
+            let r = m;
+            for (let i = m; i <= j; i++) if (b[i].high >= b[r].high) r = i;
+            const top = b[r].high;
+            if (top < H - (H - low) * 0.35) return null;       // the right side is not up yet
+            if (j - r >= R.handle && r > m) {
+                let hl = Infinity;
+                for (let i = r + 1; i <= j; i++) if (b[i].low < hl) hl = b[i].low;
+                const hd = (top - hl) / top;
+                if (hd >= 0.02 && hd <= 0.15 && hl >= (H + low) / 2 && j - r <= Math.max(3, (r - a) / 2))
+                    return { type: 'Cup + handle', buy: top, low, depth, handle: r };
+            }
+            return top >= H * 0.95 ? { type: 'Cup', buy: H, low, depth } : null;
+        }
+
+        function findBases(b, mon, openLast) {
+            const R = rules(mon), out = [], N = b.length;
+            let a = Math.min(8, N);
+            while (a < N - 2) {
+                let H = b[a].high, ok = H > 0, loP = Infinity;
+                for (let i = Math.max(0, a - R.lip); ok && i < a; i++) if (b[i].high > H) ok = false;
+                if (ok) for (let i = Math.max(0, a - R.prior); i <= a; i++) if (b[i].low < loP) loP = b[i].low;
+                if (!ok || H < loP * 1.25 || b[a + 1].high > H * 1.03) { a++; continue; }
+                let prev = null, next = a + 1, done = false;
+                for (let j = a + 1; j < N && !done; j++) {
+                    const c = b[j].close;
+                    if (prev && c > prev.buy) {                     // breakout
+                        let v = 0, n = 0;
+                        for (let i = Math.max(0, j - (mon ? 10 : 30)); i < j; i++) { v += b[i].vol || 0; n++; }
+                        const o = Object.assign({}, prev, { a, end: j - 1, brk: j, H, volX: v > 0 ? (b[j].vol || 0) / (v / n) : null });
+                        o.pending = !!openLast && j === N - 1;
+                        o.res = 'open';
+                        for (let i = j + 1; i < N && i <= j + R.watch; i++) {
+                            if (b[i].close < o.buy * 0.92) { o.res = 'bad'; break; }
+                            if (b[i].high >= o.buy * 1.2) { o.res = 'good'; break; }
+                        }
+                        out.push(o);
+                        next = j; done = true;
+                    } else if (b[j].high > H * 1.03 || c > H) { next = j; done = true; }   // new high with no base: a new lip
+                    else {
+                        if (b[j].high > H) H = b[j].high;
+                        if ((H - b[j].low) / H > 0.40) { next = a + 1; done = true; }
+                        else if (j - a > R.max) { next = a + 1; done = true; }
+                        else {
+                            prev = standing(b, a, j, H, R);
+                            if (j === N - 1 && prev) {                // still building today
+                                out.push(Object.assign({}, prev, { a, end: j, brk: -1, H, res: 'now' }));
+                                next = N; done = true;
+                            }
+                        }
+                    }
+                }
+                a = Math.max(a + 1, next);
+            }
+            return out;
+        }
+
+        /* ── Support / resistance ── */
+        function findZones(b, mon) {
+            const N = b.length, K = mon ? 2 : 4, from = Math.max(0, N - (mon ? 120 : 260));
+            if (N - from < K * 4) return [];
+            const last = b[N - 1].close, piv = [];
+            for (let i = Math.max(from, K); i < N - K; i++) {
+                let hi = true, lo = true;
+                for (let k = i - K; k <= i + K && (hi || lo); k++) {
+                    if (k === i) continue;
+                    if (b[k].high > b[i].high || (k < i && b[k].high === b[i].high)) hi = false;
+                    if (b[k].low < b[i].low || (k < i && b[k].low === b[i].low)) lo = false;
+                }
+                if (hi) piv.push({ i, p: b[i].high });
+                if (lo && b[i].low > 0) piv.push({ i, p: b[i].low });
+            }
+            // zone half-width follows the stock's usual candle size
+            let tr = 0, n = 0;
+            for (let i = Math.max(1, N - 26); i < N; i++) { tr += (b[i].high - b[i].low) / b[i].close; n++; }
+            const tol = Math.min(0.035, Math.max(0.01, (n ? tr / n : 0.05) * 0.3));
+            const half = mon ? 36 : 130;
+            const score = g => g.reduce((s, x) => s + Math.pow(0.5, (N - 1 - x.i) / half), 0);
+            const turns = g => {                                    // turns at least K candles apart
+                let t = 0, was = -1e9;
+                g.map(x => x.i).sort((x, y) => x - y).forEach(i => { if (i - was >= K) { t++; was = i; } });
+                return t;
+            };
+            let left = piv.filter(x => x.p > last * 0.5 && x.p < last * 2);
+            const zones = [];
+            while (left.length >= 3 && zones.length < 14) {
+                let best = null, bs = 0;
+                for (const c of left) {
+                    const g = left.filter(x => Math.abs(Math.log(x.p / c.p)) <= tol);
+                    if (g.length < 3) continue;
+                    const s = score(g);
+                    if (s > bs && turns(g) >= 3) { bs = s; best = g; }
+                }
+                if (!best) break;
+                let lo = Math.min(...best.map(x => x.p)), hi = Math.max(...best.map(x => x.p));
+                const mid = Math.sqrt(lo * hi), min = Math.max(tol * 0.5, 0.006);
+                if (hi / lo - 1 < min) { lo = mid * (1 - min / 2); hi = mid * (1 + min / 2); }
+                zones.push({ lo, hi, n: turns(best), s: bs, i0: Math.min(...best.map(x => x.i)) });
+                left = left.filter(x => best.indexOf(x) < 0 && (x.p < lo / (1 + tol) || x.p > hi * (1 + tol)));
+            }
+            const pick = f => zones.filter(f).sort((x, y) => y.s - x.s).slice(0, 3);
+            const res = pick(z => z.lo > last), sup = pick(z => z.hi < last), at = pick(z => z.lo <= last && z.hi >= last);
+            res.forEach(z => { z.k = 'R'; }); sup.forEach(z => { z.k = 'S'; }); at.forEach(z => { z.k = 'P'; });
+            return sup.concat(at, res);
+        }
+
+        /* ── Small result cache: a drag or a crosshair redraws the same chart many times ── */
+        const memo = new Map();
+        function cached(key, make) {
+            if (memo.has(key)) return memo.get(key);
+            const v = make();
+            memo.set(key, v);
+            if (memo.size > 160) memo.delete(memo.keys().next().value);
+            return v;
+        }
+        const sigOf = b => { const l = b[b.length - 1]; return b.length + '|' + ms(l) + '|' + l.close + '|' + l.high + '|' + l.low; };
+        // Is the last candle still being formed? (week: until Friday 15:30 IST)
+        function lastOpen(b, mon) {
+            const l = b[b.length - 1];
+            if (mon) { const d = l.date, n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); }
+            const d = new Date(ms(l) + 5.5 * 36e5), k = (d.getUTCDay() + 6) % 7;
+            return Date.now() < Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - k + 4, 10, 0);
+        }
+        window._fsAutoFind = { bases: findBases, zones: findZones };     // for checks from the console
+
+        function collect(o) {
+            const on = window._fsIndOn, rp = window._fsReplay;
+            if (window._fsTrainingMode) return null;                    // no hints inside a trainer
+            const wantB = on(true, 'base'), wantZ = on(true, 'srz');
+            if (!wantB && !wantZ) return null;
+            let b = o.data;
+            const replay = !!(rp && rp.active && o.isFs);
+            if (replay && rp.partialCandle && b.length > 1) b = b.slice(0, -1);   // only finished candles count
+            if (b.length < 12) return null;
+            const id = o.UC + '|' + (o.mon ? 'M' : 'W') + '|';
+            const r = { b, bases: [], zones: [] };
+            if (wantB) {
+                const open = !replay && lastOpen(b, o.mon);
+                r.bases = cached('B' + id + open + '|' + sigOf(b), () => findBases(b, o.mon, open));
+            }
+            if (wantZ) {
+                // As known on the last candle in view; held still while a drag is on.
+                const pCv = o.pCv, keep = pCv._fsSrz;
+                if (pCv._fsPanBusy && keep && keep.id === id) r.zones = keep.z;
+                else {
+                    const v = o.end < b.length ? b.slice(0, o.end) : b;
+                    r.zones = v.length ? cached('Z' + id + sigOf(v), () => findZones(v, o.mon)) : [];
+                    pCv._fsSrz = { id, z: r.zones };
+                }
+                if (!o.isFs) {                                       // small box: only the nearest zone on each side
+                    const near = (k, f) => r.zones.filter(z => z.k === k).sort(f).slice(0, 1);
+                    r.zones = near('S', (x, y) => y.hi - x.hi).concat(near('P', (x, y) => y.s - x.s), near('R', (x, y) => x.lo - y.lo));
+                }
+            }
+            return r;
+        }
+
+        const COL = { R: '248,113,113', S: '74,222,128', P: '251,191,36' }, BASE = '45,212,191';
+        const fmt = v => v >= 1000 ? Math.round(v).toLocaleString('en-IN') : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+
+        // Under the candles: zone bands and base boxes.
+        window._fsAutoUnder = function (ctx, o) {
+            const r = o.pCv._fsAuto = collect(o);
+            if (!r) return;
+            const { st } = o, x0 = st.PP.l, x1 = st.W - st.PP.r, yT = st.PP.t, yB = st.PP.t + st.pH;
+            const X = i => st.toX(i - st.actualStart);
+            const Y = p => Math.max(yT, Math.min(yB, st.toY(p)));
+            ctx.save();
+            ctx.setLineDash([]);
+            r.zones.forEach(z => {
+                const a = Y(z.hi), c = Y(z.lo);
+                if (c - a < 0.5) return;
+                const left = Math.max(x0, X(z.i0));
+                if (left > x1) return;
+                ctx.fillStyle = 'rgba(' + COL[z.k] + ',' + Math.min(0.2, 0.09 + 0.02 * z.n) + ')';
+                ctx.fillRect(left, a, x1 - left, Math.max(2, c - a));
+            });
+            r.bases.forEach(q => {
+                const l = Math.max(x0, X(q.a)), e = Math.min(x1, X(q.brk > 0 ? q.brk : q.end));
+                if (e <= x0 + 2 || l >= x1) return;
+                const t = Y(q.H), d = Y(q.low), now = q.brk < 0;
+                ctx.fillStyle = 'rgba(' + BASE + ',' + (now ? 0.12 : 0.07) + ')';
+                ctx.fillRect(l, t, e - l, d - t);
+                ctx.strokeStyle = 'rgba(' + BASE + ',' + (now ? 0.6 : 0.3) + ')';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(l + 0.5, t + 0.5, Math.max(1, e - l - 1), Math.max(1, d - t - 1));
+            });
+            ctx.restore();
+        };
+
+        // Over the candles: buy points and labels, each on a dark backing, none on another.
+        window._fsAutoOver = function (ctx, o) {
+            const r = o.pCv._fsAuto;
+            if (!r) return;
+            const { st } = o, x0 = st.PP.l, x1 = st.W - st.PP.r, yT = st.PP.t, yB = st.PP.t + st.pH;
+            const X = i => st.toX(i - st.actualStart), small = !o.isFs || o.compact;
+            const px = small ? 8.5 : 10.5, h = px + 5, placed = [], unit = o.mon ? 'mo' : 'wk';
+            const inY = y => y > yT && y < yB;
+            const label = (txt, x, y, al, rgb, must) => {
+                ctx.font = '700 ' + px + 'px ' + FONT;
+                const w = ctx.measureText(txt).width + 8;
+                let bx = al === 'r' ? x - w : al === 'c' ? x - w / 2 : x;
+                bx = Math.max(x0 + 1, Math.min(x1 - w - 1, bx));
+                for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+                    const by = y - h / 2 + k * (h + 1);
+                    if (by < yT || by + h > yB) continue;
+                    if (placed.some(p => bx < p[0] + p[2] && bx + w > p[0] && by < p[1] + h && by + h > p[1])) { if (!must && Math.abs(k) > 1) return; continue; }
+                    placed.push([bx, by, w]);
+                    ctx.fillStyle = 'rgba(2,6,23,0.8)';
+                    ctx.fillRect(bx, by, w, h);
+                    ctx.fillStyle = 'rgb(' + rgb + ')';
+                    ctx.fillText(txt, bx + 4, by + h / 2 + 0.5);
+                    return;
+                }
+            };
+            ctx.save();
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const N = r.b.length, fresh = o.mon ? 2 : 8;
+            const list = r.bases.filter(q => X(q.brk > 0 ? q.brk : q.end) > x0 + 2 && X(q.a) < x1);
+            // the base that matters now first, then the newest ones
+            list.slice().reverse().forEach(q => {
+                const now = q.brk < 0, live = now || (N - 1 - q.brk <= fresh && q.res === 'open');
+                const l = Math.max(x0, X(q.a)), e = Math.min(x1, X(now ? q.end : q.brk));
+                const yb = st.toY(q.buy);
+                const len = q.end - q.a + (now ? 1 : 0);
+                if (live && inY(yb)) {
+                    ctx.strokeStyle = 'rgba(' + BASE + ',0.95)';
+                    ctx.lineWidth = 1.4;
+                    ctx.setLineDash([6, 4]);
+                    ctx.beginPath(); ctx.moveTo(q.handle ? X(q.handle) : l, yb); ctx.lineTo(x1, yb); ctx.stroke();
+                    ctx.setLineDash([]);
+                    label('BUY ' + fmt(q.buy), x1 - 2, yb - h / 2 - 2, 'r', BASE, true);
+                }
+                const mark = now ? '' : q.pending ? ' ▲?' : q.res === 'good' ? ' ✓' : q.res === 'bad' ? ' ✗' : ' ▲';
+                const txt = small && !live ? q.type.replace('Cup + handle', 'C+H').replace(' base', '') + mark
+                    : q.type + ' · ' + len + unit + ' · ' + Math.round(q.depth * 100) + '%' + mark;
+                ctx.font = '700 ' + px + 'px ' + FONT;
+                if (live || e - l > ctx.measureText(txt).width * 0.6) {
+                    const y = st.toY(q.low) + h / 2 + 2;
+                    label(txt, (l + e) / 2, y + h / 2 > yB ? yB - h / 2 - 1 : y, 'c', q.res === 'bad' ? '148,163,184' : BASE, live);
+                }
+                if (!now && X(q.brk) >= x0 && X(q.brk) <= x1) {      // the breakout candle
+                    const x = X(q.brk), y = Math.min(yB - 2, st.toY(r.b[q.brk].low) + 3), s = small ? 3 : 4.5;
+                    ctx.fillStyle = q.res === 'bad' ? 'rgb(148,163,184)' : 'rgb(' + BASE + ')';
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s, y + s * 1.7); ctx.lineTo(x + s, y + s * 1.7); ctx.closePath(); ctx.fill();
+                }
+            });
+            r.zones.forEach(z => {
+                const y = st.toY(Math.sqrt(z.lo * z.hi));
+                if (!inY(y)) return;
+                // on the older side, clear of the volume profile: the newest candles stay uncovered
+                label((z.k === 'P' ? 'Zone ' : z.k + ' ') + fmt(z.lo) + '–' + fmt(z.hi) + ' · ' + z.n + '×',
+                    Math.max(X(z.i0), x0 + st.pW * 0.23), y, 'l', COL[z.k], false);
+            });
+            ctx.restore();
+        };
+
+        /* ── Link Cursor: one date on every grid box ──
+           Thin elements laid over the other boxes, so nothing is redrawn while the
+           pointer moves. */
+        let raf = 0, job = null, shown = false;
+        const boxes = () => [...document.querySelectorAll('#fs-grid-cells .card-chart-canvas-price')];
+        function unlink() {
+            job = null;
+            if (!shown) return;
+            shown = false;
+            document.querySelectorAll('#fs-grid-cells .fsg-link').forEach(e => { e.style.display = 'none'; });
+        }
+        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        function paint() {
+            raf = 0;
+            const j = job;
+            if (!j) return;
+            shown = true;
+            boxes().forEach(cv => {
+                const body = cv.parentNode, st = cv._chartState;
+                let el = body.querySelector('.fsg-link');
+                if (cv === j.src || !st || !st.raw || !st.raw.length || j.t < ms(st.raw[0])) { if (el) el.style.display = 'none'; return; }
+                let lo = 0, hi = st.raw.length - 1;
+                while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ms(st.raw[m]) <= j.t) lo = m; else hi = m - 1; }
+                // no candle near that date (a gap, or the box is scrolled further back)
+                if (j.t - ms(st.raw[lo]) > (st.allRaw._fsMonthly ? 45 : 10) * DAY) { if (el) el.style.display = 'none'; return; }
+                if (!el) {
+                    el = document.createElement('div');
+                    el.className = 'fsg-link';
+                    el.innerHTML = '<i></i><b></b><span></span>';
+                    body.appendChild(el);
+                }
+                const r = st.raw[lo], p = lo > 0 ? st.raw[lo - 1].close : 0, x = st.toX(lo), d = r.date;
+                const chg = p > 0 ? (r.close / p - 1) * 100 : null;
+                el.style.cssText = 'display:block;left:' + (cv.offsetLeft + x) + 'px;top:' + cv.offsetTop + 'px;height:' + (body.clientHeight - cv.offsetTop) + 'px';
+                el.children[1].style.top = st.toY(r.close) + 'px';
+                const s = el.children[2];
+                s.textContent = (st.allRaw._fsMonthly ? '' : d.getDate() + ' ') + MON[d.getMonth()] + " '" + String(d.getFullYear()).slice(-2) +
+                    ' · ' + fmt(r.close) + (chg === null ? '' : ' · ' + (chg >= 0 ? '+' : '') + chg.toFixed(1) + '%');
+                s.style.top = (st.PH - st.PP.b - 16) + 'px';
+                s.className = x > st.W / 2 ? 'l' : '';
+            });
+        }
+        window._fsLinkHover = function (pCv, date) {
+            const on = date && window._fsIndOn(true, 'xlink') && !window._fsTrainingMode &&
+                pCv.closest && pCv.closest('#fs-grid-cells');
+            if (!on) { unlink(); return; }
+            job = { src: pCv, t: date.getTime() };
+            if (!raf) raf = requestAnimationFrame(paint);
+        };
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window._fsSyncTf);
+        else window._fsSyncTf();
     })();
     </script>
     <script>
