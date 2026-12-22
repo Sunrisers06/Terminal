@@ -47187,6 +47187,24 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             }
             window._fsResetView = _fsResetView;
 
+            /* Zoom without a wheel or two fingers (pen, stylus): the newest visible
+               candle stays where it is. dy as for the wheel: below 0 = zoom in. */
+            function _fsZoomBy(dy) {
+                const ts = _fsPanTargets();
+                if (ts.length) _fsZoomWheel(ts, { deltaY: dy, deltaMode: 0, clientX: 1e6, clientY: 1e6 });
+            }
+            let _fsZoomRun = 0;
+            window.fsZoomStep = function (what) {          // ➖ / ➕ / Reset in the top toolbar
+                const run = ++_fsZoomRun;
+                if (what === 'reset') { _fsResetView(); return; }
+                let left = 6;                              // about 30% a press, over six frames
+                (function frame() {
+                    if (run !== _fsZoomRun) return;
+                    _fsZoomBy(what === 'in' ? -37 : 37);
+                    if (--left) requestAnimationFrame(frame);
+                })();
+            };
+
             /* Pointer / wheel / double-click handling for one pan surface (the
                full chart wrapper, or the grid). `skip` lists elements that keep
                their own pointer behaviour. */
@@ -47467,6 +47485,49 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         _fsPanAnimTo(_fsPan.pos, 110);
                     }
                 };
+
+                /* ── Date strip: slide = zoom (pen, stylus or one finger) ──
+                   Right = wider candles, left = more history. A pen cannot pinch, and
+                   everywhere else its slide pans. Two quick taps there reset the view. */
+                let strip = null, stripTapT = -1e9;
+                const onStripMove = function (e) {
+                    if (!strip || e.pointerId !== strip.id) return;
+                    if (e.cancelable) e.preventDefault();
+                    if (pinch) { strip.moved = true; return; }
+                    const x = getChartX(e), dx = x - strip.last;
+                    if (!strip.moved && Math.abs(x - strip.x0) < 6) return;
+                    strip.moved = true;
+                    strip.last = x;
+                    if (dx) _fsZoomBy(-2.5 * dx);
+                };
+                const onStripUp = function (e) {
+                    if (!strip || e.pointerId !== strip.id) return;
+                    const tapped = !strip.moved && e.type === 'pointerup', now = performance.now();
+                    if (strip.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 0); }
+                    strip = null;
+                    window.removeEventListener('pointermove', onStripMove);
+                    window.removeEventListener('pointerup', onStripUp);
+                    window.removeEventListener('pointercancel', onStripUp);
+                    if (tapped && now - stripTapT < 350) { stripTapT = -1e9; touchDblT = now; _fsResetView(); }
+                    else stripTapT = tapped ? now : -1e9;
+                };
+                if (!isGrid) surf.addEventListener('pointerdown', function (e) {
+                    if (e.pointerType === 'mouse' || !e.isPrimary || pinch || down || strip) return;
+                    if (window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active)) return;
+                    if (e.target && e.target.closest && e.target.closest(skip)) return;
+                    const st = mainCv && mainCv._chartState;
+                    if (!st || !st.n || mainCv.style.display === 'none') return;
+                    dragRect = mainCv.getBoundingClientRect();
+                    const p = getChartXY(e), H = mainCv.clientHeight;
+                    if (p.my > H + 4 || p.my < H - Math.max(30, st.PP.b || 0)) return;
+                    e.stopImmediatePropagation();          // not a pan
+                    e.preventDefault();
+                    _fsPanStop();
+                    strip = { id: e.pointerId, x0: p.mx, last: p.mx, moved: false };
+                    window.addEventListener('pointermove', onStripMove, { passive: false });
+                    window.addEventListener('pointerup', onStripUp);
+                    window.addEventListener('pointercancel', onStripUp);
+                });
 
                 surf.addEventListener('pointerdown', function (e) {
                     if (!e.isPrimary || pinch) {
@@ -56949,6 +57010,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         'use strict';
         const ZONE = 14;        // px from the chart's top edge that reveal the bar
         const HIDE_MS = 350;    // grace period after the pointer leaves
+        const TAP_ZONE = 50;    // finger / pen: a tap this near the top edge opens the bar
+        const TAP_MS = 6000;    // …and it goes away by itself when left alone
         const TYPES = [['candle', 'Candle', 'Candles'], ['color', 'Color', 'Colored candles'], ['hollow', 'Hollow', 'Hollow candles'],
             ['ha', 'HA', 'Heikin Ashi'], ['bars', 'Bars', 'OHLC bars'], ['line', 'Line', 'Line'], ['area', 'Area', 'Area']];
         const DURS = [['1y', '1Y'], ['2y', '2Y'], ['3y', '3Y'], ['4y', '4Y'], ['5y', '5Y'], ['10y', '10Y'], ['all', 'All']];
@@ -56956,6 +57019,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             ['rect', '▭ Zone', 'Zone box: click one corner, then the opposite corner']];
 
         let bar = null, area = null, hideT = 0;
+        let touchT = -1e9;      // last finger / pen contact: the browser's imitation mouse events are ignored
+        const byTouch = () => performance.now() - touchT < 1500;
 
         function btn(cls, label, title, data) {
             return '<button type="button" class="fstb-btn ' + cls + '"' + data + ' title="' + title + '">' + label + '</button>';
@@ -56968,6 +57033,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             bar.setAttribute('role', 'toolbar');
             bar.setAttribute('aria-label', 'Chart toolbar');
             bar.innerHTML =
+                '<div class="fstb-grp">' + btn('', '➖', 'Zoom out: more candles', ' data-zoom="out" aria-label="Zoom out"') +
+                    btn('', '➕', 'Zoom in: fewer, wider candles', ' data-zoom="in" aria-label="Zoom in"') +
+                    btn('', '⟲', 'Reset zoom: back to the normal zoom and the latest candle', ' data-zoom="reset" aria-label="Reset zoom"') + '</div>' +
+                '<span class="fstb-sep"></span>' +
                 '<div class="fstb-grp">' + TYPES.map(t => btn('', t[1], 'Chart type: ' + t[2] + ' (T cycles)', ' data-ct="' + t[0] + '"')).join('') + '</div>' +
                 '<span class="fstb-sep"></span>' +
                 '<div class="fstb-grp">' + DURS.map(d => btn('', d[1], 'Duration: ' + (d[0] === 'all' ? 'all history' : d[1]), ' data-dur="' + d[0] + '"')).join('') + '</div>' +
@@ -56984,29 +57053,51 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             ['mousedown', 'pointerdown', 'touchstart', 'dblclick', 'wheel'].forEach(ev =>
                 bar.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
             bar.addEventListener('click', onClick);
-            bar.addEventListener('mouseenter', () => clearTimeout(hideT));
-            bar.addEventListener('mouseleave', () => hideSoon());
+            bar.addEventListener('mouseenter', () => { if (!byTouch()) clearTimeout(hideT); });
+            bar.addEventListener('mouseleave', () => { if (!byTouch()) hideSoon(); });
 
             area.addEventListener('mousemove', onMove, { passive: true });
-            area.addEventListener('mouseleave', () => hideSoon());
-            // Touch: a tap in the top strip opens / closes the bar.
-            area.addEventListener('touchstart', function (e) {
-                const t = e.touches && e.touches[0];
-                if (!t || bar.contains(e.target)) return;
-                const top = area.getBoundingClientRect().top;
-                if (t.clientY - top <= ZONE + 10) { bar.classList.contains('show') ? hide() : show(); }
-                else hide();
+            area.addEventListener('mouseleave', () => { if (!byTouch()) hideSoon(); });
+            /* Finger / stylus / pen: a tap near the top edge opens or closes the bar, a
+               touch anywhere else closes it, a drag never opens it. Pointer events only:
+               an Apple Pencil also sends touch events, and answering both opened the bar
+               and closed it again. While drawing, the zone shrinks so a point can be
+               placed near the top. */
+            let tap = null;
+            const fromTop = function (e) {
+                const r = area.getBoundingClientRect();
+                // held upright, the chart is turned 90°: its top edge is on the screen's right
+                const turned = window.matchMedia('screen and (max-width: 1024px) and (orientation: portrait)').matches;
+                return turned ? r.right - e.clientX : e.clientY - r.top;
+            };
+            bar.addEventListener('pointerdown', function (e) {
+                if (e.pointerType !== 'mouse') { touchT = performance.now(); hideLater(); }
             }, { passive: true });
             area.addEventListener('pointerdown', function (e) {
-                if (e.pointerType !== 'pen' || bar.contains(e.target)) return;
-                const top = area.getBoundingClientRect().top;
-                if (e.clientY - top <= ZONE + 10) { bar.classList.contains('show') ? hide() : show(); }
-                else hide();
-            }, { passive: true });
+                if (e.pointerType === 'mouse' || bar.contains(e.target)) return;
+                touchT = performance.now();
+                tap = null;
+                if (!e.isPrimary) return;
+                const drawing = window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active);
+                const own = e.target.closest && e.target.closest('button, input, select, a, [onclick], .iscore, #fs-mini-financial-card');
+                if (own || fromTop(e) > (drawing ? ZONE + 10 : TAP_ZONE)) { hide(); return; }
+                tap = { id: e.pointerId, x: e.clientX, y: e.clientY, open: bar.classList.contains('show') };
+            }, { capture: true, passive: true });
+            window.addEventListener('pointerup', function (e) {
+                const t = tap;
+                if (!t || e.pointerId !== t.id) return;
+                tap = null;
+                touchT = performance.now();
+                if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 24 && !t.open) return;
+                if (t.open) { hide(); return; }
+                // a moment later, so this tap's own click cannot land on a button of the bar
+                setTimeout(function () { show(); hideLater(); }, 120);
+            }, true);
+            window.addEventListener('pointercancel', function () { tap = null; }, true);
         }
 
         function onMove(e) {
-            if (e.buttons) return;                                  // dragging the chart: leave it alone
+            if (e.buttons || byTouch()) return;                     // dragging the chart, or a tap: leave it alone
             const r = area.getBoundingClientRect();
             const y = e.clientY - r.top;
             if (y <= ZONE) { show(); return; }
@@ -57021,6 +57112,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             bar.classList.add('show');
         }
         function hide() { clearTimeout(hideT); bar.classList.remove('show'); }
+        function hideLater() { clearTimeout(hideT); hideT = setTimeout(hide, TAP_MS); }
         function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, HIDE_MS); }
 
         function onClick(e) {
@@ -57029,6 +57121,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             e.stopPropagation();
             const d = b.dataset;
             if (d.ct && window.setFsChartType) window.setFsChartType(d.ct);
+            else if (d.zoom && window.fsZoomStep) window.fsZoomStep(d.zoom);
             else if (d.dur && window.selectFsDuration) window.selectFsDuration(d.dur);
             else if (d.draw && window.fsDrawMode) window.fsDrawMode(d.draw);
             else if (d.qt && window.fsToggleQuickTrend) window.fsToggleQuickTrend();
