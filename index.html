@@ -40336,19 +40336,44 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border: 1px solid rgba(148, 163, 184, 0.15);
         }
 
-        /* Mobile navigation overlay buttons */
+        /* Mobile navigation overlay buttons — phones and tablets only. The
+           fs-touch-nav class comes from a script beside the buttons: a media query
+           misses the iPad (it reports a mouse) and matches small desktop windows.
+           display:none, not opacity:0 — invisible buttons still took clicks over
+           the sidebar's indicator rows and changed the stock on desktop. */
         #fs-nav-overlay-container {
             position: absolute;
             left: 16px;
             bottom: 16px;
-            display: flex;
+            display: none;
             flex-direction: column;
             gap: 10px;
             z-index: 50;
             align-items: center;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html.fs-touch-nav #fs-nav-overlay-container {
+            display: flex;
+        }
+
+        /* Sidebar open: stand beside it, not on top of its indicator buttons. */
+        #fs-chart-modal:not(.fs-sb-hidden) #fs-nav-overlay-container {
+            left: 210px;
+        }
+
+        /* Wider invisible grip — a 24 × 6 px bar is too small for a pen. */
+        #fs-nav-drag-handle::after {
+            content: '';
+            position: absolute;
+            top: -18px;
+            height: 32px;
+            left: -10px;
+            right: -10px;
         }
 
         #fs-nav-drag-handle {
@@ -40379,17 +40404,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             cursor: pointer;
             backdrop-filter: blur(4px);
             transition: background 0.2s, color 0.2s;
-            pointer-events: auto;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
         }
 
-        @media (max-width: 1366px),
-        (hover: none) and (pointer: coarse) {
-            #fs-nav-overlay-container {
-                opacity: 1;
-                pointer-events: auto;
-            }
-        }
-
+        .fs-nav-overlay-btn.fs-nav-hit,
         .fs-nav-overlay-btn:active {
             background: rgba(255, 255, 255, 0.15);
             color: #fff;
@@ -40470,6 +40490,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
             #fs-sidebar-header img {
                 height: 16px !important;
+            }
+
+            #fs-chart-modal:not(.fs-sb-hidden) #fs-nav-overlay-container {
+                left: 128px;
             }
 
             /* The handle and the peek overlay follow the 112px mobile width. */
@@ -41412,8 +41436,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         <!-- Movable navigation buttons -->
         <div id="fs-nav-overlay-container">
             <div id="fs-nav-drag-handle"></div>
-            <button class="fs-nav-overlay-btn" id="fs-nav-up" onclick="window.fsNavTicker(-1)">▲</button>
-            <button class="fs-nav-overlay-btn" id="fs-nav-down" onclick="window.fsNavTicker(1)">▼</button>
+            <button class="fs-nav-overlay-btn" id="fs-nav-up">▲</button>
+            <button class="fs-nav-overlay-btn" id="fs-nav-down">▼</button>
         </div>
     </div>
     <!-- Paper Trade Analysis Modal -->
@@ -47963,52 +47987,79 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
             });
 
-            // Make fs-nav-overlay-container draggable
-            setTimeout(() => {
-                const navContainer = document.getElementById('fs-nav-overlay-container');
-                const handle = document.getElementById('fs-nav-drag-handle');
-                if (navContainer && handle) {
-                    let isDragging = false;
-                    let startX, startY, initialLeft, initialTop;
+            /* ▲ / ▼ stock buttons — phones and tablets only.
+               iPad Safari reports a mouse ("desktop website"), so the iPad is told
+               apart by its touch points; a real Mac has none. */
+            (function () {
+                const box = document.getElementById('fs-nav-overlay-container');
+                const grip = document.getElementById('fs-nav-drag-handle');
+                const modal = document.getElementById('fs-chart-modal');
+                if (!box || !grip || !modal) return;
 
-                    const onDown = (e) => {
-                        isDragging = true;
-                        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                        startX = clientX;
-                        startY = clientY;
-                        initialLeft = navContainer.offsetLeft;
-                        initialTop = navContainer.offsetTop;
-
-                        navContainer.style.bottom = 'auto';
-                        navContainer.style.right = 'auto';
-                        navContainer.style.left = initialLeft + 'px';
-                        navContainer.style.top = initialTop + 'px';
-                        e.preventDefault();
-                    };
-
-                    const onMove = (e) => {
-                        if (!isDragging) return;
-                        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                        const dx = clientX - startX;
-                        const dy = clientY - startY;
-                        navContainer.style.left = (initialLeft + dx) + 'px';
-                        navContainer.style.top = (initialTop + dy) + 'px';
-                    };
-
-                    const onUp = () => {
-                        isDragging = false;
-                    };
-
-                    handle.addEventListener('mousedown', onDown);
-                    handle.addEventListener('touchstart', onDown, { passive: false });
-                    document.addEventListener('mousemove', onMove);
-                    document.addEventListener('touchmove', onMove, { passive: false });
-                    document.addEventListener('mouseup', onUp);
-                    document.addEventListener('touchend', onUp);
+                const ua = navigator.userAgent || '', touchN = navigator.maxTouchPoints || 0;
+                let coarse = false;
+                try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch (e) { }
+                if (touchN > 0 && (coarse || /iPad|iPhone|iPod|Android/i.test(ua) ||
+                    (touchN > 1 && /Mac/i.test(ua + ' ' + (navigator.platform || ''))))) {
+                    document.documentElement.classList.add('fs-touch-nav');
                 }
-            }, 500);
+
+                /* A finger, stylus or pen acts the moment it lands. Waiting for the
+                   browser's click lost taps: a pen tip that slides or rests, a second
+                   quick tap (double-tap zoom) or a palm on the glass gets no click. */
+                [['fs-nav-up', -1], ['fs-nav-down', 1]].forEach(function (def) {
+                    const btn = document.getElementById(def[0]), dir = def[1];
+                    if (!btn) return;
+                    let byTouch = false;             // this press was already done on landing
+                    btn.addEventListener('pointerdown', function (e) {
+                        byTouch = e.pointerType !== 'mouse';
+                        if (!byTouch) return;
+                        e.preventDefault();
+                        btn.classList.add('fs-nav-hit');
+                        setTimeout(function () { btn.classList.remove('fs-nav-hit'); }, 180);
+                        window.fsNavTicker(dir);
+                    });
+                    btn.addEventListener('touchstart', function (e) {
+                        if (e.cancelable) e.preventDefault();     // no double-tap zoom, text selection or late click
+                    }, { passive: false });
+                    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+                    btn.addEventListener('click', function (e) {
+                        const done = byTouch && e.detail > 0;
+                        byTouch = false;
+                        if (!done) window.fsNavTicker(dir);       // mouse / trackpad / keyboard
+                    });
+                });
+
+                /* Drag by the grip: finger, pen or mouse, held inside the chart. */
+                let drag = null;
+                const place = function (x, y) {
+                    box.style.right = 'auto';
+                    box.style.bottom = 'auto';
+                    box.style.left = Math.max(0, Math.min(modal.clientWidth - box.offsetWidth, x)) + 'px';
+                    box.style.top = Math.max(12, Math.min(modal.clientHeight - box.offsetHeight, y)) + 'px';
+                };
+                grip.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+                grip.addEventListener('pointerdown', function (e) {
+                    e.preventDefault();
+                    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: box.offsetLeft, t: box.offsetTop };
+                    try { grip.setPointerCapture(e.pointerId); } catch (err) { }
+                });
+                grip.addEventListener('pointermove', function (e) {
+                    if (!drag || e.pointerId !== drag.id) return;
+                    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                    // held upright, the chart is turned 90°: screen down = chart right
+                    const turned = window.matchMedia('screen and (max-width: 1024px) and (orientation: portrait)').matches;
+                    if (turned) place(drag.l + dy, drag.t - dx);
+                    else place(drag.l + dx, drag.t + dy);
+                });
+                const drop = function (e) { if (drag && e.pointerId === drag.id) drag = null; };
+                grip.addEventListener('pointerup', drop);
+                grip.addEventListener('pointercancel', drop);
+                // turning the device must not leave moved buttons off the screen
+                window.addEventListener('resize', function () {
+                    if (box.style.top && modal.clientWidth) place(box.offsetLeft, box.offsetTop);
+                });
+            })();
         })();
     </script>
 
