@@ -9716,6 +9716,8 @@
                         title="Full Screen Chart (Alt+C)">C</button>
                     <button class="fh-filter-btn" id="upcoming-results-btn" onclick="openUpcomingResults()"
                         title="Upcoming Results">U</button>
+                    <button class="fh-filter-btn" id="breakout-btn" onclick="openBreakoutScan()"
+                        title="Breakout scanner (Alt+B)">B</button>
                     <button class="top-filter-btn" id="top-filter-btn" onclick="toggleTopPanel(event)"
                         title="Top Performers by Return">🥇</button>
                     <div class="search-wrap" id="search-wrap">
@@ -23035,7 +23037,7 @@
                 const BUY = { fill: '#00e676', text: '#052e16' };
                 const SELL = { fill: '#ff1744', text: '#ffffff' };
                 const fontPx = compact ? 9 : 10.5;
-                const tri = compact ? 5 : 6.5;      // triangle half-width
+                const tri = compact ? 2.6 : 3.4;    // triangle half-width
                 const padX = compact ? 4 : 5, pillH = fontPx + (compact ? 5 : 7);
                 const top = PP.t + 2, bot = PP.t + pH - 2;
                 const fmtQ = q => Number.isInteger(q) ? String(q) : q.toFixed(2);
@@ -23060,12 +23062,30 @@
                 const drawMarker = (x, anchorY, g, isBuy, hot) => {
                     const c = isBuy ? BUY : SELL;
                     const avg = g.qty ? g.amt / g.qty : null;
-                    // Minimal by default (units only); the average price joins on hover.
+                    // Units and average price, on hover only.
                     const label = (isBuy ? 'B ' : 'S ') + fmtQ(g.qty) + (hot && avg != null ? ' @' + fmtPx(avg) : '');
                     const tw = ctx.measureText(label).width;
                     const pillW = tw + padX * 2;
                     // BUY hangs below the low, SELL floats above the high.
                     const dir = isBuy ? 1 : -1;
+                    /* At rest only a small arrow, so the candles stay clear; the
+                       units and price come up when the cursor is on the candle. */
+                    if (!hot) {
+                        let ay = anchorY + dir * 3, by = ay + dir * tri * 1.7;
+                        if (by > bot) { ay -= by - bot; by = bot; }
+                        if (by < top) { ay += top - by; by = top; }
+                        ctx.beginPath();
+                        ctx.moveTo(x, ay);
+                        ctx.lineTo(x - tri, by);
+                        ctx.lineTo(x + tri, by);
+                        ctx.closePath();
+                        ctx.lineWidth = 1.6;
+                        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+                        ctx.stroke();
+                        ctx.fillStyle = c.fill;
+                        ctx.fill();
+                        return null;
+                    }
                     let apexY = anchorY + dir * 3;
                     let baseY = apexY + dir * tri * 1.6;
                     let pillY = isBuy ? baseY + 1 : baseY - 1 - pillH;
@@ -23075,7 +23095,7 @@
                     let px = x - pillW / 2;
                     px = Math.max(PP.l + 1, Math.min(W - PP.r - pillW - 1, px));
 
-                    ctx.shadowColor = c.fill; ctx.shadowBlur = hot ? 12 : 4;
+                    ctx.shadowBlur = 0;
                     ctx.fillStyle = c.fill;
                     ctx.beginPath();
                     ctx.moveTo(x, apexY);
@@ -41173,6 +41193,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         <button id="fs-draw-rect-btn" class="fs-draw-btn" onclick="window.fsDrawMode('rect')"
                             title="Zone box: click one corner, then the opposite corner">▭ Zone</button>
                     </div>
+                    <div class="fs-draw-tools-row" style="margin-top:4px;">
+                        <button id="fs-draw-measure-btn" class="fs-draw-btn" onclick="window.fsDrawMode('measure')"
+                            title="Measure (R): click two points for the % move and the number of weeks. Not saved; the next click or Esc removes it">📏 Measure</button>
+                        <button id="fs-draw-undo-btn" class="fs-draw-btn" onclick="window.fsDrawUndo()"
+                            title="Undo the last drawing change on this stock (Ctrl+Z)">↶ Undo</button>
+                        <button id="fs-draw-redo-btn" class="fs-draw-btn" onclick="window.fsDrawUndo(true)"
+                            title="Redo (Ctrl+Y)">↷ Redo</button>
+                    </div>
                     <div class="fs-draw-color-row">
                         <span>Colour</span>
                         <button id="fs-draw-color-btn" type="button" onclick="window.fsPickNewColor(this)"
@@ -41224,7 +41252,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         <button class="fs-ind-btn" data-ind="ad" onclick="window.fsToggleIndicator('ad')" title="A/D and OBV pane">A/D · OBV</button>
                         <button class="fs-ind-btn" data-ind="adstats" onclick="window.fsToggleIndicator('adstats')" title="A/D and OBV grades (A+ / A / B / C / D) on the left of that pane, from 52-week range position, 26-week trend, 13-week change, 9-week average, price divergence, accumulation / distribution weeks and 52-week highs. ↗ / ↘ = grade improving / weakening vs 4 weeks ago">A/D Grade</button>
                         <button class="fs-ind-btn" data-ind="rs" onclick="window.fsToggleIndicator('rs')" title="Deliv % / Deliv Vol / MRS pane">Deliv · MRS</button>
-                        <button class="fs-ind-btn" data-ind="trades" style="color:#00e676;" onclick="window.fsToggleIndicator('trades')" title="Your BUY (▲ below low) / SELL (▼ above high) fills from the trade log — units only; hover a pill for price and every fill."><i class="fs-ind-dot"></i>Trades</button>
+                        <button class="fs-ind-btn" data-ind="trades" style="color:#00e676;" onclick="window.fsToggleIndicator('trades')" title="Your BUY (▲ below low) / SELL (▼ above high) fills from the trade log, as small arrows; put the cursor on the candle for units, price and every fill."><i class="fs-ind-dot"></i>Trades</button>
                         <button class="fs-ind-btn" data-ind="deals" style="color:#22d3ee;" onclick="window.fsToggleIndicator('deals')" title="Deals strip at the bottom — all four Deals-pane feeds. Green = buy / acquisition, red = sell, orange = both; ♛ grey crown = the week includes an insider filing (buy, sell, ESOP, pledge, gift …); ♛ gold crown = a Superman investor traded that week (same list as the Deals pane's Superman filter; gold crown with a grey ring = Superman and insider in the same week; 🦸 marks them in the list). Number in a circle = trades that week (SAST ₹ ≈ qty × that week's close). Grey circle / badge = other disclosures (ESOP, pledge, gift, off-market — not in net). ⚡D next to the label = intraday round trips (same person buys and sells the same day, sell ₹ amount within ±10% of buy ₹ amount) — hidden from the strip, click it to list them. Hover or tap for who, role, ₹ Cr and the net."><i class="fs-ind-dot"></i>Deals</button>
                         <button class="fs-ind-btn" data-ind="base" style="color:#2dd4bf;" onclick="window.fsToggleIndicator('base')" title="Auto Base: finds flat bases (5+ weeks, up to 15% deep), cups, cups with handle (7+ weeks, 12–40% deep) and VCPs (3+ shrinking pullbacks) and marks the buy point. ▲ = first close above it · ▲? = this candle is not closed yet · ✓ = rose 20% before closing 8% under the buy point · ✗ = the other way round · ★ = breaks out at a 3-year high (did better in the 2010–2026 check). Flat bases and VCPs are fainter: they did little better than the average stock."><i class="fs-ind-dot"></i>Auto Base</button>
                         <button class="fs-ind-btn" data-ind="htf" style="color:#fb923c;" onclick="window.fsToggleIndicator('htf')" title="F · High tight flag: up 80%+ in about 2 months, then 3–6 weeks at most 25% below that high, then a weekly close above it. Rare and fast. Filled dot = working or still open, hollow dot = closed 8% under the buy price before rising 20%. Weekly candles only."><i class="fs-ind-dot"></i>F · Tight Flag</button>
@@ -41999,7 +42027,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 groupSel.innerHTML = '<option value="all">All Tickers</option>' +
                     '<option value="main_filter">🔎 Main Filter</option>' +
                     window.fhGroupOptionsHtml() +
-                    '<option value="index_main">📈 Index_main</option>';
+                    '<option value="index_main">📈 Index_main</option>' +
+                    ((window._bkList || []).length ? '<option value="brk_scan">🎯 Breakouts</option>' : '');
 
 
                 // Add individual indices if available (skip 'Index_main' — handled separately)
@@ -42026,6 +42055,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                    120 Hz iPad and on a slow frame alike. */
                 _fsAfterPaint(function () {
                     window.updateFSTickers(true);
+                    // The list redraws only when its selection moves: a stock chosen before opening still has to be drawn
+                    const want = document.getElementById('fs-ticker-select').value, cst = (document.getElementById('fs-chart-pcv') || {})._chartState;
+                    if (want && !(cst && String(cst.ticker).toUpperCase() === want.toUpperCase())) window.renderFullScreenChart();
 
                     // Defer setting replay dates until we have data (say 500ms after opening)
                     setTimeout(() => {
@@ -42352,6 +42384,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 } else if (window.fhIsGroup(group)) {
                     const fhSet = window.fhGroupSet(group);
                     if (fhSet) fhSet.forEach(t => tickerSet.add(t));
+                } else if (group === 'brk_scan') {
+                    (window._bkList || []).forEach(t => tickerSet.add(t));      // the breakout scanner's list, in its order
                 } else if (group === 'main_filter') {
                     // Whatever the main page's filters leave, in its sort order
                     (window.currentFilteredData || []).forEach(r => {
@@ -42385,7 +42419,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 }
 
                 // Sort alphabetically EXCEPT for index_main which should preserve its watchlist sequence
-                const tickers = (group === 'index_main' || group === 'main_filter') ? Array.from(tickerSet) : Array.from(tickerSet).sort();
+                const tickers = (group === 'index_main' || group === 'main_filter' || group === 'brk_scan') ? Array.from(tickerSet) : Array.from(tickerSet).sort();
 
                 const listContainer = document.getElementById('fs-ticker-list');
                 let hasMatchForPrevVal = false;
@@ -45683,11 +45717,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const tBtn = document.getElementById('fs-draw-trend-btn');
                 const qtBtn = document.getElementById('fs-quick-trend-btn');
                 const rBtn = document.getElementById('fs-draw-rect-btn');
+                const mBtn = document.getElementById('fs-draw-measure-btn');
+                if (window._fsDrawMode !== mode) _fsDrawPending = null;   // another tool: a half-drawn shape does not carry over
+                if (mode === 'measure') window._fsMeasure = window._fsDrawMode === mode ? window._fsMeasure : null;
                 if (window._fsDrawMode === mode) {
                     window._fsDrawMode = null;
                     _fsDrawPending = null;          // a half-drawn line goes with the tool
                     if (canvas) canvas.classList.remove('drawing');
-                    [hBtn, tBtn, qtBtn, rBtn].forEach(b => b && b.classList.remove('active'));
+                    [hBtn, tBtn, qtBtn, rBtn, mBtn].forEach(b => b && b.classList.remove('active'));
                 } else {
                     // Deactivate quick trendline if switching to another mode
                     if (window._fsQTrend.active) {
@@ -45698,10 +45735,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     }
                     window._fsDrawMode = mode;
                     if (canvas) canvas.classList.add('drawing');
-                    [hBtn, tBtn, qtBtn, rBtn].forEach(b => b && b.classList.remove('active'));
+                    [hBtn, tBtn, qtBtn, rBtn, mBtn].forEach(b => b && b.classList.remove('active'));
                     if (mode === 'hline' && hBtn) hBtn.classList.add('active');
                     if (mode === 'trend' && tBtn) tBtn.classList.add('active');
                     if (mode === 'rect' && rBtn) rBtn.classList.add('active');
+                    if (mode === 'measure' && mBtn) mBtn.classList.add('active');
                 }
                 _fsPaintDrawings();
             };
@@ -45743,7 +45781,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const wasActive = window._fsQTrend.active;
                 // Deactivate other draw modes
                 window._fsDrawMode = null;
-                [hBtn, tBtn, document.getElementById('fs-draw-rect-btn')].forEach(b => b && b.classList.remove('active'));
+                [hBtn, tBtn, document.getElementById('fs-draw-rect-btn'), document.getElementById('fs-draw-measure-btn')].forEach(b => b && b.classList.remove('active'));
                 _fsDrawPending = null;
 
                 if (wasActive) {
@@ -45775,6 +45813,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (window._fsDrawSave) window._fsDrawSave(_ctk);
                 }
                 _fsDrawPending = null;
+                window._fsMeasure = null;
                 window._fsQTrend.state = 0;
                 window._fsQTrend.p1 = null;
                 const qtBtn = document.getElementById('fs-quick-trend-btn');
@@ -45951,10 +45990,42 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 // Load this browser's copy straight away
                 Object.keys(store).forEach(tk => apply(tk, store[tk]));
 
-                window._fsDrawSave = function (tk) {
+                /* Undo / redo, per stock, for this visit: every save first puts
+                   the state it replaces on the stack. */
+                const hist = {};
+                const histOf = tk => hist[tk] || (hist[tk] = { u: [], r: [], t: 0 });
+                function remember(tk, was, now) {
+                    const h = histOf(tk), plain = a => JSON.stringify(a.map(x => Object.assign({}, x, { c: 0 })));
+                    if (JSON.stringify(was) === JSON.stringify(now)) return;
+                    const recolour = plain(was) === plain(now);          // the colour slider saves on every move: one step
+                    if (!(recolour && h.colour && Date.now() - h.t < 1000)) h.u.push(was);
+                    if (h.u.length > 60) h.u.shift();
+                    h.r = []; h.t = Date.now(); h.colour = recolour;
+                }
+                window.fsDrawUndo = function (redo) {
+                    if (_fsDrawPending || (window._fsQTrend && window._fsQTrend.state === 1)) {     // a half-drawn line goes first
+                        _fsDrawPending = null;
+                        if (window._fsQTrend) { window._fsQTrend.state = 0; window._fsQTrend.p1 = null; }
+                        _fsPaintDrawings();
+                        return;
+                    }
+                    const st = _fsDrawState(), tk = st && String(st.ticker).toUpperCase();
+                    if (!tk || window._fsTrainingMode) return;
+                    const h = histOf(tk), from = redo ? h.r : h.u;
+                    if (!from.length) { status(redo ? 'Nothing to redo' : 'Nothing to undo'); return; }
+                    (redo ? h.u : h.r).push(pack(tk));
+                    apply(tk, { d: from.pop() });
+                    h.t = 0;
+                    if (window._fsDrawSelClear) window._fsDrawSelClear(true);
+                    window._fsDrawSave(tk, true);
+                    _fsPaintDrawings();
+                };
+
+                window._fsDrawSave = function (tk, isUndo) {
                     if (!tk || window._fsTrainingMode) return;
                     tk = String(tk).toUpperCase();
                     const d = pack(tk);
+                    if (!isUndo) remember(tk, (store[tk] && store[tk].d) || [], d);
                     store[tk] = { u: Date.now(), d };
                     wr(LS_KEY, store);
                     if (DRAW_SYNC_URL) { pending[tk] = 1; wr(LS_PEND, pending); schedulePush(); status('💾 Saved · syncing…'); }
@@ -46006,7 +46077,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             Object.keys(remote).forEach(tk => {
                                 const r = remote[tk], l = store[tk];
                                 if (!r || !(r.u > 0)) return;
-                                if (!l || r.u > l.u) { store[tk] = r; apply(tk, r); delete pending[tk]; changed = true; }
+                                if (!l || r.u > l.u) { store[tk] = r; apply(tk, r); delete hist[tk]; delete pending[tk]; changed = true; }
                                 else if (l.u > r.u) pending[tk] = 1;
                             });
                             // saved here but never reached the sheet (first sync, offline edits)
@@ -46035,8 +46106,61 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
             window._fsHasDrawings = function () {
                 return (window._fsDrawings && window._fsDrawings.length) || (window._fsQLines && window._fsQLines.length) ||
-                    _fsDrawPending || (window._fsQTrend && window._fsQTrend.p1);
+                    _fsDrawPending || window._fsMeasure || (window._fsQTrend && window._fsQTrend.p1);
             };
+
+            // Ruler: % move, price move and number of candles between two points
+            window._fsMeasure = null;       // { tk, a1, a2 } — on screen only, never saved
+            function _fsPaintMeasure(ctx, canvas, st) {
+                const live = window._fsDrawMode === 'measure' && _fsDrawPending && _fsDrawPending.x2 != null;
+                const m = window._fsMeasure;
+                if (!st || (!live && (!m || !_fsOwnTk(m, st)))) return;
+                const a1 = live ? _fsDrawPending.a1 : m.a1;
+                const a2 = live ? _fsPtToAnchor(_fsDrawPending.x2, _fsDrawPending.y2) : m.a2;
+                const p = a2 && _fsAnchorToPt(a1, st), q = a2 && _fsAnchorToPt(a2, st);
+                if (!p || !q || !(a1.p > 0)) return;
+                const up = a2.p >= a1.p, rgb = up ? '34,197,94' : '248,113,113';
+                const L = Math.min(p.x, q.x), T = Math.min(p.y, q.y), W = Math.abs(q.x - p.x), H = Math.abs(q.y - p.y);
+                ctx.save();
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(' + rgb + ',0.12)';
+                ctx.fillRect(L, T, W, H);
+                ctx.strokeStyle = 'rgba(' + rgb + ',0.9)';
+                ctx.lineWidth = 1;
+                const arrow = (x1, y1, x2, y2) => {
+                    if (Math.hypot(x2 - x1, y2 - y1) < 6) return;
+                    const g = Math.atan2(y2 - y1, x2 - x1);
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+                    ctx.moveTo(x2 - 6 * Math.cos(g - 0.5), y2 - 6 * Math.sin(g - 0.5)); ctx.lineTo(x2, y2);
+                    ctx.lineTo(x2 - 6 * Math.cos(g + 0.5), y2 - 6 * Math.sin(g + 0.5));
+                    ctx.stroke();
+                };
+                arrow(L + W / 2, p.y, L + W / 2, q.y);
+                arrow(p.x, T + H / 2, q.x, T + H / 2);
+                const n = Math.abs(Math.round(a2.i) - Math.round(a1.i)), d = a2.p - a1.p, s = up ? '+' : '−';
+                const unit = st.allRaw && st.allRaw._fsMonthly ? 'month' : 'week';
+                const f = v => v >= 1000 ? Math.round(v).toLocaleString('en-IN') : v.toFixed(v >= 100 ? 1 : 2);
+                const l1 = s + Math.abs(d / a1.p * 100).toFixed(1) + '%', l2 = s + '₹' + f(Math.abs(d)) + ' · ' + n + ' ' + unit + (n === 1 ? '' : 's');
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = '700 13px "Lexend",sans-serif';
+                const w1 = ctx.measureText(l1).width;
+                ctx.font = '600 10.5px "Lexend",sans-serif';
+                const bw = Math.max(w1, ctx.measureText(l2).width) + 18, bh = 38;
+                const bx = Math.max(4, Math.min(st.W - st.PP.r - bw - 4, L + W / 2 - bw / 2));
+                let by = up ? T - bh - 8 : T + H + 8;                 // on the side the move went to
+                if (by < 4) by = T + H + 8;
+                if (by + bh > st.PH - 4) by = Math.max(4, T - bh - 8);
+                ctx.fillStyle = 'rgba(8,12,20,0.94)';
+                ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'rgb(' + rgb + ')';
+                ctx.font = '700 13px "Lexend",sans-serif';
+                ctx.fillText(l1, bx + bw / 2, by + 13);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '600 10.5px "Lexend",sans-serif';
+                ctx.fillText(l2, bx + bw / 2, by + 28);
+                ctx.restore();
+            }
 
             function _fsPaintDrawings() {
                 const canvas = document.getElementById('fs-draw-canvas');
@@ -46328,7 +46452,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     ctx.lineWidth = 1.5;
                     ctx.strokeRect(L, T, W, H);
                     ctx.setLineDash([]);
-                } else if (_dp1) {
+                } else if (_dp1 && window._fsDrawMode !== 'measure') {
                     ctx.strokeStyle = _fsAlpha(window._fsNewColor || '#00ffff', 0.6);
                     ctx.setLineDash([4, 4]);
                     ctx.lineWidth = 1.5;
@@ -46337,6 +46461,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     ctx.lineTo(_fsDrawPending.x2, _fsDrawPending.y2);
                     ctx.stroke();
                 }
+
+                _fsPaintMeasure(ctx, canvas, _dst);
 
                 // ── Selected drawing: anchor handles ──
                 if (window._fsSel) {
@@ -46424,6 +46550,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         if (window._fsDrawSave) window._fsDrawSave(a.tk);
                         _fsPaintDrawings();
 
+                    } else if (window._fsDrawMode === 'measure') {
+                        const a = _fsPtToAnchor(x, y);
+                        if (!a) return;
+                        if (!_fsDrawPending) {
+                            window._fsMeasure = null;
+                            _fsDrawPending = { a1: a, x2: null, y2: null };
+                            _fsPaintDrawings();
+                        } else {
+                            window._fsMeasure = { tk: a.tk, a1: _fsDrawPending.a1, a2: a };
+                            window.fsDrawMode('measure');              // done: the tool switches itself off
+                        }
+
                     } else if (window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect') {
                         const a = _fsPtToAnchor(x, y);
                         if (!a) return;
@@ -46443,7 +46581,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                    point 2. A Level is a tap. An Apple Pencil sends pointer AND touch events: the pen path
                    (pointer events) takes it, the touch path stands aside for _PEN_GAP ms. */
                 const _isDrawing = () => !!(window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active));
-                const _twoPoint = () => !!(window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect' ||
+                const _twoPoint = () => !!(window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect' || window._fsDrawMode === 'measure' ||
                     (window._fsQTrend && window._fsQTrend.active));
                 const _pending = () => !!(_fsDrawPending || (window._fsQTrend && window._fsQTrend.active && window._fsQTrend.state === 1));
                 const _PEN_GAP = 350, _SLOP = 12;          // an Apple Pencil's touch events follow its pointer events at once
@@ -46533,7 +46671,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 function onPreviewMove(e) {
                     let needsPaint = false;
                     const coords = _getCoords(e);
-                    if (_fsDrawPending && (window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect')) {
+                    if (_fsDrawPending && (window._fsDrawMode === 'trend' || window._fsDrawMode === 'rect' || window._fsDrawMode === 'measure')) {
                         _fsDrawPending.x2 = coords.mx;
                         _fsDrawPending.y2 = coords.my;
                         needsPaint = true;
@@ -46567,6 +46705,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     document.getElementById('fs-draw-hline-btn')?.classList.remove('active');
                     document.getElementById('fs-draw-trend-btn')?.classList.remove('active');
                     document.getElementById('fs-draw-rect-btn')?.classList.remove('active');
+                    document.getElementById('fs-draw-measure-btn')?.classList.remove('active');
                     _fsPaintDrawings();
                 });
             })();
@@ -46839,6 +46978,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); return; }
                     if (drawing() || tb.contains(e.target)) return;
                     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) return;   // that was a drag (pan)
+                    if (window._fsMeasure) { window._fsMeasure = null; _fsPaintDrawings(); }
                     const c = coords(e);
                     const d = hitTest(c.mx, c.my);
                     if (d) {
@@ -48280,7 +48420,26 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     return;
                 }
 
+                if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY')) {
+                    // Ctrl+Z undo · Ctrl+Y / Ctrl+Shift+Z redo (drawings)
+                    e.preventDefault();
+                    window.fsDrawUndo(e.code === 'KeyY' || e.shiftKey);
+                    return;
+                }
+                if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+                    e.preventDefault();
+                    const g = document.getElementById('fs-grid');
+                    if (!e.repeat && (!g || g.hidden)) window.fsDrawMode('measure');      // single chart only
+                    return;
+                }
+
                 if (e.key === 'Escape') {
+                    if (window._fsMeasure || window._fsDrawMode === 'measure') {       // the ruler goes first
+                        window._fsMeasure = null;
+                        if (window._fsDrawMode === 'measure') window.fsDrawMode('measure');
+                        else _fsPaintDrawings();
+                        return;
+                    }
                     if (window._fsDrawSelClear && window._fsDrawSelClear()) return;   // first Esc: deselect the line
                     window.closeFullScreenChart();
                     return;
@@ -55306,7 +55465,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         wr(POS, p);
     }
     function known(gk) {
-        return gk === 'all' || gk === 'main_filter' || gk === 'index_main'
+        return gk === 'all' || gk === 'main_filter' || gk === 'index_main' || gk === 'brk_scan'
             || (gk.indexOf('idx_') === 0 && !!(window.indexDataMap && window.indexDataMap[gk.slice(4)]))
             || ((gk === 'favorites' || gk === 'holdings') && !!window._fhLoaded)
             || (gk.indexOf('fh_') === 0 && !!window._fhLoaded && (window.FH_FAV_KEYS || []).indexOf(gk.slice(3)) >= 0);
@@ -57294,9 +57453,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             cursor: pointer;
             transition: background-color 0.12s, color 0.12s, border-color 0.12s;
         }
-        #fs-topbar.tight { gap: 3px; padding: 4px; }
+        #fs-topbar.tight { gap: 1px; padding: 4px 3px; }
         #fs-topbar.tight .fstb-grp { gap: 0; }
-        #fs-topbar.tight .fstb-btn { padding: 0 5px; }
+        #fs-topbar.tight .fstb-btn { padding: 0 3.5px; font-size: 10px; }
         .fstb-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
         .fstb-btn.on {
             color: #fff;
@@ -57317,7 +57476,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             ['ha', 'HA', 'Heikin Ashi'], ['bars', 'Bars', 'OHLC bars'], ['line', 'Line', 'Line'], ['area', 'Area', 'Area']];
         const DURS = [['1y', '1Y'], ['2y', '2Y'], ['3y', '3Y'], ['4y', '4Y'], ['5y', '5Y'], ['10y', '10Y'], ['all', 'All']];
         const DRAW = [['hline', '— Level', 'Horizontal level'], ['trend', '↗ Trend', 'Trend line'],
-            ['rect', '▭ Zone', 'Zone box: click one corner, then the opposite corner']];
+            ['rect', '▭ Zone', 'Zone box: click one corner, then the opposite corner'],
+            ['measure', '📏 Measure', 'Measure: click two points for the % move and the number of weeks (R)']];
 
         let bar = null, area = null, hideT = 0;
         let touchT = -1e9;      // last finger / pen contact: the browser's imitation mouse events are ignored
@@ -57346,7 +57506,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<span class="fstb-sep"></span>' +
                 '<div class="fstb-grp">' + DRAW.map(d => btn('', d[1], d[2] + ' — click again to stop', ' data-draw="' + d[0] + '"')).join('') +
                     btn('', '📐 Quick', 'Quick Trendline: click point 1, then point 2 for the return %', ' data-qt="1"') +
-                    btn('clr', '🗑 Clear', "Clear this stock's drawings", ' data-clear="1"') + '</div>';
+                    btn('', '↶', 'Undo the last drawing change (Ctrl+Z)', ' data-undo="1" aria-label="Undo"') +
+                    btn('clr', '🗑 Clear', "Clear this stock's drawings", ' data-clear="1"') + '</div>' +
+                '<span class="fstb-sep"></span>' +
+                '<div class="fstb-grp">' + btn('', '🎯', 'Breakout scanner (Alt+B)', ' data-scan="1" aria-label="Breakout scanner"') + '</div>';
             const hint = document.createElement('div');
             hint.id = 'fs-topbar-hint';
             area.appendChild(bar);
@@ -57432,6 +57595,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             else if (d.draw && window.fsDrawMode) window.fsDrawMode(d.draw);
             else if (d.qt && window.fsToggleQuickTrend) window.fsToggleQuickTrend();
             else if (d.clear && window.fsClearDrawings) window.fsClearDrawings();
+            else if (d.undo && window.fsDrawUndo) window.fsDrawUndo();
+            else if (d.scan && window.openBreakoutScan) window.openBreakoutScan();
             b.blur();
             sync();
         }
@@ -57804,7 +57969,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const d = new Date(ms(l) + 5.5 * 36e5), k = (d.getUTCDay() + 6) % 7;
             return Date.now() < Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - k + 4, 10, 0);
         }
-        window._fsAutoFind = { bases: findBases, zones: findZones, signals: findSignals };     // for checks from the console
+        window._fsAutoFind = { bases: findBases, zones: findZones, signals: findSignals, lastOpen };     // used by the breakout scanner
 
         function collect(o) {
             const on = window._fsIndOn, rp = window._fsReplay;
@@ -58776,6 +58941,229 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             }).observe(b);
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchSize); else watchSize();
+    })();
+    </script>
+    <!-- ══════════════════════════════════════════════════════
+         BREAKOUT SCANNER (B button, Alt+B, 🎯 in the chart's top bar)
+         Runs the full chart's own base / signal finder over every stock.
+         Two lists: closed above a buy point lately · just under one.
+         A row opens the full chart with the list as its watchlist.
+         ══════════════════════════════════════════════════════ -->
+    <style>
+        #bk-overlay { position: fixed; inset: 0; z-index: 299990; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.65); }
+        #bk-overlay.open { display: flex; }
+        #bk-box { width: min(1240px, 97vw); height: min(860px, 94vh); display: flex; flex-direction: column; overflow: hidden; background: #0c0c12; color: #e5e7eb;
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; font-family: 'Lexend', sans-serif; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8); }
+        .bk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); flex-shrink: 0; }
+        .bk-row h3 { margin: 0 8px 0 0; font-size: 15px; font-weight: 700; color: #fff; }
+        .bk-sp { flex: 1; }
+        #bk-box button, #bk-box select, #bk-box input[type=number] { font: 600 11.5px 'Lexend', sans-serif; color: #cbd5e1; background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 7px; padding: 5px 9px; height: 29px; box-sizing: border-box; }
+        #bk-box button { cursor: pointer; }
+        #bk-box button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+        #bk-box button.on { color: #fff; background: rgba(10, 132, 255, 0.28); border-color: rgba(10, 132, 255, 0.6); }
+        #bk-box select option { background: #14141c; }
+        #bk-box input[type=number] { width: 62px; }
+        #bk-box label { font-size: 11px; color: #94a3b8; display: inline-flex; align-items: center; gap: 5px; }
+        #bk-body { flex: 1; overflow: auto; scrollbar-width: none; }
+        #bk-body::-webkit-scrollbar { display: none; }
+        #bk-body table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        #bk-body th { position: sticky; top: 0; background: #12121a; color: #94a3b8; font-size: 10.5px; font-weight: 600; text-align: right; padding: 8px 10px; cursor: pointer; white-space: nowrap; user-select: none; }
+        #bk-body th.l, #bk-body td.l { text-align: left; }
+        #bk-body th.srt { color: #fff; }
+        #bk-body td { padding: 7px 10px; text-align: right; border-top: 1px solid rgba(255, 255, 255, 0.05); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #bk-body tbody tr { cursor: pointer; }
+        #bk-body tbody tr:hover { background: rgba(255, 255, 255, 0.05); }
+        #bk-body .tk { font-weight: 700; padding-left: 7px; border-left: 3px solid #475569; }
+        #bk-body .nm { color: #94a3b8; font-size: 11px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+        #bk-body .su { display: inline-block; margin-right: 4px; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; background: rgba(45, 212, 191, 0.14); color: #5eead4; }
+        #bk-body .su.sig { background: rgba(250, 204, 21, 0.13); color: #fde047; }
+        #bk-body .up { color: #4ade80; } #bk-body .dn { color: #f87171; }
+        .bk-msg { padding: 60px 20px; text-align: center; color: #94a3b8; font-size: 13px; }
+        #bk-note { font-size: 10.5px; line-height: 1.5; color: #7c8798; padding: 8px 16px; border-top: 1px solid rgba(255, 255, 255, 0.07); flex-shrink: 0; }
+        #breakout-btn.on { color: #5eead4; }
+        @media (max-width: 760px) { #bk-body .m0 { display: none; } #bk-body td, #bk-body th { padding: 7px 5px; } #bk-body th { white-space: normal; } #bk-body td.su-c { white-space: normal; } #bk-body .su { margin: 1px 2px 1px 0; } #bk-body table { font-size: 11px; } .bk-row { padding: 8px 10px; gap: 6px; } }
+    </style>
+    <div id="bk-overlay" role="dialog" aria-label="Breakout scanner">
+        <div id="bk-box">
+            <div class="bk-row">
+                <h3>🎯 Breakout scanner</h3>
+                <button type="button" data-tab="brk"></button>
+                <button type="button" data-tab="near"></button>
+                <span class="bk-sp"></span>
+                <button type="button" id="bk-again" title="Scan again">⟳</button>
+                <button type="button" id="bk-close" title="Close (Esc)">✕</button>
+            </div>
+            <div class="bk-row">
+                <label id="bk-wk-l">When <select id="bk-wk"><option value="1">This week</option><option value="2">Last 2 weeks</option><option value="4">Last 4 weeks</option></select></label>
+                <label id="bk-ds-l">Within <select id="bk-ds"><option value="3">3%</option><option value="5">5%</option><option value="8">8%</option></select></label>
+                <label>Setup <select id="bk-su"><option value="">All</option><option value="cup">Cup / Cup + handle</option><option value="Flat base">Flat base</option><option value="VCP">VCP</option><option value="htf">High tight flag</option><option value="w3t">Three weeks tight</option><option value="asc">Ascending base</option><option value="pb10">First pullback</option></select></label>
+                <label title="RS rating of the stock, 1–99">RS ≥ <input type="number" id="bk-rs" min="0" max="99" step="5" placeholder="any"></label>
+                <label title="Volume of that week ÷ average of the 30 weeks before">Volume ≥ <input type="number" id="bk-vx" min="0" step="0.5" placeholder="any"> ×</label>
+                <label title="Average value traded in a week, last 10 weeks">Traded ≥ ₹ <input type="number" id="bk-tv" min="0" step="1"> Cr / week</label>
+                <label title="Only the stocks the main page shows now"><input type="checkbox" id="bk-mf"> Main filter only</label>
+            </div>
+            <div id="bk-body"></div>
+            <div id="bk-note"></div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        'use strict';
+        const $ = id => document.getElementById(id), OPT = 'bk_scan_opt', LIST = 'bk_scan_list';
+        const DEF = { tab: 'brk', wk: '1', ds: '3', su: '', rs: '', vx: '', tv: '5', mf: false, sort: 'rs', dir: -1 };
+        let opt = Object.assign({}, DEF), res = null, src = null, at = 0, run = 0, shown = [];
+        try { Object.assign(opt, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) { }
+        try { window._bkList = JSON.parse(localStorage.getItem(LIST) || '[]'); } catch (e) { }
+        if (!Array.isArray(window._bkList)) window._bkList = [];
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+        const SIGN = { htf: 'High tight flag', w3t: 'Three weeks tight', asc: 'Ascending base', pb10: 'First pullback' };
+        const px = v => v >= 1000 ? Math.round(v).toLocaleString('en-IN') : v.toFixed(v >= 100 ? 1 : 2);
+        const isOpen = () => $('bk-overlay').classList.contains('open');
+
+        // Everything the finder has to say about one stock's last few weeks.
+        function scanOne(b, newest) {
+            const N = b.length, out = { brk: [], near: [] };
+            if (N < 30 || b[N - 1].date.getTime() < newest - 8 * 864e5) return null;      // new listing, or not trading now
+            const f = window._fsAutoFind, open = f.lastOpen(b, false), last = b[N - 1].close;
+            const vx = i => {
+                let s = 0, n = 0;
+                for (let k = Math.max(0, i - 30); k < i; k++) if (b[k].vol > 0) { s += b[k].vol; n++; }
+                return s > 0 ? b[i].vol / (s / n) : NaN;
+            };
+            const put = (name, k, i, a, buy, star) => {
+                if (i >= 0) { if (i >= N - 4 && last >= buy * 0.92) out.brk.push({ name, k, ago: N - 1 - i, len: i - a, buy, star, vx: vx(i), pend: open && i === N - 1 }); }
+                else if (last <= buy) out.near.push({ name, k, ago: 0, len: N - 1 - a, buy, star, vx: vx(N - 1), pend: open });
+            };
+            f.bases(b, false, open).forEach(q => { if (q.brk < 0 || q.brk >= N - 4) put(q.type, /^Cup/.test(q.type) ? 'cup' : q.type, q.brk, q.a, q.buy, q.star); });
+            f.signals(b, open).forEach(q => { if (q.res === 'now' || q.i >= N - 4) put(SIGN[q.k], q.k, q.res === 'now' ? -1 : q.i, q.a, q.buy, false); });
+            if (!out.brk.length && !out.near.length) return null;
+            let tv = 0, n = 0;
+            for (let k = Math.max(0, N - 10); k < N; k++) { tv += (b[k].vol || 0) * b[k].close; n++; }
+            out.last = last; out.tv = tv / n / 1e7; out.open = open;
+            return out;
+        }
+        async function scan() {
+            const map = window._ohlcvTickers, me = ++run;
+            if (!map || !map.size || !window._fsAutoFind || typeof allData === 'undefined' || !allData.length) {
+                $('bk-body').innerHTML = '<div class="bk-msg">Price data is still loading…</div>';
+                setTimeout(() => { if (me === run && isOpen()) scan(); }, 800);
+                return;
+            }
+            const rows = [], list = allData.slice(), t0 = Date.now();
+            let newest = 0, slice = performance.now();
+            map.forEach(b => { if (b.length) { const t = b[b.length - 1].date.getTime(); if (t > newest && t <= t0 + 864e5) newest = t; } });
+            for (let i = 0; i < list.length; i++) {
+                const r = list[i], tk = String(r._ticker || '').replace(/\.NS$/i, '').toUpperCase(), b = map.get(tk);
+                if (b) { try { const q = scanOne(b, newest); if (q) { q.r = r; q.tk = tk; rows.push(q); } } catch (e) { console.warn('[breakouts]', tk, e && e.message); } }
+                if (performance.now() - slice > 14) {
+                    $('bk-body').innerHTML = '<div class="bk-msg">Checking ' + (i + 1) + ' of ' + list.length + ' stocks…</div>';
+                    await new Promise(f => setTimeout(f, 0));
+                    if (me !== run) return;
+                    slice = performance.now();
+                }
+            }
+            res = rows; src = map; at = Date.now();
+            render();
+        }
+        const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+        function pick(tab) {
+            const rs = num(opt.rs), mv = num(opt.vx), tv = num(opt.tv), wk = +opt.wk, ds = +opt.ds, out = [];
+            const only = opt.mf ? new Set((window.currentFilteredData || []).map(r => r._ticker)) : null;
+            (res || []).forEach(q => {
+                if (only && !only.has(q.r._ticker)) return;
+                if (rs != null && !(q.r._techRS >= rs)) return;
+                if (tv != null && q.tv < tv) return;
+                const s = q[tab].filter(x => (!opt.su || x.k === opt.su) && (mv == null || x.vx >= mv) && (tab === 'brk' ? x.ago < wk : (x.buy / q.last - 1) * 100 <= ds));
+                if (!s.length) return;
+                s.sort((x, y) => x.ago - y.ago || y.len - x.len);
+                const m = s[0];
+                out.push({ tk: q.tk, r: q.r, name: q.r._coName || '', s, su: m.name, len: m.len, buy: m.buy, last: q.last, d: (q.last / m.buy - 1) * 100, vx: m.vx, rs: q.r._techRS, mcap: q.r._mcap, tv: q.tv, ago: m.ago, pend: m.pend });
+            });
+            return out;
+        }
+        const COLS = [['tk', 'Stock', 'l'], ['name', 'Company', 'l m0'], ['su', 'Setup', 'l'], ['ago', 'Week', 'm0'], ['len', 'Length', 'm0'], ['buy', 'Buy point', ''], ['last', 'Price', ''],
+            ['d', 'From buy point', ''], ['vx', 'Volume ×', 'm0'], ['rs', 'RS', ''], ['tv', '₹ Cr / week', 'm0'], ['mcap', 'MCap Cr', 'm0']];
+        function render() {
+            if (!res) return;
+            const both = { brk: pick('brk'), near: pick('near') }, tab = opt.tab, rows = both[tab], c = opt.sort, s = opt.dir;
+            document.querySelectorAll('#bk-box [data-tab]').forEach(b => {
+                b.classList.toggle('on', b.dataset.tab === tab);
+                b.textContent = (b.dataset.tab === 'brk' ? 'Broke out' : 'Near buy point') + ' (' + both[b.dataset.tab].length + ')';
+            });
+            $('bk-wk-l').style.display = tab === 'brk' ? '' : 'none';
+            $('bk-ds-l').style.display = tab === 'near' ? '' : 'none';
+            rows.sort((x, y) => {
+                const a = x[c], b = y[c];
+                if (typeof a === 'string') return s * a.localeCompare(b) * -1 || x.tk.localeCompare(y.tk);
+                const na = isFinite(a) ? a : -Infinity, nb = isFinite(b) ? b : -Infinity;
+                return (na === nb ? 0 : (na - nb) * s) || x.tk.localeCompare(y.tk);
+            });
+            shown = rows.map(x => x.tk);
+            const n0 = (v, d) => isFinite(v) && v != null ? (+v).toFixed(d) : '—';
+            $('bk-body').innerHTML = !rows.length ? '<div class="bk-msg">No stock fits. Try more weeks, a wider distance or lower limits.</div>' :
+                '<table><thead><tr>' + COLS.map(k => '<th class="' + k[2] + (k[0] === c ? ' srt' : '') + '" data-c="' + k[0] + '">' + k[1] + (k[0] === c ? (s < 0 ? ' ↓' : ' ↑') : '') + '</th>').join('') + '</tr></thead><tbody>' +
+                rows.map(x => {
+                    const si = typeof SI !== 'undefined' && SI[x.r._score] ? SI[x.r._score].dot : '#475569';
+                    return '<tr data-tk="' + esc(x.tk) + '"><td class="l"><span class="tk" style="border-color:' + si + '">' + esc(x.tk) + '</span></td><td class="l nm m0" title="' + esc(x.name) + '">' + esc(x.name) + '</td><td class="l su-c">' +
+                        x.s.map(q => '<span class="su' + (SIGN[q.k] ? ' sig' : '') + '">' + (q.star ? '★ ' : '') + esc(q.name) + '</span>').join('') + '</td><td class="m0">' +
+                        (tab === 'near' ? 'waiting' : x.ago === 0 ? (x.pend ? 'this, not closed' : 'this') : x.ago + ' ago') + '</td><td class="m0">' + (x.len > 0 ? x.len + ' wk' : '—') + '</td><td>' + px(x.buy) + '</td><td>' + px(x.last) + '</td><td class="' + (x.d >= 0 ? 'up' : 'dn') + '">' +
+                        (x.d >= 0 ? '+' : '') + x.d.toFixed(1) + '%</td><td class="m0">' + n0(x.vx, 1) + '</td><td>' + n0(x.rs, 0) + '</td><td class="m0">' + n0(x.tv, 0) + '</td><td class="m0">' + (isFinite(x.mcap) ? Math.round(x.mcap).toLocaleString('en-IN') : '—') + '</td></tr>';
+                }).join('') + '</tbody></table>';
+            const live = res.some(q => q.open);
+            $('bk-note').textContent = (live ? 'This week is not finished: a breakout counts only if Friday closes above the buy point, and volume is still building. ' : '') +
+                '★ = 3-year high. A list to study, not a buy list: in a 2010–2026 check about 50% of these setups made +20% before −8%, against 45% for all stocks.';
+        }
+        function keep() { try { localStorage.setItem(OPT, JSON.stringify(opt)); } catch (e) { } }
+        function openChart(tk) {
+            window._bkList = shown.slice();
+            try { localStorage.setItem(LIST, JSON.stringify(window._bkList)); } catch (e) { }
+            window.closeBreakoutScan();
+            const add = (el, v, t) => { if (![...el.options].some(o => o.value === v)) el.add(new Option(t, v)); el.value = v; };
+            const q = $('fs-ticker-search');
+            if (q) q.value = '';
+            add($('fs-group-select'), 'brk_scan', '🎯 Breakouts');
+            add($('fs-ticker-select'), tk, tk);
+            window.openFullScreenChart();
+        }
+        window.openBreakoutScan = function () {
+            $('bk-overlay').classList.add('open');
+            $('breakout-btn').classList.add('on');
+            if (res && src === window._ohlcvTickers && Date.now() - at < 3e5) render(); else scan();
+        };
+        window.closeBreakoutScan = function () {
+            run++;
+            $('bk-overlay').classList.remove('open');
+            $('breakout-btn').classList.remove('on');
+        };
+
+        ['wk', 'ds', 'su', 'rs', 'vx', 'tv', 'mf'].forEach(k => {
+            const el = $('bk-' + k), box = el.type === 'checkbox';
+            if (box) el.checked = !!opt[k]; else el.value = opt[k];
+            el.addEventListener(box || el.tagName === 'SELECT' ? 'change' : 'input', () => { opt[k] = box ? el.checked : el.value; keep(); render(); });
+        });
+        document.querySelectorAll('#bk-box [data-tab]').forEach(b => {
+            b.textContent = b.dataset.tab === 'brk' ? 'Broke out' : 'Near buy point';
+            b.addEventListener('click', () => { opt.tab = b.dataset.tab; keep(); render(); });
+        });
+        $('bk-close').addEventListener('click', () => window.closeBreakoutScan());
+        $('bk-again').addEventListener('click', scan);
+        $('bk-overlay').addEventListener('click', e => {
+            if (e.target === $('bk-overlay')) { window.closeBreakoutScan(); return; }
+            const th = e.target.closest('th[data-c]'), tr = e.target.closest('tr[data-tk]');
+            if (th) { const c = th.dataset.c; if (opt.sort === c) opt.dir = -opt.dir; else { opt.sort = c; opt.dir = -1; } keep(); render(); }
+            else if (tr) openChart(tr.dataset.tk);
+        });
+        window.addEventListener('keydown', e => {
+            if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyB') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                if (!e.repeat) { if (isOpen()) window.closeBreakoutScan(); else window.openBreakoutScan(); }
+                return;
+            }
+            if (!isOpen()) return;
+            if (e.key === 'Escape') { e.preventDefault(); window.closeBreakoutScan(); }
+            if (!e.altKey && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation();          // no chart / search shortcuts underneath
+        }, true);
     })();
     </script>
 </body>
