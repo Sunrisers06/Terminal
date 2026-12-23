@@ -11791,7 +11791,7 @@
             }
 
             return `
-  <div class="stock-card${selClass}" data-score="${score}" data-ticker="${r._ticker}" onclick="onCardClick('${escHtml(r._coName)}','${r._ticker}',event)">
+  <div class="stock-card${selClass}" data-score="${score}" data-ticker="${r._ticker}" onclick="onCardClick('${escHtml(String(r._coName ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}','${r._ticker}',event)">
     <div class="name-slide">
       <div class="name-slide-top-row">
         <div class="co-stack">
@@ -13385,6 +13385,22 @@
             return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, ' ').split(/\s+/).filter(Boolean);
         }
 
+        /* Search-box tokens: like tokenize, but short initials joined by "&"
+           (L&T, J&K, M&M) stay one token instead of falling apart into single
+           letters that match almost everything. See ampMatch. */
+        function tokenizeQuery(str) {
+            const amps = [];
+            const rest = String(str || '').toLowerCase().replace(/(^|[^a-z0-9])([a-z0-9]{1,2}\s*&\s*[a-z0-9]{1,2})(?=$|[^a-z0-9])/g, (m, pre, a) => { amps.push(a.replace(/\s+/g, "")); return pre + ' '; });
+            return amps.concat(tokenize(rest));
+        }
+        // 2 = the ticker is these initials, 1 = ticker / name has them or "Larsen & Toubro" spells them, 0 = no
+        function ampMatch(tok, name, tick) {
+            if (tick === tok || tick === tok.replace('&', '')) return 2;
+            if (tick.includes(tok) || name.includes(tok)) return 1;
+            const [a, b] = tok.split('&');
+            return new RegExp('(^|[^a-z0-9])' + a + "[a-z0-9.']*\\s*(&|and)\\s*" + b).test(name) ? 1 : 0;
+        }
+
         /* ── Exact-ticker query parts ──
            "TMCV" typed in the search box (or picked from the search dropdown,
            which writes the ticker) means THAT stock — not every ticker or
@@ -13467,6 +13483,7 @@
 
             // All tokens must match somewhere
             const allMatch = tokens.every(tok => {
+                if (tok.includes('&')) return ampMatch(tok, name, tick) > 0;
                 // Exact ticker or starts-with
                 if (tick === tok || tick.startsWith(tok)) return true;
                 // Name word starts-with
@@ -13479,6 +13496,7 @@
 
             // Boost: first token exactly matches ticker, or name starts with first token
             const ft = tokens[0];
+            if (ft.includes('&') && ampMatch(ft, name, tick) === 2) return 2;
             if (tick === ft || tick.startsWith(ft) || name.startsWith(ft) || nameTk[0]?.startsWith(ft)) return 2;
             return 1;
         }
@@ -13509,7 +13527,7 @@
             // ticker is matched exactly (see splitExactTickerQuery).
             const exactQ = splitExactTickerQuery(rawQ);
             const exactTk = exactQ.exact;
-            const orGroups = exactQ.rest.join('|').toLowerCase().split('|').map(g => tokenize(g)).filter(g => g.length);
+            const orGroups = exactQ.rest.join('|').toLowerCase().split('|').map(g => tokenizeQuery(g)).filter(g => g.length);
 
             // Multi-select dropdowns: empty list = no filter; also refreshes button labels
             if (typeof window.fltSync === 'function') window.fltSync();
@@ -21257,8 +21275,8 @@
             }
 
             /* ─── Formatters ─── */
-            function fmtP(v) { if (Math.abs(v) >= 1e4) return (v / 1e3).toFixed(0) + 'K'; if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + 'K'; return v.toFixed(v < 10 ? 2 : 0); }
-            function fmtV(v) { if (v >= 1e7) return (v / 1e7).toFixed(1) + 'Cr'; if (v >= 1e5) return (v / 1e5).toFixed(1) + 'L'; return (v / 1e3).toFixed(0) + 'K'; }
+            function fmtP(v) { if (Math.abs(v) >= 1e3) return String(Math.round(v)); return v.toFixed(v < 10 ? 2 : 0); }
+            function fmtV(v) { if (v < 0) return '-' + fmtV(-v); if (v >= 1e7) return (v / 1e7).toFixed(1) + 'Cr'; if (v >= 1e5) return (v / 1e5).toFixed(1) + 'L'; return (v / 1e3).toFixed(0) + 'K'; }
             function fmtPct(v, digits) {
                 if (!isFinite(v)) return '0.0%';
                 const d = digits !== undefined ? digits : (Math.abs(v) >= 10 ? 1 : 2);
@@ -25597,11 +25615,12 @@
                     vc.font = isFs ? 'bold 11px "Lexend",monospace' : 'bold 7.5px "Lexend",monospace'; vc.fillStyle = '#ffffff';
                     vc.textAlign = 'right'; vc.textBaseline = 'middle';
                     const volMultiplier = isFs ? maxVClose : 1;
-                    vc.fillText(fmtV(maxV * volMultiplier), W - 4, VP.t + (isFs ? 6 : 4));
-                    vc.fillText(fmtV(maxV * 0.5 * volMultiplier), W - 4, VP.t + vH2 * 0.5);
-
                     // Draw Volume MA label/badge on Y-axis (latest value or hovered value)
                     const maTargetR = (pCv._hoverIdx !== undefined && pCv._hoverIdx !== null) ? raw[pCv._hoverIdx] : raw[raw.length - 1];
+                    // A panel too short for three labels (multi-chart boxes) keeps only the average's badge
+                    const volTight = vH2 < (isFs ? 40 : 26);
+                    if (!volTight || !maTargetR || !(maTargetR.volSma9 >= 0)) vc.fillText(fmtV(maxV * volMultiplier), W - 4, VP.t + (isFs ? 6 : 4));
+                    if (!volTight) vc.fillText(fmtV(maxV * 0.5 * volMultiplier), W - 4, VP.t + vH2 * 0.5);
                     if (maTargetR && maTargetR.volSma9 !== null && maTargetR.volSma9 !== undefined && !isNaN(maTargetR.volSma9)) {
                         const maVal = maTargetR.volSma9 * volMultiplier;
                         const maTxt = fmtV(maVal);
@@ -26448,11 +26467,19 @@
             };
 
             /* ─── Public: open on hover ─── */
+            /* A click / tap on Chart pins the pop-up: it stays until ✕, Esc or a
+               click / tap outside it. Opened by hover it still closes when the
+               mouse leaves, but never while the mouse is over it. */
+            let _pinned = false;
             window.openCandleChart = function (ticker, name, e) {
                 if (e) e.stopPropagation();
+                const pop = document.getElementById('csp-hover-popup');
+                const shown = pop.classList.contains('csp-visible');
+                const press = !!e && (e.type === 'click' || e.type === 'touchstart');
+                if (shown && _pinned && !press) return;      // passing over another Chart button
+                _pinned = press;
                 cancelCandleClose();
 
-                const pop = document.getElementById('csp-hover-popup');
                 document.getElementById('csph-ticker').textContent = ticker;
                 document.getElementById('csph-name').textContent = name || '';
                 pop.classList.add('csp-visible');
@@ -26510,10 +26537,35 @@
             };
 
             window.scheduleCandleClose = function () {
+                cancelCandleClose();                         // one timer at a time: a lost one could not be cancelled
+                if (_pinned) return;
                 _closeTimer = setTimeout(() => {
-                    document.getElementById('csp-hover-popup').classList.remove('csp-visible');
-                }, 180);
+                    _closeTimer = null;
+                    const pop = document.getElementById('csp-hover-popup');
+                    if (_pinned || pop.matches(':hover')) return;
+                    pop.classList.remove('csp-visible');
+                }, 450);
             };
+            (function () {
+                const popEl = () => document.getElementById('csp-hover-popup');
+                const closePinned = () => { _pinned = false; cancelCandleClose(); popEl().classList.remove('csp-visible'); };
+                let out = null;                              // a press that began outside; a scroll or drag does not close
+                document.addEventListener('pointerdown', function (e) {
+                    out = null;
+                    const pop = popEl();
+                    if (!_pinned || !pop.classList.contains('csp-visible')) return;
+                    if (pop.contains(e.target) || (e.target.closest && e.target.closest('.chart-c-btn'))) return;
+                    out = { id: e.pointerId, x: e.clientX, y: e.clientY };
+                }, true);
+                document.addEventListener('pointerup', function (e) {
+                    if (out && e.pointerId === out.id && Math.hypot(e.clientX - out.x, e.clientY - out.y) < 12) closePinned();
+                    out = null;
+                }, true);
+                document.addEventListener('pointercancel', function () { out = null; }, true);
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && popEl().classList.contains('csp-visible')) closePinned();
+                });
+            })();
 
             window.cancelCandleClose = function () {
                 if (_closeTimer) { clearTimeout(_closeTimer); _closeTimer = null; }
@@ -48213,6 +48265,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             window.addEventListener('keydown', function (e) {
                 const modal = document.getElementById('fs-chart-modal');
                 if (!modal || modal.style.display !== 'flex') return;
+
+                // Trade analysis on top of the chart: Esc closes that first
+                const ptBox = document.getElementById('fs-pt-analysis-modal');
+                if (e.key === 'Escape' && ptBox && ptBox.classList.contains('open')) {
+                    ptBox.classList.remove('open');
+                    return;
+                }
 
                 // Don't hijack keys while the user is typing in an input/select
                 const tag = ((e.target && e.target.tagName) || '').toLowerCase();
