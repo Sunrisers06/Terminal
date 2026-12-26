@@ -1,42 +1,42 @@
 {
  "blockTrades": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 0,
   "sheets_added": 0,
   "time": "01:06"
  },
  "bulkTrades": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 0,
   "sheets_added": 0,
   "time": "01:06"
  },
  "insiderTrades": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 0,
   "sheets_added": 0,
   "time": "01:06"
  },
  "latestResults": {
-  "date": "2026-12-26",
-  "github_added": 0,
-  "sheets_added": 0,
+  "date": "2026-12-27",
+  "github_added": 1,
+  "sheets_added": 1,
   "time": "01:06"
  },
  "mw4meNews": {
-  "date": "2026-12-26",
-  "github_added": 0,
-  "sheets_added": 0,
+  "date": "2026-12-27",
+  "github_added": 15,
+  "sheets_added": 15,
   "time": "01:06"
  },
  "news": {
-  "date": "2026-12-26",
-  "github_added": 30,
-  "sheets_added": 30,
+  "date": "2026-12-27",
+  "github_added": 31,
+  "sheets_added": 31,
   "time": "01:06"
  },
  "sastTrades": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 0,
   "sheets_added": 0,
   "time": "01:06"
@@ -48,13 +48,13 @@
   "time": "01:06"
  },
  "trendlyneSheet": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 0,
   "sheets_added": 0,
   "time": "01:06"
  },
  "upcomingResults": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "github_added": 56,
   "sheets_added": 56,
   "time": "01:06"
