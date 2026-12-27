@@ -9824,6 +9824,10 @@
                             <label><input type="checkbox" onchange="fltCheck(this)"> QGLP (Raamdeo Agrawal) ≥ /6</label>
                             <input type="number" id="min-guru-qglp" class="fi flt-in" placeholder="0–6" min="0" max="6" step="1" oninput="fltInput(this)">
                         </div>
+                        <div class="flt-row" title="Result Grade number, 0–100 — the Grade box on the company card (YoY 70% + QoQ 30%). 82+ Best · 68+ Good · 50+ Moderate · 35+ Weak. Works with Grade: Current and Grade: Smart.">
+                            <label><input type="checkbox" onchange="fltCheck(this)"> Grade</label>
+                            <input type="number" id="min-grade" class="fi flt-in" placeholder="0–100" min="0" max="100" step="1" oninput="fltInput(this)">
+                        </div>
                         <div class="flt-row" title="Minimum market cap in crore">
                             <label><input type="checkbox" onchange="fltCheck(this)"> Market Cap (Cr)</label>
                             <input type="number" id="min-mcap" class="fi flt-in" placeholder="Min" step="any" oninput="fltInput(this)">
@@ -9969,6 +9973,7 @@
                 <button class="clear-btn" onclick="window.resetAllAppFilters()">✖ Clear</button>
                 <select id="sort-select" class="fi sort-fi" onchange="doFilter()">
                     <option value="sno">Sort: Default</option>
+                    <option value="grade">Grade↓</option>
                     <option value="eps">EPS↓</option>
                     <option value="smr">SMR↓</option>
                     <option value="mcap">MCap↓</option>
@@ -10139,7 +10144,7 @@
                 idxFilter.value = Array.from(idxFilter.options).some(o => o.value === 'Nifty_ALL') ? 'Nifty_ALL' : 'all';
             }
 
-            ['min-mcap', 'min-eps', 'min-smr', 'min-dur', 'min-gwth', 'min-prof', 'min-cons', 'min-balsht', 'min-val', 'min-ebitp', 'min-revp', 'min-npp', 'min-cfopat', 'max-pivot-dist', 'min-tt', 'min-canslim', 'min-lynch', 'min-guru-buffett', 'min-guru-graham', 'min-guru-qglp', 'min-guru-weinstein', 'min-guru-darvas', 'min-guru-wyckoff', 'near-52w', 'tight-base', 'vol-surge', 'min-deliv'].forEach(id => {
+            ['min-grade', 'min-mcap', 'min-eps', 'min-smr', 'min-dur', 'min-gwth', 'min-prof', 'min-cons', 'min-balsht', 'min-val', 'min-ebitp', 'min-revp', 'min-npp', 'min-cfopat', 'max-pivot-dist', 'min-tt', 'min-canslim', 'min-lynch', 'min-guru-buffett', 'min-guru-graham', 'min-guru-qglp', 'min-guru-weinstein', 'min-guru-darvas', 'min-guru-wyckoff', 'near-52w', 'tight-base', 'vol-surge', 'min-deliv'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) { el.value = ''; delete el.dataset.off; }
             });
@@ -11824,7 +11829,7 @@
         ${techScoreBoxHtml(r)}
       </div>
       <div class="inline-scores">
-        ${window._resultMethod === 'smart' && r._smartPts != null ? `<div class="iscore ${['red', 'orange', 'purple', 'blue', 'green'][r._smartCat] || 'gray'}" title="Smart result grade: ${SI[r._smartCat] ? SI[r._smartCat].label : ''} · ${r._smartPts}/100 (YoY 70% + QoQ 30%)${r._smartWhy ? ' — ' + escHtml(r._smartWhy) : ''}"><span class="iscore-label">Grade</span><span class="iscore-val">${r._smartPts}</span></div>` : ''}
+        ${(window._resultMethod === 'smart' || window._gradeInUse) && r._smartPts != null ? `<div class="iscore ${['red', 'orange', 'purple', 'blue', 'green'][r._smartCat] || 'gray'}" title="Smart result grade: ${SI[r._smartCat] ? SI[r._smartCat].label : ''} · ${r._smartPts}/100 (YoY 70% + QoQ 30%)${r._smartWhy ? ' — ' + escHtml(r._smartWhy) : ''}"><span class="iscore-label">Grade</span><span class="iscore-val">${r._smartPts}</span></div>` : ''}
         ${!isNaN(r._mcap) ? `<div class="iscore w-wide ${getChipColor('Market Cap', r._mcap)}"><span class="iscore-label">Mcap</span><span class="iscore-val">${fmtMcap(r._mcap)}</span></div>` : ''}
         ${r['Trendlyne Durability Score'] ? `<div class="iscore ${getChipColor('Durability', r['Trendlyne Durability Score'])}"><span class="iscore-label">Dur</span><span class="iscore-val">${fmtWhole(r['Trendlyne Durability Score'])}</span></div>` : ''}
         ${r['Trendlyne Growth Score'] ? `<div class="iscore ${getChipColor('Growth', r['Trendlyne Growth Score'])}"><span class="iscore-label">Gwth</span><span class="iscore-val">${fmtWhole(r['Trendlyne Growth Score'])}</span></div>` : ''}
@@ -13343,6 +13348,7 @@
                 qtrFilter: document.getElementById('qtr-filter'),
                 secFilter: document.getElementById('sec-filter'),
                 indFilter: document.getElementById('ind-filter'),
+                minGrade: document.getElementById('min-grade'),
                 minMcap: document.getElementById('min-mcap'),
                 minEps: document.getElementById('min-eps'),
                 minSmr: document.getElementById('min-smr'),
@@ -13544,6 +13550,7 @@
                 }
                 return !!(indexDataMap[q] && indexDataMap[q].has(tk));
             };
+            const minGrade = window.fltNum(dc.minGrade);
             const minMcap = window.fltNum(dc.minMcap);
             const minEps = window.fltNum(dc.minEps);
             const minSmr = window.fltNum(dc.minSmr);
@@ -13579,6 +13586,8 @@
                 }
             }
             const sortMode = dc.sortSelect.value;
+            // Cards show the Grade box in the Smart method, and whenever the list is filtered or sorted by it
+            window._gradeInUse = !isNaN(minGrade) || sortMode === 'grade';
             const grades = ['A', 'B', 'C', 'D', 'E'];
 
             let base = allData.filter(r => {
@@ -13605,6 +13614,8 @@
                 if (qtrQs.size && !qtrQs.has(r._qtr)) return false;
                 if (secQs.size && !secQs.has(r._sec)) return false;
                 if (indQs.size && !indQs.has(r._ind)) return false;
+                // Result Grade number (calcSmartGrade); null = too little data to grade
+                if (!isNaN(minGrade) && (r._smartPts == null || r._smartPts < minGrade)) return false;
                 if (!isNaN(minMcap) && (isNaN(r._mcap) || r._mcap < minMcap)) return false;
                 if (!isNaN(minEps) && (isNaN(r._eps) || r._eps < minEps)) return false;
                 if (!isNaN(minSmr) && (isNaN(r._smr) || r._smr < minSmr)) return false;
@@ -13689,7 +13700,8 @@
             let final = base;
             if (activeFilter !== 'all') { const ts = { best: 4, good: 3, mod: 2, weak: 1, vweak: 0 }[activeFilter]; final = base.filter(r => r._score === ts); }
             // Pre-compute sort key once per row — avoids repeated parseFloat() inside comparator
-            if (sortMode === 'dur') { final.forEach(r => { r._sk = r._dur; }); }
+            if (sortMode === 'grade') { final.forEach(r => { r._sk = r._smartPts == null ? NaN : r._smartPts; }); }
+            else if (sortMode === 'dur') { final.forEach(r => { r._sk = r._dur; }); }
             else if (sortMode === 'val') { final.forEach(r => { r._sk = r._val; }); }
             else if (sortMode === 'gwth') { final.forEach(r => { r._sk = r._gwth; }); }
             else if (sortMode === 'prof') { final.forEach(r => { r._sk = r._prof; }); }
@@ -13715,7 +13727,7 @@
                 else if (sortMode === 'str') { vA = a._str; vB = b._str; }
                 else if (sortMode === 'roce') { vA = a._roce; vB = b._roce; }
                 else if (sortMode === 'mcap') { vA = a._mcap; vB = b._mcap; }
-                else if (['dur', 'val', 'gwth', 'prof', 'cons', 'balsht', 'revp', 'ebitp', 'npp', 'techscore', 'techrs', 'techstage', 'techhi', 'techud'].includes(sortMode)) { vA = a._sk; vB = b._sk; }
+                else if (['grade', 'dur', 'val', 'gwth', 'prof', 'cons', 'balsht', 'revp', 'ebitp', 'npp', 'techscore', 'techrs', 'techstage', 'techhi', 'techud'].includes(sortMode)) { vA = a._sk; vB = b._sk; }
                 else { vA = a._sno; vB = b._sno; desc = false; }
                 const nA = isNaN(vA) ? -Infinity : vA, nB = isNaN(vB) ? -Infinity : vB;
                 if (nA === nB) return 0;
