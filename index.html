@@ -23346,7 +23346,8 @@
                draw (cv._base) and each frame restores them before painting the
                sparks, so the chart itself is never redrawn for the animation.
                Animated on every chart (see the shared loop below); only
-               reduced-motion users get the burst frozen at one moment. */
+               reduced-motion users get the burst frozen at one moment — except in
+               the Trade Desk, where it always moves (asked for on the iPad). */
             /* Same burst as the volume Q/Y/E milestone sparks (_fsDrawVolMilestones):
                5 small particles fly out and fade over 500 ms of a 1400 ms loop, each
                week staggered by its index so neighbours don't crackle in lockstep.
@@ -23505,13 +23506,16 @@
                 const ctx = cv.getContext('2d');
                 const list = cv._sparks || [];
                 if (!list.length) { _sparkCanvases.delete(cv); return; }
-                if (!animate || (_fsReduceMotion && _fsReduceMotion.matches)) {
+                const inDesk = !!(cv.closest && cv.closest('#fs-chart-modal.fsd-on'));
+                if (!animate || (!inDesk && _fsReduceMotion && _fsReduceMotion.matches)) {
                     list.forEach(sp => _fsDrawSpark(ctx, sp, 0, true));
                     _sparkCanvases.delete(cv);
                     return;
                 }
                 cv._base = ctx.getImageData(0, 0, cv.width, cv.height);
                 cv._dpr = dpr;
+                // Trade Desk: painted with the chart too, so a redraw between two spark frames never shows a bare crown
+                if (inDesk) { const now = performance.now(); list.forEach(sp => _fsDrawSpark(ctx, sp, now, false)); }
                 _sparkCanvases.add(cv);
                 if (!_sparkRaf) _sparkRaf = requestAnimationFrame(_sparkTick);
             }
@@ -55613,10 +55617,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             min-width: 0;
             min-height: 0;
         }
-        #fsd-guru { flex: 1 1 0; }
-        #fsd-ssp { flex: 0 0 var(--fsd-ss-h, 110px); }
-        #fsd-card { flex: 0 0 var(--fsd-card-h, 300px); }
-        #fsd-deals { flex: 1 1 0; }
+        /* the checklist takes the height it needs, SuperStar the rest */
+        #fsd-guru { flex: 0 0 auto; max-height: calc(100% - 63px); }
+        #fsd-guru > .fsd-body { flex: 0 1 auto; }
+        .fsd-gap { flex: 0 0 3px; }
+        #fsd-ssp { flex: 1 1 0; min-height: 60px; }
+        /* the card is as tall as what is in it, and Deals starts right under it:
+           a taller card moves Deals down, a shorter one brings it back up */
+        #fsd-card { flex: 0 0 auto; max-height: calc(100% - 176px); }
+        #fsd-card > .fsd-body { flex: 0 1 auto; }
+        #fsd-deals { flex: 1 1 0; min-height: 100px; }
         #fs-chart-modal.fsd-on #fs-sec-guru { display: none; }
         /* Chart top-left in Trade Desk: only the SMC pill. The score card
            (EBIT / SALE / NP / EPS + sector rank), F / H and the SuperStar
@@ -55854,6 +55864,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-dhead .fsd-count { margin-left: 4px; font-size: 8.5px; line-height: 13px; }
         .fsd-dn { font: 700 8.5px/13px var(--fsd-num); margin-left: 4px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); color: #d4d4d8; }
         .fsd-src.MIX { color: #e5e7eb; background: rgba(255, 255, 255, 0.1); }
+        .fsd-tab.intra.on { background: rgba(34, 211, 238, 0.18); color: #67e8f9; }
         .fsd-tab.grp.on { background: rgba(10, 132, 255, 0.25); color: #93c5fd; }
         .fsd-opts { display: flex; gap: 3px; margin-left: auto; flex: 0 0 auto; }
         .fsd-opts .fsd-tabs { margin: 0; }
@@ -56121,31 +56132,40 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* one line per guru — ▸ name · bar · score — striped like News / Deals;
            opened criteria flow into columns and wrap, so no label is cut */
         #fsd-guru { --fsd-k: 1; }
-        #fsd-guru .fs-guru-body { padding: 0; gap: 0; }
+        #fsd-guru .fs-guru-body {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(calc(108px * var(--fsd-k)), 1fr));
+            grid-auto-flow: row dense;       /* an opened guru takes the full width; the others close up */
+            padding: 0;
+            gap: 0;
+        }
+        #fsd-guru .fs-guru-item[open], #fsd-guru .fs-guru-note { grid-column: 1 / -1; }
         #fsd-guru .fs-guru-item {
+            min-width: 0;
             border: 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.04);
             border-radius: 0;
             background: transparent;
         }
-        #fsd-guru .fs-guru-item:nth-child(even) { background: rgba(255, 255, 255, 0.04); }
         #fsd-guru .fs-guru-item[open] { background: rgba(10, 132, 255, 0.07); }
         #fsd-guru .fs-guru-item summary {
-            grid-template-columns: minmax(0, 1fr) calc(34px * var(--fsd-k)) calc(30px * var(--fsd-k));
-            gap: 0 6px;
-            padding: calc(3px * var(--fsd-k)) 8px;
-            font-size: calc(10.5px * var(--fsd-k));
+            position: relative;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0 4px;
+            padding: 1px 6px calc(4px * var(--fsd-k));
+            font-size: calc(9.5px * var(--fsd-k));
             line-height: calc(14px * var(--fsd-k));
             color: #e5e7eb;
         }
         #fsd-guru .fs-guru-item summary:hover { background: rgba(255, 255, 255, 0.04); }
         #fsd-guru .fs-guru-item summary::before { content: none; display: none; }
         #fsd-guru .fs-guru-item.fs-guru-nodata summary { color: var(--text3); }
-        #fsd-guru .fs-guru-name { grid-column: 1; grid-row: 1; }
+        #fsd-guru .fs-guru-name { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #fsd-guru .fs-guru-star { display: none; }
-        #fsd-guru .fs-guru-bar { grid-column: 2; grid-row: 1; height: calc(4px * var(--fsd-k)); }
+        /* the bar runs under the name and score */
+        #fsd-guru .fs-guru-bar { position: absolute; left: 0; right: 0; bottom: 2px; width: auto; height: 2px; margin: 0; }
         #fsd-guru .fs-guru-score {
-            grid-column: 3;
+            grid-column: 2;
             grid-row: 1;
             text-align: right;
             font: 800 calc(9.5px * var(--fsd-k)) / calc(14px * var(--fsd-k)) var(--fsd-num);
@@ -56193,8 +56213,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             display: flex;
             align-items: center;
             gap: 6px;
-            padding: 3px 8px;
-            font-size: 10.5px;
+            padding: 1px 8px 2px;
+            font-size: 10px;
             line-height: 14px;
             color: #e5e7eb;
             border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -56203,10 +56223,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-ss-row.alt { background: rgba(255, 255, 255, 0.04); }
         a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.08); color: #fff; }
         .fsd-ss-row .fsd-ss-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .fsd-ss-row .fsd-ss-go { flex: 0 0 auto; font-size: 9px; color: #6b7280; }
+        .fsd-ss-row .fsd-ss-h { flex: 0 0 34px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; color: #d4d4d8; }
+        .fsd-ss-cols { display: flex; gap: 6px; margin-left: auto; padding-right: 2px; font-size: 8.5px; color: #6b7280; }
+        .fsd-ss-cols span { width: 38px; text-align: right; }
+        .fsd-ss-cols span:first-child { width: 34px; }
         .fsd-ss-none { padding: 6px 8px 8px; font-size: 10px; color: var(--text3); }
         /* holding change in the latest filing: up / down / unchanged */
-        .fsd-ss-row .fsd-ss-c { flex: 0 0 auto; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+        .fsd-ss-row .fsd-ss-c { flex: 0 0 auto; min-width: 38px; box-sizing: border-box; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; }
         .fsd-ss-row.up .fsd-ss-n, .fsd-ss-row.up .fsd-ss-c { color: #34d399; }
         .fsd-ss-row.dn .fsd-ss-n, .fsd-ss-row.dn .fsd-ss-c { color: #f87171; }
         .fsd-ss-row.eq .fsd-ss-n { color: #cbd5e1; }
@@ -56271,6 +56294,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border-radius: var(--fsd-radius);
             box-shadow: var(--fsd-shadow);
         }
+        /* company card + Deals read as one box */
+        #fsd-card { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
+        #fsd-deals { border-top-left-radius: 0; border-top-right-radius: 0; }
         .fsd-panel .fsd-head,
         #fsd-deals .fsd-bar {
             background: var(--fsd-head);
@@ -56291,8 +56317,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-deals .fsd-dhead { background: var(--fsd-dhead); border-bottom-color: var(--fsd-line); }
         #fsd-deals .fsd-dsum { background: var(--fsd-panel); }
-        .fsd-nrow.alt, .fsd-drow.alt, .fsd-ss-row.alt,
-        #fsd-guru .fs-guru-item:nth-child(even) { background: var(--fsd-alt); }
+        .fsd-nrow.alt, .fsd-drow.alt, .fsd-ss-row.alt { background: var(--fsd-alt); }
         /* row states sit above the stripes */
         .fsd-nrow:hover, .fsd-drow:hover { background: rgba(255, 255, 255, 0.06); }
         a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.09); }
@@ -56401,7 +56426,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fs-chart-modal.fsd-on #fs-nav-overlay-container { bottom: calc(var(--fsd-bottom-h, 250px) + 30%); }
 
         /* ── Mutual Funds panel (under Deals): the stock's MF buying / selling ── */
-        #fsd-mf { flex: 0 0 var(--fsd-mf-h, 230px); --acc: #2dd4bf; }
+        #fsd-mf { flex: 0 1 var(--fsd-mf-h, 230px); min-height: 70px; --acc: #2dd4bf; }
         .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: calc(10px * var(--fsd-k, 1)); color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
         .fsd-mf-sum b { font-family: var(--fsd-num, monospace); font-variant-numeric: tabular-nums; color: #e5e7eb; font-weight: 700; }
         .fsd-mf-sum b.up { color: #34d399; }
@@ -56454,8 +56479,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const KEY = 'fs-desk-v1';
         const COLS = { date: 47, qty: 52, amt: 46 };
         const DEF = {
-            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 262, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all',
-            whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
+            on: false, bottomH: 250, sideW: 330, guruW: 280, mfH: 230, mfAct: true, newsSrc: 'all',
+            whoSm: false, whoProm: false, dealGroup: false, hideIntra: true, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
         };
         const S = Object.assign({}, DEF, (function () {
             try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -56466,7 +56491,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         delete S.dealWho;
         delete S.dealTab;                                     // the deal-type buttons are gone
         S.cols = Object.assign({}, COLS, S.cols && typeof S.cols === 'object' ? S.cols : {});
-        if (S.cardH === 300) S.cardH = DEF.cardH;         // the old default: the card is shorter now, Deals gets the rest
+        delete S.cardH; delete S.ssH;                         // these two panels size themselves now
         if (S.cols.date === 54) S.cols.date = COLS.date;   // the old default, from when dates had spaces
         const clampK = k => Math.max(0.8, Math.min(1.6, Math.round((+k || 1) * 10) / 10));
         S.newsK = clampK(S.newsK);
@@ -56517,9 +56542,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             '<div class="fsd-head"><span class="fsd-title">Guru Checklist <span id="fsd-guru-sum"></span></span></div>' +
                             '<div class="fsd-body" id="fsd-guru-body"></div>' +
                         '</section>' +
-                        '<div class="fsd-sash h" data-sash="ss" title="Drag to resize · double-click to reset"></div>' +
+                        '<div class="fsd-gap"></div>' +
                         '<section class="fsd-panel" id="fsd-ssp">' +
-                            '<div class="fsd-head"><span class="fsd-title">SuperStar<span class="fsd-count" id="fsd-ss-n"></span></span></div>' +
+                            '<div class="fsd-head"><span class="fsd-title">SuperStar<span class="fsd-count" id="fsd-ss-n"></span></span><span class="fsd-ss-cols"><span>Held</span><span>Change</span></span></div>' +
                             '<div class="fsd-body" id="fsd-ss"></div>' +
                         '</section>' +
                     '</div>' +
@@ -56534,7 +56559,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<section class="fsd-panel" id="fsd-card">' +
                     '<div class="fsd-body" id="fsd-card-body"></div>' +
                 '</section>' +
-                '<div class="fsd-sash h" data-sash="card" title="Drag to resize · double-click to reset"></div>' +
                 '<section class="fsd-panel" id="fsd-deals">' +
                     '<div class="fsd-bar">' +
                         '<span class="fsd-title">Deals</span>' +
@@ -56542,6 +56566,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         '<div class="fsd-tabs" data-group="opt">' +
                             '<button type="button" class="fsd-tab sm' + (S.whoSm ? ' on' : '') + '" data-v="whoSm" title="Superman — known institutional / HNI investors (LIC, BlackRock, Jhunjhunwala, Damani …), the Deals → Analysis list.\nOn with 👔: Superman OR Promoter.">🦸<i id="fsd-sm-n"></i></button>' +
                             '<button type="button" class="fsd-tab prom' + (S.whoProm ? ' on' : '') + '" data-v="whoProm" title="Promoter — insider filings by Promoter, Promoter Group, Promoter &amp; Director and their relatives, as in Deals → Analysis.\nOn with 🦸: Superman OR Promoter.">👔<i id="fsd-prom-n"></i></button>' +
+                        '</div>' +
+                        '<div class="fsd-tabs" data-group="opt">' +
+                            '<button type="button" class="fsd-tab intra' + (S.hideIntra ? ' on' : '') + '" data-v="hideIntra" title="Hide intraday trades: the same party buying and selling on the same day, total buy and total sell ₹ within 1% of each other.\nThe number is how many trades that is.">Hide ⚡<i id="fsd-intra-n"></i></button>' +
                         '</div>' +
                         '<div class="fsd-tabs" data-group="opt">' +
                             '<button type="button" class="fsd-tab grp' + (S.dealGroup ? ' on' : '') + '" data-v="dealGroup" title="One row per party per year: all of a party\'s trades in a calendar year merged into one line (qty, ₹ and count added up, average price; dated by the latest trade). Buys and sells stay separate. Click a merged row to list its trades.">Σ 1/yr</button>' +
@@ -56553,7 +56580,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '</section>' +
                 '<div class="fsd-sash h" data-sash="mf" title="Drag to resize · double-click to reset"></div>' +
                 '<section class="fsd-panel" id="fsd-mf">' +
-                    '<div class="fsd-head"><span class="fsd-title">Mutual Funds<span class="fsd-count" id="fsd-mf-n"></span></span>' +
+                    '<div class="fsd-head"><span class="fsd-title" title="Mutual funds">MF<span class="fsd-count" id="fsd-mf-n"></span></span>' +
                         '<div class="fsd-tabs" data-group="mfgrp">' +
                             '<button type="button" class="fsd-tab grp' + (S.mfGroup ? ' on' : '') + '" title="One row per fund house: its funds\' buying / selling added up (net ₹ Cr, funds buying ▲ / selling ▼). Click a house to list all its transactions.">Σ House</button>' +
                         '</div>' +
@@ -56822,11 +56849,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             S.bottomH = Math.round(Math.max(100, Math.min(S.bottomH, H - 220)));
             const bottomW = W - sbW - S.sideW - 5;
             S.guruW = Math.round(Math.max(190, Math.min(S.guruW, bottomW - 400)));   // the headlines come first
-            // Mutual Funds under Deals: ≥ 70px; Deals keeps ≥ 100px between card and MF
-            S.mfH = Math.round(Math.max(70, Math.min(+S.mfH || DEF.mfH, H - 26 - 110 - 100)));
-            S.cardH = Math.round(Math.max(110, Math.min(S.cardH, H - 26 - 100 - S.mfH)));
-            // SuperStar: at least a header and two names; the Guru list keeps ≥ 60px
-            S.ssH = Math.round(Math.max(60, Math.min(+S.ssH || DEF.ssH, S.bottomH - 3 - 3 - 60)));
+            // MF under Deals: ≥ 70px; the card keeps its own height, Deals ≥ 100px
+            const cardEl = side && side.querySelector('#fsd-card');
+            S.mfH = Math.round(Math.max(70, Math.min(+S.mfH || DEF.mfH, H - 9 - 100 - ((cardEl && cardEl.offsetHeight) || 200))));
         }
         // f: 0..1 while opening / closing; the two outer bands grow from nothing.
         function applyVars(f) {
@@ -56836,8 +56861,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             m.style.setProperty('--fsd-bottom-h', Math.round(S.bottomH * f) + 'px');
             m.style.setProperty('--fsd-side-w', Math.round(S.sideW * f) + 'px');
             m.style.setProperty('--fsd-guru-w', S.guruW + 'px');
-            m.style.setProperty('--fsd-card-h', S.cardH + 'px');
-            m.style.setProperty('--fsd-ss-h', S.ssH + 'px');
             m.style.setProperty('--fsd-mf-h', S.mfH + 'px');
         }
 
@@ -56868,7 +56891,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
 
         /* ═════════ dividers ═════════ */
-        const PROP = { bottom: 'bottomH', side: 'sideW', guru: 'guruW', card: 'cardH', ss: 'ssH', mf: 'mfH' };
+        const PROP = { bottom: 'bottomH', side: 'sideW', guru: 'guruW', mf: 'mfH' };
         function wireSash(el) {
             if (el._fsdWired) return;
             el._fsdWired = true;
@@ -56879,6 +56902,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const kind = el.dataset.sash, prop = PROP[kind];
                 const horiz = el.classList.contains('h');
                 const start = { x: e.clientX, y: e.clientY, v: S[prop] };
+                if (kind === 'mf') start.v = side.querySelector('#fsd-mf').offsetHeight;   // a tall card may have squeezed it
                 const movesChart = kind === 'bottom' || kind === 'side';
                 try { el.setPointerCapture(e.pointerId); } catch (err) { }
                 el.classList.add('drag');
@@ -56888,9 +56912,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const move = function (ev) {
                     const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
                     S[prop] = kind === 'bottom' ? start.v - dy
-                        : kind === 'card' ? start.v + dy
-                        : kind === 'ss' ? start.v - dy             // dragging up gives SuperStar more room
-                        : kind === 'mf' ? start.v - dy             // dragging up gives Mutual Funds more room
+                        : kind === 'mf' ? start.v - dy             // dragging up gives MF more room
                             : start.v - dx;                     // side / guru: dragging left widens them
                     clampAll();
                     applyVars(1);
@@ -56967,7 +56989,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 on = false;
                 if (_hideTip) _hideTip();
                 const gb = $('fs-guru-body');
-                if (gb && guruHome) guruHome.appendChild(gb);
+                if (gb && guruHome) {
+                    guruHome.appendChild(gb);
+                    const tk = curTicker();                       // the sidebar shows the full names again
+                    if (tk && typeof window._fsRenderGuruPanel === 'function') window._fsRenderGuruPanel(tk);
+                }
                 if (modal && area && col.parentNode) modal.insertBefore(area, col);
                 [col, sashSide, side].forEach(n => n && n.parentNode && n.parentNode.removeChild(n));
                 if (modal) modal.classList.remove('fsd-on');
@@ -57136,6 +57162,28 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const role = String(e.role || '');
             return role.indexOf(',') === -1 && /\bpromoters?\b/i.test(role);
         }
+        /* Intraday here: one party buying and selling on one day, the total ₹
+           bought and the total ₹ sold within 1% of each other. (The chart's own
+           ⚡D circle uses a looser 10%.) The party has to be the same: a bulk
+           or block deal always has a buyer and a seller of equal value. Insider
+           filings are matched apart, as they can repeat an exchange print. */
+        let intraSet = new Set();
+        function findIntraday(all) {
+            const by = new Map(), out = new Set();
+            all.forEach(e => {
+                const w = normWho(e.who);
+                if (!w || !(e.cr > 0) || (e.side !== 'B' && e.side !== 'S')) return;
+                const key = (e.src === 'BULK' || e.src === 'BLOCK' ? 'X' : e.src) + '|' + new Date(e.ts).toDateString() + '|' + w;
+                let g = by.get(key);
+                if (!g) by.set(key, g = { B: 0, S: 0, list: [] });
+                g[e.side] += e.cr;
+                g.list.push(e);
+            });
+            by.forEach(g => {
+                if (g.B > 0 && g.S > 0 && Math.abs(g.B - g.S) <= 0.01 * Math.max(g.B, g.S)) g.list.forEach(e => out.add(e));
+            });
+            return out;
+        }
         const SRC_FULL = { I: 'Insider', BULK: 'Bulk', BLOCK: 'Block', SAST: 'SAST' };
         const normWho = w => String(w || '').toLowerCase().replace(/[.\-']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
         // One display row; a single deal or a party's merged year.
@@ -57143,7 +57191,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             return {
                 ts: e.ts, ts0: e.ts, srcs: [e.src], side: e.side, who: e.who, role: e.role, kinds: e.kind ? [e.kind] : [],
                 qty: e.qty > 0 ? e.qty : 0, price: e.price > 0 ? e.price : 0, cr: e.cr > 0 ? e.cr : 0,
-                pct: isFinite(e.pct) ? e.pct : NaN, intra: !!e.intra, n: 1, sm: isSuperman(e), pr: isPromoter(e),
+                pct: isFinite(e.pct) ? e.pct : NaN, intra: intraSet.has(e), n: 1, sm: isSuperman(e), pr: isPromoter(e),
                 items: [e], gk: ''
             };
         }
@@ -57154,7 +57202,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         function groupYearly(list) {
             const m = new Map(), out = [];
             list.forEach(e => {
-                const key = normWho(e.who) + '|' + new Date(e.ts).getFullYear() + '|' + e.side + '|' + (e.intra ? 1 : 0);
+                const key = normWho(e.who) + '|' + new Date(e.ts).getFullYear() + '|' + e.side + '|' + (intraSet.has(e) ? 1 : 0);
                 let g = m.get(key);
                 if (!g) {
                     g = rowOf(e);
@@ -57193,7 +57241,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 body.innerHTML = '<div class="fsd-note">Loading deals…</div>';
                 return;
             }
-            const all = (typeof window._fsDealEventsFor === 'function' ? window._fsDealEventsFor(UC) : []).filter(e => e.ts <= cut);
+            const every = (typeof window._fsDealEventsFor === 'function' ? window._fsDealEventsFor(UC) : []).filter(e => e.ts <= cut);
+            intraSet = findIntraday(every);
+            $('fsd-intra-n').textContent = intraSet.size ? String(intraSet.size) : '';
+            const all = S.hideIntra ? every.filter(e => !intraSet.has(e)) : every;
             // all deals, always: insider, bulk, block and SAST together
             const smN = all.filter(isSuperman).length, prN = all.filter(isPromoter).length;
             $('fsd-sm-n').textContent = smN ? String(smN) : '';
@@ -57207,7 +57258,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const end = isFinite(cut) ? cut : Date.now(), from = end - 365 * 864e5;
             let bCr = 0, sCr = 0, bN = 0, sN = 0;
             list.forEach(e => {
-                if (e.ts < from || e.intra) return;
+                if (e.ts < from || intraSet.has(e)) return;
                 if (e.side === 'B') { bN++; bCr += e.cr > 0 ? e.cr : 0; }
                 else if (e.side === 'S') { sN++; sCr += e.cr > 0 ? e.cr : 0; }
             });
@@ -57218,7 +57269,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<div class="fsd-dbar' + (tot > 0 ? '' : ' none') + '"><i style="width:' + (tot > 0 ? Math.round(bCr / tot * 100) : 0) + '%"></i></div></div>';
             if (!list.length) {
                 const what = S.whoSm && S.whoProm ? 'Superman or promoter ' : S.whoSm ? 'Superman ' : S.whoProm ? 'promoter ' : '';
-                body.innerHTML = h + '<div class="fsd-note">No ' + what + 'deals for ' + esc(UC) + '.</div>';
+                body.innerHTML = h + '<div class="fsd-note">No ' + what + 'deals for ' + esc(UC) + '.' + (S.hideIntra && intraSet.size ? '<br>' + intraSet.size + ' intraday hidden.' : '') + '</div>';
                 return;
             }
             const rows = S.dealGroup ? groupYearly(list) : list.map(rowOf);
@@ -57261,7 +57312,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         const r = rowOf(e);
                         const sk = 'i:' + g.gk + '|' + j;
                         const detail = [e.price > 0 ? '@ ₹' + fmtPx(e.price) : '', e.kind].filter(Boolean).join(' · ');
-                        return '<div class="fsd-dgrid fsd-drow sub ' + (e.side || 'N') + (e.intra ? ' intra' : '') + (j === its.length - 1 ? ' last' : '') +
+                        return '<div class="fsd-dgrid fsd-drow sub ' + (e.side || 'N') + (r.intra ? ' intra' : '') + (j === its.length - 1 ? ' last' : '') +
                             (sk === activeDeal ? ' on' : '') + '" data-ts="' + e.ts + '" data-k="' + esc(sk) + '" title="' + esc(tipOf(r, '')) + '">' +
                             '<span class="fsd-dside"></span>' +
                             '<span class="fsd-ddate">' + fmtDate(e.ts) + '</span>' +
@@ -57293,7 +57344,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             // Tech Score block: sized inline for the home page, scaled here with real pixels (see the card's CSS)
             const techScale = 0.64;
             if (card) card.querySelectorAll('.tech-score-box [style]').forEach(e => {
-                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => +(n * techScale).toFixed(2) + 'px'));
+                // the RS · ST · HI · UD figures a step larger than their boxes, to read clearly
+                const k = e.matches('.ts-grid > .iscore:not([style*="absolute"]) > .iscore-val') ? 0.78 : techScale;
+                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => +(n * k).toFixed(2) + 'px'));
             });
             // short labels, as in the chart grid's boxes: S sector · I industry · F favourite · H holding
             if (card) card.querySelectorAll('.card-action-btns .pr-lbl').forEach(e => { e.textContent = e.textContent.trim().charAt(0); });
@@ -57324,7 +57377,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const dLen = dd ? (dd.insider || []).length + (dd.bulk || []).length + (dd.block || []).length + (dd.sast || []).length : -1;
             const row = window._fsRowIndex ? window._fsRowIndex().get(tk) : null;
             return [tk, day, !!window._fsTrainingMode, globalArr('gen').length, globalArr('ins').length, globalArr('nse').length, dLen,
-                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit,
+                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.whoSm, S.whoProm, S.dealGroup, S.hideIntra, newsLimit, dealLimit,
                 (window._mfState && window._mfState.rows ? window._mfState.rows.length : 0), S.mfAct, S.mfGroup].join('|');
         }
         function refresh() {
@@ -57407,6 +57460,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const n = $('fsd-ss-n');
             if (n) n.textContent = uniq.length ? String(uniq.length) : '';
             const chg = ssChangeFor(UC);
+            // largest holding first; investors without a figure last
+            const heldOf = x => { const c = chg[String(x.investor).trim().toLowerCase()], v = c ? parseFloat(c.hold) : NaN; return isFinite(v) ? v : -1; };
+            uniq.sort((a, b) => heldOf(b) - heldOf(a));
             let h = '';
             if (!uniq.length) h = '<div class="fsd-ss-none">No SuperStar holds ' + esc(UC) + '.</div>';
             else h = uniq.map((x, i) => {
@@ -57415,8 +57471,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const cls = ' ' + (c ? c.dir : 'eq') + (i % 2 ? ' alt' : '');
                 const tip = x.investor + (c ? '\nHolding: ' + (c.hold || '?') + (/%$/.test(c.hold) || !c.hold ? '' : '%') + '\nChange (latest filing): ' + c.label : '');
                 const inner = '<span class="fsd-ss-n" data-fsd-tip="' + esc(tip) + '">' + esc(x.investor) + '</span>' +
+                    '<span class="fsd-ss-h">' + (heldOf(x) >= 0 ? heldOf(x).toFixed(1) + '%' : '') + '</span>' +
                     (c ? '<span class="fsd-ss-c' + (c.label === 'NEW' ? ' new' : '') + '">' + esc(c.label === 'no change' ? '–' : c.label) + '</span>' : '') +
-                    (url ? '<span class="fsd-ss-go">↗</span>' : '');
+                    '';
                 return url
                     ? '<a class="fsd-ss-row' + cls + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + inner + '</a>'
                     : '<div class="fsd-ss-row' + cls + '">' + inner + '</div>';
@@ -57542,7 +57599,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         if (typeof origGuru === 'function') {
             window._fsRenderGuruPanel = function () {
                 const r = origGuru.apply(this, arguments);
-                if (on) mirrorGuruSum();
+                if (on) {
+                    mirrorGuruSum();
+                    // short names, so two columns fit; the full name on hover
+                    const SHORT = { 'QGLP (Raamdeo Agrawal)': 'Raamdeo QGLP', 'Stan Weinstein Stage 2': 'Weinstein St 2', 'Wyckoff Accumulation': 'Wyckoff Accum', 'Mark Minervini TT': 'Minervini TT' };
+                    $('fsd-guru-body').querySelectorAll('.fs-guru-name').forEach(e => {
+                        const full = e.textContent.trim();
+                        if (SHORT[full]) { e.textContent = SHORT[full]; e.title = full; }
+                    });
+                }
                 return r;
             };
         }
