@@ -56417,6 +56417,77 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
 
+        /* ── news, made for reading ──
+           The whole headline shows. The company's own name, the same on every
+           row, steps back; amounts and percentages step forward. The edge and the
+           tag carry the tag's mood; a date stands once per day. */
+        #fsd-news .fsd-nrow {
+            grid-template-columns: calc(41px * var(--fsd-k)) minmax(0, 1fr);
+            gap: 0 8px;
+            padding: calc(4px * var(--fsd-k)) 9px calc(4px * var(--fsd-k)) 8px;
+            border-left: 2px solid transparent;
+            contain-intrinsic-size: auto calc(39px * var(--fsd-k));
+        }
+        #fsd-news .fsd-nrow.up { border-left-color: #10b981; }
+        #fsd-news .fsd-nrow.dn { border-left-color: #ef4444; }
+        #fsd-news .fsd-nrow.nt { border-left-color: #4b5563; }
+        #fsd-news .fsd-ntime.same { visibility: hidden; }
+        #fsd-news .fsd-nrow.fresh .fsd-ntime b { color: #60a5fa; }
+        #fsd-news .fsd-ntitle {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;               /* long NSE filings; headlines need two at most */
+            white-space: normal;
+            text-overflow: clip;
+            text-wrap: pretty;
+            font-size: calc(11px * var(--fsd-k));
+            line-height: calc(15px * var(--fsd-k));
+            color: #d6d6dc;
+        }
+        #fsd-news .fsd-nrow.open .fsd-ntitle { display: block; }
+        #fsd-news .fsd-nco { color: #85858f; }
+        #fsd-news .fsd-nfig { color: #fff; font-weight: 600; }
+        #fsd-news .fsd-nkind { margin-left: 5px; font-size: calc(8.5px * var(--fsd-k)); font-weight: 600; color: #9ca3af; white-space: nowrap; }
+        #fsd-news .fsd-nrow.up .fsd-nkind { color: #34d399; }
+        #fsd-news .fsd-nrow.dn .fsd-nkind { color: #f87171; }
+        #fsd-news .fsd-nmore { grid-column: 2; }
+        #fsd-news .fsd-nmon { display: none; }
+        .fsd-read-btn { flex: 0 0 auto; border-radius: 5px; background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+        @media (max-width: 1100px) { #fs-desk-col:not(.fsd-reading) #fsd-news .fsd-tab i { display: none; } }
+        /* Read: News over the whole chart column, in book-like type */
+        #fs-desk-col.fsd-reading #fsd-news { position: absolute; inset: 3px; z-index: 60; }
+        #fs-desk-col.fsd-reading #fsd-news-tk { display: inline; margin-left: 4px; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-head { flex-basis: 34px; padding: 0 12px; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-tab { padding: 4px 9px; font-size: 11px; }
+        #fs-desk-col.fsd-reading #fsd-news-body { padding: 0 max(12px, calc(50% - 350px)) 24px; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nmon {
+            display: block;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            padding: 14px 12px 6px;
+            background: var(--fsd-panel);
+            border-bottom: 1px solid var(--fsd-line);
+            font-size: calc(13px * var(--fsd-k));
+            font-weight: 600;
+            color: #a1a1aa;
+        }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nrow {
+            grid-template-columns: calc(58px * var(--fsd-k)) minmax(0, 1fr);
+            gap: 0 14px;
+            padding: calc(11px * var(--fsd-k)) 12px calc(11px * var(--fsd-k)) 10px;
+            border-left-width: 3px;
+            contain-intrinsic-size: auto calc(66px * var(--fsd-k));
+        }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nrow.alt:not(.open) { background: transparent; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-ntitle { font-size: calc(15px * var(--fsd-k)); line-height: calc(22px * var(--fsd-k)); -webkit-line-clamp: 8; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-ntime { font-size: calc(12px * var(--fsd-k)); line-height: calc(22px * var(--fsd-k)); }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nkind { margin-left: 8px; font-size: calc(11px * var(--fsd-k)); }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nsum { font-size: calc(13px * var(--fsd-k)); line-height: 1.55; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nmore { padding: 8px 0 2px; }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-loc { padding: 5px 12px; font-size: calc(12px * var(--fsd-k)); }
+        #fs-desk-col.fsd-reading #fsd-news .fsd-nfull { font-size: calc(11px * var(--fsd-k)); }
+
         /* ── room for the data ── */
         /* the ticker and the total already stand on the card and the All tab */
         #fsd-news-tk, #fsd-news-n { display: none; }
@@ -56510,6 +56581,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
         const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const MOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         const modalOpen = () => { const m = $('fs-chart-modal'); return !!(m && m.style.display === 'flex'); };
         const gridOn = () => { const g = $('fs-grid'); return !!(g && !g.hidden); };
         const tooNarrow = () => window.innerWidth < 900 ||
@@ -56529,7 +56601,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<div class="fsd-tabs end" data-group="news">' + NEWS_TABS.map(t =>
                     '<button type="button" class="fsd-tab' + (t[0] === S.newsSrc ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] +
                     '<i id="fsd-news-n-' + t[0] + '"></i></button>').join('') + '</div>' +
-                '<div class="fsd-tabs fsd-fz" data-fz="newsK">' + FZ + '</div></div>' +
+                '<div class="fsd-tabs fsd-fz" data-fz="newsK">' + FZ + '</div>' +
+                '<button type="button" class="fsd-tab fsd-read-btn" id="fsd-read" aria-pressed="false" title="Read the news large, over the chart (Esc closes)">⤢ Read</button></div>' +
                 '<div class="fsd-body" id="fsd-news-body"></div></section>';
         }
         function build() {
@@ -56657,13 +56730,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 lastKey = '';
                 refresh();
             });
+            col.querySelector('#fsd-read').addEventListener('click', function () { setReading(!col.classList.contains('fsd-reading')); });
             // news rows: click → read it, Chart → that date on the chart, Open → the source
             col.querySelector('#fsd-news-body').addEventListener('click', function (e) {
                 const more = e.target.closest('.fsd-more');
                 if (more) { newsLimit += PAGE; lastKey = ''; refresh(); return; }
                 if (e.target.closest('a')) return;
                 const loc = e.target.closest('.fsd-loc[data-ts]');
-                if (loc) { locate(+loc.dataset.ts); return; }
+                if (loc) { setReading(false); locate(+loc.dataset.ts); return; }
                 const row = e.target.closest('.fsd-nrow');
                 if (row) row.classList.toggle('open');
             });
@@ -56838,6 +56912,64 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (!d) return;
             Object.keys(COLS).forEach(k => d.style.setProperty('--fsd-c-' + k, S.cols[k] + 'px'));
         }
+        // News over the whole chart column, in large type; off again with the same button, Esc or ⌖ Chart
+        function setReading(want) {
+            if (!col || col.classList.contains('fsd-reading') === !!want) return;
+            col.classList.toggle('fsd-reading', !!want);
+            const b = col.querySelector('#fsd-read');
+            b.textContent = want ? '✕ Close' : '⤢ Read';
+            b.setAttribute('aria-pressed', want ? 'true' : 'false');
+            col.querySelector('#fsd-news-body').scrollTop = 0;
+        }
+        window.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || !on || !modalOpen() || !col.classList.contains('fsd-reading')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();           // this Esc closes the reading view, not the full chart
+            setReading(false);
+        }, true);
+        const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        /* The company's own name at the start of a headline, in the forms the feeds
+           use: "Reliance Industries", "Reliance Ind's", "Reliance", "RIL", the ticker. */
+        const _coRe = { key: '', re: null };
+        function companyRe(UC) {
+            const name = String((window.tickerToName && window.tickerToName[UC]) || '').trim();
+            const key = UC + '|' + name;
+            if (_coRe.key === key) return _coRe.re;
+            const all = name.split(/\s+/).filter(Boolean), w = all.filter(x => !/^(limited|ltd\.?)$/i.test(x));
+            let long = '';
+            for (let i = w.length - 1; i > 0; i--) {
+                const x = w[i], forms = [reEsc(x)];
+                for (let n = Math.min(x.length - 1, 8); n >= 3; n--) forms.push(reEsc(x.slice(0, n)) + '\\b');
+                long = '(?:\\s+(?:' + forms.join('|') + ')' + long + ')?';
+            }
+            const alts = [];
+            if (w.length && !/^the$/i.test(w[0])) alts.push(reEsc(w[0]) + long);
+            const ini = all.map(x => x.charAt(0)).join('');
+            if (/^[A-Z]{3,}$/.test(ini)) alts.push(ini);
+            alts.push(reEsc(UC));
+            _coRe.key = key;
+            return (_coRe.re = new RegExp('^(?:' + alts.join('|') + ")(?![A-Za-z0-9])(?:['’]s?)?", 'i'));
+        }
+        const FIG = /(?:(?:\bRs\.?|₹|US\$|\$|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|cr|million|billion|trillion|mn|bn)\b)*|\d[\d,]*(?:\.\d+)?\s?(?:%|(?:bps|lakh|crore|cr|million|billion|GW|MW)\b)(?:\s(?:crore|cr)\b)?)/gi;
+        function headlineHtml(t, UC) {
+            t = String(t || '');
+            const m = companyRe(UC).exec(t), co = m ? m[0] : '';
+            let out = co ? '<span class="fsd-nco">' + esc(co) + '</span>' : '', at = co.length;
+            t.slice(at).replace(FIG, function (f, pos) {
+                const p = co.length + pos;
+                out += esc(t.slice(at, p)) + '<span class="fsd-nfig">' + esc(f) + '</span>';
+                at = p + f.length;
+                return f;
+            });
+            return out + esc(t.slice(at));
+        }
+        // up / dn / nt from the feed's own tag; a headline without a tag is not judged
+        function tagMood(tag) {
+            if (!tag) return '';
+            if (/downgrade|headwind|miss|cuts?\b|sell|divest|fraud|penalty|demand|halt|loss|decline|fall|weak|probe|default|underperform/i.test(tag)) return ' dn';
+            if (/buy|upgrade|beat|tailwind|outperform|raises|growth|approval|win\b|patent|positive|support|awards|expansion/i.test(tag)) return ' up';
+            return ' nt';
+        }
         function locate(ts) {
             if (!ts || typeof window._fsPanToTs !== 'function') return;
             window._fsPanToTs(ts);
@@ -56988,6 +57120,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         function exit(anim) {
             if (!on) return;
+            setReading(false);
             const finish = function () {
                 const modal = $('fs-chart-modal'), area = $('fs-chart-area');
                 on = false;
@@ -57135,15 +57268,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 return;
             }
             const shown = items.slice(0, newsLimit);
+            let day = '', mon = '';
+            const freshFrom = (isFinite(cut) ? cut : Date.now()) - 3 * 864e5;
             let h = shown.map((x, i) => {
-                const tag = x.src === 'ins' && x.tag
-                    ? '<span class="fsd-src tag ' + (typeof tagClass === 'function' ? tagClass(x.tag) : '') + '" title="' + esc(x.tag) + '">' + esc(x.tag) + '</span>' : '';
+                const tag = x.src === 'ins' ? x.tag : '';
                 const link = x.url && /^https?:\/\//i.test(x.url)
                     ? '<a class="fsd-loc" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open ↗</a>' : '';
-                return '<div class="fsd-nrow' + (i % 2 ? ' alt' : '') + '">' +
-                    '<span class="fsd-ntime" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
-                    '<div class="fsd-ntitle">' + esc(x.title) + '</div>' +
-                    '<span class="fsd-ntag">' + tag + '</span>' +
+                const d = new Date(x.ts), dk = d.toDateString(), mk = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+                const same = dk === day, head = mk === mon ? '' : '<div class="fsd-nmon">' + mk + '</div>';
+                day = dk; mon = mk;
+                return head + '<div class="fsd-nrow' + tagMood(tag) + (i % 2 ? ' alt' : '') + (x.ts >= freshFrom ? ' fresh' : '') + '">' +
+                    '<span class="fsd-ntime' + (same ? ' same' : '') + '" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
+                    '<div class="fsd-ntitle">' + headlineHtml(x.title, UC) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
                     '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
                     '<div class="fsd-nact"><button type="button" class="fsd-loc" data-ts="' + x.ts + '">⌖ Chart</button>' + link +
                     '<span class="fsd-nfull">' + fmtFull(x.ts) + '</span></div></div>' +
