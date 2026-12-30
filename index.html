@@ -56009,6 +56009,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border: 0 !important;
         }
         #fsd-card .card-action-btns { gap: 4px !important; }
+        /* the full chart is already open beside the card: no Chart, no Investor link */
+        #fsd-card .card-action-btns > .investor-link-btn,
+        #fsd-card .card-action-btns > .chart-c-btn { display: none !important; }
         #fsd-card .card-action-btns > * {
             flex: 1 1 auto;
             flex-direction: row !important;
