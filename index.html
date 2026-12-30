@@ -10031,6 +10031,7 @@
                     <div class="meta-row">
                         <div class="meta-left" id="result-count">Showing 100 of 4623 companies</div>
                         <div class="last-upd" id="last-upd">Updated: 1 Apr 2026, 11:38 am</div>
+                        <button type="button" id="sx-offline" hidden></button>
                         <div id="cards">
                         </div>
                         <div id="load-more-container" class="load-more-container" style="display: block;">
@@ -10571,6 +10572,9 @@
                before this, a "refresh" re-parsed the same bytes from memory. */
             window._pqBufCacheClear = function () { Object.keys(_pqBufCache).forEach(k => { delete _pqBufCache[k]; }); };
             window._pqForceNet = false;
+            /* no internet: sw.js answers from the offline copy and says how old it is */
+            window._sxSavedTs = 0;
+            window._sxNoteSaved = r => { const t = +r.headers.get('x-sx-saved'); if (t) window._sxSavedTs = t; };
             const _pqUrl = f => window._pqForceNet ? f + '?_nc=' + Date.now() : f;
             /* Both converters below read the Arrow result COLUMN by column
                (vector.get(i)) rather than through result.toArray(), which
@@ -10584,6 +10588,7 @@
                 if (!_pqBufCache[filename]) {
                     const r = await fetch(_pqUrl(filename));
                     if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + filename);
+                    window._sxNoteSaved(r);
                     _pqBufCache[filename] = await r.arrayBuffer();
                 }
                 const { db, conn } = await window._getDuckDB();
@@ -14767,6 +14772,7 @@
             /* ── Try loading from IndexedDB first (unless forced refresh) ── */
             let resT, idxT, namesT, newsT, insT, ohlcvT, ssT, scrT;
             let loadedFromCache = false;
+            window._sxSavedTs = 0;
 
             const _cacheIds = { results: 'resT', indices: 'idxT', names: 'namesT', news: 'newsT', insights: 'insT', superstar: 'ssT', screener: 'scrT' };
             if (!forceNetwork && window._idbCache) {
@@ -14876,6 +14882,7 @@
                         }
                         const r = await fetch(fetchUrl);
                         if (!r.ok) throw new Error('HTTP ' + r.status);
+                        window._sxNoteSaved(r);
                         return await r.arrayBuffer();
                     };
 
@@ -15038,7 +15045,7 @@
                 // Trigger empty search to process initial full render safely
                 window.resetAllAppFilters();
 
-                let updTs = Date.now();
+                let updTs = window._sxSavedTs || Date.now();
                 if (loadedFromCache && window._loadedCacheTs) updTs = window._loadedCacheTs;
                 document.getElementById('last-upd').textContent = 'Updated: ' + new Date(updTs).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
                 document.getElementById('loading').style.display = 'none';
@@ -35195,7 +35202,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         throw new Error('Unknown record format');
                     }
                     const parsed = JSON.parse(json);
-                    parsed._ts = record.ts;
+                    parsed._ts = record.asOf || record.ts;
                     console.info('[IDB] Cache HIT — serving data from IndexedDB ⚡');
                     return parsed;
                 } catch (e) {
@@ -35213,6 +35220,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const record = buf
                         ? { ts: Date.now(), compressed: true, data: buf }
                         : { ts: Date.now(), compressed: false, json };
+                    if (window._sxSavedTs) record.asOf = window._sxSavedTs;
                     await idbSet(db, CACHE_KEY, record);
                     const kb = buf ? (buf.byteLength / 1024).toFixed(1) : (json.length / 1024).toFixed(1);
                     console.info(`[IDB] Cache SAVED — ${kb} KB ${buf ? '(gzip)' : '(plain)'}`);
@@ -59607,6 +59615,178 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (e.key === 'Escape') { e.preventDefault(); window.closeBreakoutScan(); }
             if (!e.altKey && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation();          // no chart / search shortcuts underneath
         }, true);
+    })();
+    </script>
+    <!-- ══ OFFLINE COPY (iPad) ══
+         Saves the app, its data files and the data reader on the iPad; sw.js serves
+         them when there is no internet. Files are compared by content (git's own
+         checksum): GitHub Pages gives every file a new ETag on every upload. -->
+    <style>
+        #sx-offline, #sx-offline-fs { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--text3); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 5px 8px; white-space: nowrap; cursor: pointer; }
+        #sx-offline-fs { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; }
+        #sx-offline[hidden], #sx-offline-fs[hidden] { display: none; }
+        #sx-offline[data-k="ok"], #sx-offline-fs[data-k="ok"] { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+        #sx-offline[data-k="off"], #sx-offline[data-k="err"], #sx-offline-fs[data-k="off"], #sx-offline-fs[data-k="err"] { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); }
+        #sx-offline[data-k="new"], #sx-offline-fs[data-k="new"] { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
+    </style>
+    <script>
+    (function () {
+        'use strict';
+        const ua = navigator.userAgent;
+        const isIPad = /iPad/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/i.test(ua + ' ' + navigator.platform) && !/iPhone|iPod/i.test(ua));
+        if (!isIPad || !/\.github\.io$/i.test(location.hostname) || window.top !== window || !('serviceWorker' in navigator) || !window.caches) return;
+
+        const CACHE = 'sx-offline-v1', STATE = '_offline_state.json';
+        const TREE = 'https://api.github.com/repos/Sunrisers06/Terminal/git/trees/main';
+        const DUCK = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.28.0/';
+        const FONT = 'https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap';
+        // CORE is also kept, ready-read, in IndexedDB: cleared when one of them changes
+        const CORE = ['OHLC.parquet', 'Results.parquet', 'indices.parquet', 'namesMap.parquet', 'news.parquet', 'insights.parquet', 'SuperStar.parquet', 'screener.parquet'];
+        const FILES = ['index.html', 'sundarx-aladdin.png'].concat(CORE, ['nse_index_history_weekly.parquet', 'weekly_deliv_per.parquet', 'NSE_news.parquet',
+            'InsiderTrades.parquet', 'BulkTrades.parquet', 'BlockTrades.parquet', 'SastTrades.parquet', 'MF_Stock_Monthly.parquet', 'MF_BuySell.parquet', 'MF_meta.json',
+            'SURVEILLANCE.parquet', 'Upcoming_Result.parquet', 'Yahoo_OHLC.parquet', 'Yahoo_OHLC_meta.json']);
+        const abs = f => new URL(f, location.href.split(/[?#]/)[0]).href;
+        const pill = document.getElementById('sx-offline');
+        // the same sign in the full chart's side panel, which covers the home page
+        const chartPill = pill.cloneNode(false), desk = document.getElementById('fs-desk-theme-wrap') || document.getElementById('fs-desk-btn');
+        chartPill.id = 'sx-offline-fs';
+        if (desk) desk.after(chartPill);
+        const pills = [pill, chartPill];
+        const day = t => { const d = new Date(t); return d.getDate() + ' ' + d.toLocaleString('en-US', { month: 'short' }).toUpperCase() + String(d.getFullYear()).slice(2); };
+        let busy = false, lastTry = 0, kind = '';
+        function show(k, text, title) {
+            if (kind === 'new' && k !== 'new') return;            // stays until the page is reloaded
+            kind = k;
+            pills.forEach(b => { b.hidden = false; b.dataset.k = k; b.textContent = text; b.title = title || ''; });
+        }
+        pills.forEach(b => b.addEventListener('click', () => { if (kind === 'new') location.reload(); else sync(); }));
+
+        const get = async (url, ms) => {
+            const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 180000);
+            try {
+                const r = await fetch(url, { cache: 'no-store', signal: c.signal });
+                if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url.split('/').pop());
+                return { type: r.headers.get('content-type') || '', buf: await r.arrayBuffer() };
+            } finally { clearTimeout(t); }
+        };
+        const put = (cache, key, buf, type, at) => cache.put(key, new Response(buf, { headers: { 'content-type': type, 'x-sx-at': String(at || Date.now()) } }));
+        async function gitSha(buf) {
+            const head = new TextEncoder().encode('blob ' + buf.byteLength + '\0'), all = new Uint8Array(head.length + buf.byteLength);
+            all.set(head); all.set(new Uint8Array(buf), head.length);
+            return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', all)), b => b.toString(16).padStart(2, '0')).join('');
+        }
+        // the data reader; duckdb.mjs goes last, so a half-saved reader is never used
+        async function saveReader(cache) {
+            if (await cache.match(abs('duckdb/duckdb.mjs'))) return;
+            // its library parts are kept as files of this site: Safari does not join parts of another site offline
+            const done = {}, local = path => 'part-' + path.replace(/^\/npm\/|\/\+esm$/g, '').replace(/[^\w.-]+/g, '_') + '.mjs';
+            const code = async url => {
+                let js = new TextDecoder().decode((await get(url)).buf);
+                const parts = [];
+                js = js.replace(/((?:from|import)\s*)"(\/npm\/[^"]+)"/g, (m, a, path) => { parts.push(path); return a + '"./' + local(path) + '"'; });
+                for (const path of parts) {
+                    if (done[path]) continue;
+                    done[path] = 1;
+                    await put(cache, abs('duckdb/' + local(path)), await code('https://cdn.jsdelivr.net' + path), 'application/javascript');
+                }
+                return js;
+            };
+            const main = await code(DUCK + '+esm');
+            for (const [from, to] of [['dist/duckdb-browser-eh.worker.js', 'duckdb/duckdb-browser-eh.worker.js'], ['dist/duckdb-eh.wasm', 'duckdb/duckdb-eh.wasm']]) {
+                const g = await get(DUCK + from);
+                await put(cache, abs(to), g.buf, g.type);
+            }
+            await put(cache, abs('duckdb/duckdb.mjs'), main, 'application/javascript');
+        }
+        // the font, as files of this site for the same reason
+        const FONT_CSS = 'offline/font.css';
+        async function saveFont(cache) {
+            if (await cache.match(abs(FONT_CSS))) return;
+            let css = new TextDecoder().decode((await get(FONT, 20000)).buf);
+            const urls = [...new Set(Array.from(css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g), m => m[1]))];
+            for (let i = 0; i < urls.length; i++) {
+                const f = await get(urls[i], 20000), name = 'font-' + i + '.woff2';
+                await put(cache, abs('offline/' + name), f.buf, 'font/woff2');
+                css = css.split(urls[i]).join(name);
+            }
+            await put(cache, abs(FONT_CSS), css, 'text/css');
+        }
+        if (navigator.serviceWorker.controller) caches.open(CACHE).then(c => c.match(abs(FONT_CSS))).then(hit => {
+            if (hit) document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: FONT_CSS }));
+        }).catch(() => { });
+        async function clearReady() {
+            const db = await window._idbCache.openDB(), st = db.objectStoreNames[0];
+            await new Promise((ok, no) => {
+                const tx = db.transaction(st, 'readwrite');
+                ['all_csvs_v1', 'ohlc_index_v1', 'ohlc_parquet_v1'].forEach(k => tx.objectStore(st).delete(k));
+                tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+            });
+        }
+
+        async function sync() {
+            if (busy) return;
+            busy = true; lastTry = Date.now();
+            let st = { files: {}, checked: 0 };
+            try {
+                const cache = await caches.open(CACHE);
+                try { st = await (await cache.match(abs(STATE))).json(); } catch (_) { }
+                let tree = null;
+                try {
+                    const t = JSON.parse(new TextDecoder().decode((await get(TREE, 15000)).buf));
+                    tree = {}; t.tree.forEach(x => { tree[x.path] = x.sha; });
+                } catch (_) {
+                    try { await get(abs('MF_meta.json') + '?_sync=' + Date.now(), 10000); }
+                    catch (_) {
+                        if (st.checked) show('off', 'Offline · data of ' + day(st.checked), 'No internet. This is the data saved on the iPad.');
+                        else show('err', 'Offline copy not saved yet', 'Open the page once with internet.');
+                        return;
+                    }
+                }
+                if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+                const first = !st.checked;
+                if (first) show('busy', 'Saving for offline…');
+                await saveReader(cache);
+                await saveFont(cache).catch(() => { });
+                let fresh = false;
+                for (let i = 0; i < FILES.length; i++) {
+                    const f = FILES[i], want = tree && tree[f], rec = st.files[f];
+                    if (tree && !want) continue;                                     // no longer in the repo
+                    const hit = await cache.match(abs(f)), at = hit ? +hit.headers.get('x-sx-at') : 0;
+                    if (hit && !want) continue;
+                    if (hit && rec && rec.at === at && (rec.sha === want || (rec.want === want && rec.tries >= 3))) continue;
+                    // newer copy already kept by sw.js while the page was loading?
+                    if (hit && !(rec && rec.at === at) && await gitSha(await hit.arrayBuffer()) === want) { st.files[f] = { sha: want, at }; continue; }
+                    if (first) show('busy', 'Saving for offline ' + (i + 1) + '/' + FILES.length);
+                    const g = await get(abs(f) + '?_sync=' + Date.now()), sha = await gitSha(g.buf), now = Date.now();
+                    if (!first && (!rec || rec.sha !== sha)) {
+                        if (CORE.includes(f)) await clearReady();
+                        fresh = true;
+                    }
+                    await put(cache, abs(f), g.buf, g.type, now);
+                    // GitHub Pages runs a minute or two behind the repo: looked at again next time
+                    st.files[f] = { sha, at: now, want, tries: rec && rec.want === want ? (rec.tries || 0) + 1 : 1 };
+                    await put(cache, abs(STATE), JSON.stringify(st), 'application/json');
+                }
+                if (tree || !st.checked) st.checked = Date.now();
+                await put(cache, abs(STATE), JSON.stringify(st), 'application/json');
+                if (fresh) show('new', 'New data · tap to load', 'Newer data is saved on the iPad. Tap to show it.');
+                else show('ok', 'Offline ready · ' + day(st.checked), 'The Terminal opens without internet, with the data of this date. Tap to check for newer data.');
+            } catch (e) {
+                console.warn('[offline]', e);
+                const full = e && e.name === 'QuotaExceededError';
+                if (st.checked) show('ok', 'Offline ready · ' + day(st.checked), 'The last check for newer data did not finish. Tap to try again.');
+                else show('err', full ? 'Offline: iPad storage is full' : 'Offline copy not saved · tap to retry', String(e && e.message || e));
+            } finally { busy = false; }
+        }
+
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(() => {
+            // after the cards are on screen, so saving never slows the start
+            const t0 = Date.now(), t = setInterval(() => {
+                if ((window.allData && window.allData.length) || Date.now() - t0 > 90000) { clearInterval(t); setTimeout(sync, 8000); }
+            }, 1000);
+            window.addEventListener('online', () => setTimeout(sync, 3000));
+            document.addEventListener('visibilitychange', () => { if (!document.hidden && lastTry && Date.now() - lastTry > 3600000) sync(); });
+        }).catch(e => console.warn('[offline] sw.js:', e));
     })();
     </script>
 </body>
