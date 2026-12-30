@@ -56418,9 +56418,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
 
         /* ── news, made for reading ──
-           The whole headline shows, without the company's own name, which would
-           stand on every row; amounts and percentages step forward. Row colour, edge
-           and tag carry the tag's mood; a date stands once per day. */
+           The whole headline shows, word for word; amounts and percentages step
+           forward. Row colour, edge and tag carry the tag's mood; a date stands
+           once per day. */
         #fsd-news .fsd-nrow {
             grid-template-columns: calc(41px * var(--fsd-k)) minmax(0, 1fr);
             gap: 0 8px;
@@ -56453,7 +56453,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             color: #d6d6dc;
         }
         #fsd-news .fsd-nrow.open .fsd-ntitle { display: block; }
-        #fsd-news .fsd-nco { color: #85858f; }
         #fsd-news .fsd-nfig { color: #fff; font-weight: 600; white-space: nowrap; }
         #fsd-news .fsd-nkind { margin-left: 5px; font-size: calc(8.5px * var(--fsd-k)); font-weight: 600; color: #9ca3af; white-space: nowrap; }
         #fsd-news .fsd-nrow.up .fsd-nkind { color: #34d399; }
@@ -56465,7 +56464,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         @media (max-width: 1100px) { #fs-desk-col:not(.fsd-reading) #fsd-news .fsd-tab i { display: none; } }
         /* Read: News over the whole chart column, in book-like type */
         #fs-desk-col.fsd-reading #fsd-news { position: absolute; inset: 3px; z-index: 60; }
-        #fs-desk-col.fsd-reading #fsd-news-tk { display: inline; margin-left: 4px; }
         #fs-desk-col.fsd-reading #fsd-news .fsd-head { flex-basis: 34px; padding: 0 12px; }
         #fs-desk-col.fsd-reading #fsd-news .fsd-tab { padding: 4px 9px; font-size: 11px; }
         #fs-desk-col.fsd-reading #fsd-news-body { padding: 0 max(12px, calc(50% - 350px)) 24px; }
@@ -56935,48 +56933,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             e.stopImmediatePropagation();           // this Esc closes the reading view, not the full chart
             setReading(false);
         }, true);
-        const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        /* The company's own name at the start of a headline, in the forms the feeds
-           use: "Reliance Industries", "Reliance Ind's", "Reliance", "RIL", the ticker. */
-        const _coRe = { key: '', re: null };
-        function companyRe(UC) {
-            const name = String((window.tickerToName && window.tickerToName[UC]) || '').trim();
-            const key = UC + '|' + name;
-            if (_coRe.key === key) return _coRe.re;
-            const all = name.split(/\s+/).filter(Boolean), w = all.filter(x => !/^(limited|ltd\.?)$/i.test(x));
-            let long = '';
-            for (let i = w.length - 1; i > 0; i--) {
-                const x = w[i], forms = [reEsc(x)];
-                for (let n = Math.min(x.length - 1, 8); n >= 3; n--) forms.push(reEsc(x.slice(0, n)) + '\\b');
-                long = '(?:\\s+(?:' + forms.join('|') + ')' + long + ')?';
-            }
-            const alts = [];
-            if (w.length && !/^the$/i.test(w[0])) alts.push(reEsc(w[0]) + long);
-            const ini = all.map(x => x.charAt(0)).join('');
-            if (/^[A-Z]{3,}$/.test(ini)) alts.push(ini);
-            alts.push(reEsc(UC));
-            _coRe.key = key;
-            return (_coRe.re = new RegExp('^(?:' + alts.join('|') + ")(?![A-Za-z0-9])(?:['’]s?)?", 'i'));
-        }
         const FIG = /(?:(?:\bRs\.?|₹|US\$|\$|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|cr|million|billion|trillion|mn|bn)\b)*|\d[\d,]*(?:\.\d+)?\s?(?:%|(?:bps|lakh|crore|cr|million|billion|GW|MW)\b)(?:\s(?:crore|cr)\b)?)/gi;
-        function headlineHtml(t, UC, src) {
+        // the headline word for word, its amounts and percentages in bold
+        function headlineHtml(t) {
             t = String(t || '');
-            let m = companyRe(UC).exec(t);
-            /* News and Insights: the name goes and the news itself starts the line. It
-               stays (dim) where the line needs it: "TCS, ManageEngine partner …",
-               "TCS and …", or a longer proper name such as "Reliance Retail …". */
-            if (m && src !== 'nse') {
-                const rest = t.slice(m[0].length);
-                if (/['’]s?$/.test(m[0]) ? /^\s+\S/.test(rest) : /^(?:\s*[:\-–]\s*\S|\s+(?!(?:and|or|vs)\b)(?:[a-z\d]|Q[1-4]\b))/.test(rest)) {
-                    t = rest.replace(/^[\s:\-–]+/, '');
-                    t = t.charAt(0).toUpperCase() + t.slice(1);
-                    m = null;
-                }
-            }
-            const co = m ? m[0] : '';
-            let out = co ? '<span class="fsd-nco">' + esc(co) + '</span>' : '', at = co.length;
-            t.slice(at).replace(FIG, function (f, pos) {
-                const p = co.length + pos;
+            let out = '', at = 0;
+            t.replace(FIG, function (f, p) {
                 out += esc(t.slice(at, p)) + '<span class="fsd-nfig">' + esc(f) + '</span>';
                 at = p + f.length;
                 return f;
@@ -57299,7 +57261,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 day = dk; mon = mk;
                 return head + '<div class="fsd-nrow' + tagMood(tag) + (i % 2 ? ' alt' : '') + (x.ts >= freshFrom ? ' fresh' : '') + '">' +
                     '<span class="fsd-ntime' + (same ? ' same' : '') + '" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
-                    '<div class="fsd-ntitle">' + headlineHtml(x.title, UC, x.src) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
+                    '<div class="fsd-ntitle">' + headlineHtml(x.title) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
                     '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
                     '<div class="fsd-nact"><button type="button" class="fsd-loc" data-ts="' + x.ts + '">⌖ Chart</button>' + link +
                     '<span class="fsd-nfull">' + fmtFull(x.ts) + '</span></div></div>' +
