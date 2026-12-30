@@ -56420,7 +56420,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* ── room for the data ── */
         /* the ticker and the total already stand on the card and the All tab */
         #fsd-news-tk, #fsd-news-n { display: none; }
-        #fsd-mf .fsd-mf-sum { gap: 3px 7px; }
         /* ▲ ▼ (touch screens): over the chart's left edge, not over the news dates.
            Dragging them still wins: that sets the place inline. */
         #fs-chart-modal.fsd-on #fs-nav-overlay-container { bottom: calc(var(--fsd-bottom-h, 250px) + 30%); }
@@ -56436,18 +56435,23 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-mf-sig.acc { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
         .fsd-mf-sig.dis { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
         .fsd-mf-sig.new { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.12); color: #fde047; }
-        .fsd-mf-hist { display: flex; gap: 3px; padding: 4px 8px 3px; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .fsd-mf-hc { display: flex; flex-direction: column; align-items: center; width: calc(24px * var(--fsd-k, 1)); cursor: default; }
-        .fsd-mf-hc i { display: flex; width: 9px; height: 14px; }
-        .fsd-mf-hc i.u { align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
-        .fsd-mf-hc i.d { align-items: flex-start; }
-        .fsd-mf-hc i b { display: block; width: 9px; opacity: 0.45; }
-        .fsd-mf-hc i.u b { background: #10b981; border-radius: 2px 2px 0 0; }
-        .fsd-mf-hc i.d b { background: #ef4444; border-radius: 0 0 2px 2px; }
+        /* top strip: two short lines of figures, the monthly net ₹ chart beside them */
+        .fsd-mf-top { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-top .fsd-mf-sum { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; gap: 0 7px; line-height: calc(14px * var(--fsd-k, 1)); white-space: nowrap; }
+        .fsd-mf-top .fsd-mf-sum > .brk { flex: 0 0 100%; height: 0; }
+        .fsd-mf-top .fsd-mf-sig { padding: 0 5px; line-height: calc(11px * var(--fsd-k, 1)); }
+        .fsd-mf-hist { flex: 0 0 auto; display: flex; gap: 2px; }
+        .fsd-mf-hc { position: relative; width: calc(18px * var(--fsd-k, 1)); cursor: default; }
+        .fsd-mf-hc.many { width: calc(9px * var(--fsd-k, 1)); }
+        .fsd-mf-hc i { position: relative; display: block; height: calc(20px * var(--fsd-k, 1)); }
+        .fsd-mf-hc i::before { content: ''; position: absolute; left: -1px; right: -1px; top: var(--z); height: 1px; background: rgba(255, 255, 255, 0.2); }
+        .fsd-mf-hc i b { position: absolute; left: 15%; right: 15%; opacity: 0.55; }
+        .fsd-mf-hc i b.u { background: #10b981; border-radius: 2px 2px 0 0; }
+        .fsd-mf-hc i b.d { background: #ef4444; border-radius: 0 0 2px 2px; }
         .fsd-mf-hc.cur i b { opacity: 1; }
-        .fsd-mf-hc em { font-style: normal; font-size: calc(8px * var(--fsd-k, 1)); color: #6b7280; margin-top: 1px; }
+        .fsd-mf-hc em { display: block; text-align: center; font-style: normal; font-size: calc(7px * var(--fsd-k, 1)); line-height: calc(8px * var(--fsd-k, 1)); color: #7b7f8a; }
         .fsd-mf-hc.cur em { color: #e5e7eb; font-weight: 700; }
-        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 4px 8px 2px; font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
+        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 2px 8px 1px; font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
         .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: calc(2px * var(--fsd-k, 1)) 8px; font-size: calc(10.5px * var(--fsd-k, 1)); line-height: calc(15px * var(--fsd-k, 1)); color: #e5e7eb; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
         .fsd-mf-row.alt { background: rgba(255, 255, 255, 0.04); }
         .fsd-mf-row:hover { background: rgba(45, 212, 191, 0.08); }
@@ -57506,29 +57510,32 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         function mfHtml(d) {
             const f = d.fmt, c = d.cur, who = S.mfAct ? 'active funds' : 'all funds';
-            const had = d.hist.filter(h => !isNaN(h.net));
+            const months = d.hist.slice(-12), had = months.filter(h => !isNaN(h.net));
             if (!c && !had.length) return '<div class="fsd-ss-none">No mutual fund holds ' + esc(d.ticker) + ' (portfolios up to ' + esc(f.monLong(d.last)) + ').</div>';
-            const maxA = Math.max(1, ...had.map(h => Math.abs(h.net)));
-            const hist = '<div class="fsd-mf-hist">' + d.hist.map(function (h) {
-                const has = !isNaN(h.net), ht = has ? Math.max(2, Math.abs(h.net) / maxA * 14) : 0;
+            // Bars share one scale. The zero line sits where the data needs it, so
+            // months that only sold (or only bought) use the full height.
+            const up = Math.max(0, ...had.map(h => h.net)), dn = Math.max(0, ...had.map(h => -h.net)), span = (up + dn) || 1;
+            const zero = up / span * 100, many = months.length > 6;
+            const hist = '<div class="fsd-mf-hist" style="--z:' + zero.toFixed(1) + '%">' + months.map(function (h) {
+                const has = !isNaN(h.net), ht = has && h.net ? Math.max(6, Math.abs(h.net) / span * 100) : 0;
                 const tip = has ? f.monLong(h.m) + ': ' + f.cr(h.net) + ' Cr (' + who + ')\n' + h.buyers + ' buying · ' + h.sellers + ' selling · held by ' + h.held + '\n' + h.sig
                     : f.monLong(h.m) + ': not held';
-                return '<span class="fsd-mf-hc' + (h.m === d.last ? ' cur' : '') + '" data-fsd-tip="' + esc(tip) + '">' +
-                    '<i class="u">' + (has && h.net > 0 ? '<b style="height:' + ht + 'px"></b>' : '') + '</i>' +
-                    '<i class="d">' + (has && h.net < 0 ? '<b style="height:' + ht + 'px"></b>' : '') + '</i>' +
-                    '<em>' + esc(f.mon(h.m).split(' ')[0]) + '</em></span>';
+                return '<span class="fsd-mf-hc' + (h.m === d.last ? ' cur' : '') + (many ? ' many' : '') + '" data-fsd-tip="' + esc(tip) + '">' +
+                    '<i>' + (ht ? '<b class="' + (h.net > 0 ? 'u' : 'd') + '" style="' + (h.net > 0 ? 'bottom:' + (100 - zero).toFixed(1) : 'top:' + zero.toFixed(1)) + '%;height:' + ht.toFixed(1) + '%"></b>' : '') + '</i>' +
+                    '<em>' + esc(many ? f.mon(h.m).charAt(0) : f.mon(h.m).split(' ')[0]) + '</em></span>';
             }).join('') + '</div>';
-            if (!c) return '<div class="fsd-mf-sum">Not held in ' + esc(f.monLong(d.last)) + '</div>' + hist;
+            const top = t => '<div class="fsd-mf-top"><div class="fsd-mf-sum">' + t + '</div>' + hist + '</div>';
+            if (!c) return top('Not held in ' + esc(f.monLong(d.last)));
             const sigCls = { 'Accumulation': 'acc', 'Distribution': 'dis', 'Complete exit': 'dis', 'Fresh entry': 'new' }[c.sig] || '';
             const dh = c.held - c.prevHeld;
             const run = c.streak >= 2 ? '\nNet bought ' + c.streak + ' months running' : c.streak <= -2 ? '\nNet sold ' + (-c.streak) + ' months running' : '';
-            const sum = '<div class="fsd-mf-sum">' +
+            const sum = top(
                 '<span class="fsd-mf-sig ' + sigCls + '" data-fsd-tip="' + esc(f.monLong(c.m) + ' portfolios · ' + who + run) + '">' + esc(c.sig) + '</span>' +
                 '<span data-fsd-tip="' + esc('Net ₹ Cr bought (+) / sold (−) by ' + who + ' in ' + f.monLong(c.m) + '\nAll funds: ' + f.cr(c.allNet) + ' Cr') + '"><b class="' + (c.net >= 0 ? 'up' : 'dn') + '">' + f.cr(c.net) + '</b> Cr</span>' +
+                '<i class="brk"></i>' +
                 '<span data-fsd-tip="' + esc('Funds buying (incl. ' + c.nw + ' new) / selling (incl. ' + c.ex + ' full exits)') + '"><b class="up">' + c.buyers + '▲</b> <b class="dn">' + c.sellers + '▼</b></span>' +
                 '<span data-fsd-tip="' + esc('Funds holding now · last month ' + c.prevHeld + '\n₹' + f.int(c.hold) + ' Cr held by funds') + '">held <b>' + c.held + '</b>' + (dh ? '<span class="fsd-mf-d">' + (dh > 0 ? '+' : '−') + Math.abs(dh) + '</span>' : '') + '</span>' +
-                '<span data-fsd-tip="Change in the total shares funds hold">shr <b>' + esc(c.sh) + '</b></span>' +
-                '</div>';
+                '<span data-fsd-tip="Change in the total shares funds hold">shares <b>' + esc(c.sh) + '</b></span>');
             const moved = d.funds.filter(r => r.Action !== 'Hold');
             const hold = d.funds.length - moved.length;
             const buys = moved.filter(r => r.Action === 'New' || r.Action === 'Buy');
@@ -57578,7 +57585,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 lists = hgrp('Net bought', hs.filter(x => x.net >= 0).sort((a, b) => b.net - a.net)) +
                     hgrp('Net sold', hs.filter(x => x.net < 0).sort((a, b) => a.net - b.net));
             } else lists = grp('Bought', buys) + grp('Sold', sells);
-            return sum + hist + lists +
+            return sum + lists +
                 '<div class="fsd-mf-foot">' + hold + ' fund' + (hold === 1 ? '' : 's') + ' unchanged · ' + esc(f.monLong(c.m)) + ' vs ' +
                 esc(f.monLong(d.hist.length > 1 ? d.hist[d.hist.length - 2].m : c.m)) + (S.mfAct ? ' · index funds, ETFs &amp; hedged funds hidden' : '') + '</div>';
         }
