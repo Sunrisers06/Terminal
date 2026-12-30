@@ -1,62 +1,62 @@
 {
  "blockTrades": {
-  "date": "2026-12-30",
-  "github_added": 2,
-  "sheets_added": 2,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 6,
+  "sheets_added": 6,
+  "time": "01:08"
  },
  "bulkTrades": {
-  "date": "2026-12-30",
-  "github_added": 216,
-  "sheets_added": 216,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 193,
+  "sheets_added": 193,
+  "time": "01:08"
  },
  "insiderTrades": {
-  "date": "2026-12-30",
-  "github_added": 38,
-  "sheets_added": 38,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 54,
+  "sheets_added": 54,
+  "time": "01:08"
  },
  "latestResults": {
-  "date": "2026-12-30",
-  "github_added": 1,
-  "sheets_added": 1,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 3,
+  "sheets_added": 3,
+  "time": "01:08"
  },
  "mw4meNews": {
-  "date": "2026-12-30",
-  "github_added": 33,
-  "sheets_added": 33,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 35,
+  "sheets_added": 35,
+  "time": "01:08"
  },
  "news": {
-  "date": "2026-12-30",
-  "github_added": 74,
-  "sheets_added": 74,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 99,
+  "sheets_added": 99,
+  "time": "01:08"
  },
  "sastTrades": {
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "github_added": 0,
   "sheets_added": 0,
-  "time": "01:09"
+  "time": "01:08"
  },
  "surveillance": {
-  "date": "2026-12-30",
-  "github_added": 876,
-  "sheets_added": 876,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 874,
+  "sheets_added": 874,
+  "time": "01:08"
  },
  "trendlyneSheet": {
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "github_added": 0,
   "sheets_added": 24,
-  "time": "01:09"
+  "time": "01:08"
  },
  "upcomingResults": {
-  "date": "2026-12-30",
-  "github_added": 84,
-  "sheets_added": 84,
-  "time": "01:09"
+  "date": "2026-12-31",
+  "github_added": 93,
+  "sheets_added": 93,
+  "time": "01:08"
  }
 }
