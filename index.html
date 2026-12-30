@@ -55936,13 +55936,24 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* name, tags, sector */
         #fsd-card .name-slide-top-row { align-items: center !important; gap: 7px !important; }
         #fsd-card .co-stack { gap: 3px !important; }
-        #fsd-card .co-name { font-size: 13px; line-height: 17px; letter-spacing: -0.01em; }
+        /* small enough to read in full; a very long name takes a second line */
+        #fsd-card .co-name {
+            font-size: 11.5px;
+            line-height: 14px;
+            font-weight: 600;
+            letter-spacing: 0;
+            white-space: normal;
+            text-wrap: balance;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
         #fsd-card .co-tags-row { margin-top: 0; gap: 3px; }
         #fsd-card .ticker-tag,
         #fsd-card .sector-tag,
         #fsd-card .industry-tag {
-            font-size: 8.5px;
-            line-height: 13px;
+            font-size: 9px;
+            line-height: 14px;
             padding: 0 5px;
             letter-spacing: 0;
         }
@@ -55995,12 +56006,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* signals */
         #fsd-card .sig-row { margin-top: 0; gap: 3px; }
         #fsd-card .sig {
-            height: 16px;
+            height: 17px;
             padding: 0 5px;
-            font-size: 9px;
+            font-size: 9.5px;
             border-radius: 3px;
         }
-        #fsd-card .sig .sg-sub { line-height: 15px; }
+        #fsd-card .sig .sg-sub { line-height: 16px; }
 
         /* buttons: one row, filled edge to edge */
         #fsd-card .name-slide > div:has(> .card-action-btns) {
@@ -56013,7 +56024,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .card-action-btns > .investor-link-btn,
         #fsd-card .card-action-btns > .chart-c-btn { display: none !important; }
         #fsd-card .card-action-btns > * {
-            flex: 1 1 auto;
+            flex: 1 1 0;
             flex-direction: row !important;
             align-items: center !important;
             justify-content: center !important;
@@ -56024,12 +56035,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             box-sizing: border-box;
             border-radius: 4px !important;
             transform: none;
-            font-size: 9px !important;
+            font-size: 11px !important;
+            font-weight: 700;
             letter-spacing: 0;
             white-space: nowrap;
         }
-        #fsd-card .card-action-btns .fav-toggle-btn .fav-icon { font-size: 10px; }
-        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 8.5px; }
+        #fsd-card .card-action-btns .fav-toggle-btn:not(.is-fav):not(.is-hold) { color: #c4c4cc; }
+        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 10px; }
         /* a finger needs a taller target than a mouse */
         @media (pointer: coarse) {
             #fsd-card .card-action-btns > * { height: 27px !important; }
@@ -56059,7 +56071,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             padding: 0 2px;
             border-radius: 3px;
             font-size: 8.5px;
-            line-height: 12px;
+            line-height: 13px;
             font-weight: 700;
             letter-spacing: -0.03em;
             font-variant-numeric: tabular-nums;
@@ -57257,6 +57269,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             body.innerHTML = html;
             const card = body.querySelector('.stock-card');
             if (card) { card.removeAttribute('onclick'); card.classList.remove('news-selected'); }
+            // short labels, as in the chart grid's boxes: S sector · I industry · F favourite · H holding
+            if (card) card.querySelectorAll('.card-action-btns .pr-lbl').forEach(e => { e.textContent = e.textContent.trim().charAt(0); });
+            if (card) card.querySelectorAll('.card-action-btns .fav-toggle-btn').forEach(e => { e.textContent = /(^| )hold-toggle-/.test(e.className) ? 'H' : 'F'; });
             redrawCardChart();
         }
         let cardRaf = 0;
