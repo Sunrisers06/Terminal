@@ -55908,8 +55908,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
            (≤ 1400px wide), which also reach this card on an iPad and used to
            push EPS, CFO/P, Plg%, RS … out of sight.
            Colours are the home card's own; only sizes and places change here.
-           The panel is the card: no box inside a box. Top to bottom: name and
-           Tech Score · score grid · signals · one row of buttons · results. */
+           Sizes are real pixels, never `zoom`: with text-size-adjust: 100% (set
+           on the page) iPad Safari shrinks a zoomed box but not the text in it.
+           Top to bottom: name and Tech Score · scores · signals · buttons · results. */
         #fsd-card .fsd-body { padding: 0; }
         #fsd-card .stock-card {
             cursor: default;
@@ -55923,23 +55924,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             min-height: 100%;
         }
         #fsd-card .stock-card::before { width: 3px; border-radius: 0; }
-        /* zoomed out a little so more fits; the card chart (Chart view) keeps real
-           pixels, so its crosshair stays under the pointer */
-        #fsd-card .stock-card > :not(.card-chart-wrap) { zoom: 0.78; }
         #fsd-card .name-slide {
-            padding: 6px 7px 5px 11px !important;
-            gap: 5px !important;
+            padding: 5px 5px 4px 9px !important;
+            gap: 4px !important;
             overflow: visible;
             border-bottom: 0;
         }
 
         /* name, tags, sector */
-        #fsd-card .name-slide-top-row { align-items: center !important; gap: 7px !important; }
-        #fsd-card .co-stack { gap: 3px !important; }
+        #fsd-card .name-slide-top-row { align-items: center !important; gap: 5px !important; }
+        #fsd-card .co-stack { gap: 2px !important; }
         /* small enough to read in full; a very long name takes a second line */
         #fsd-card .co-name {
-            font-size: 12.5px;
-            line-height: 15px;
+            font-size: 10.5px;
+            line-height: 13px;
             font-weight: 600;
             letter-spacing: 0;
             white-space: normal;
@@ -55948,70 +55946,93 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             -webkit-box-orient: vertical;
             -webkit-line-clamp: 2;
         }
-        #fsd-card .co-tags-row { margin-top: 0; gap: 3px; }
+        #fsd-card .co-sub, #fsd-card .co-sub-left, #fsd-card .co-tags-row { gap: 3px !important; margin-top: 0; }
         #fsd-card .ticker-tag,
         #fsd-card .sector-tag,
-        #fsd-card .industry-tag {
-            font-size: 9px;
-            line-height: 14px;
-            padding: 0 5px;
+        #fsd-card .industry-tag,
+        #fsd-card .base-tag {
+            font-size: 7px;
+            line-height: 10px;
+            padding: 0 4px;
             letter-spacing: 0;
         }
         #fsd-card .ticker-tag { font-weight: 700; }
-        #fsd-card .superstar-badge { zoom: 0.84; }
-        #fsd-card .tech-score-box { zoom: 0.76; }
+        #fsd-card .superstar-badge { width: 13px; height: 13px; border-width: 1px; box-sizing: border-box; font-size: 7px; line-height: 1; }
+        #fsd-card .card-deal-badge,
+        #fsd-card .ur-chip,
+        #fsd-card .pead-badge,
+        #fsd-card .vcp-badge,
+        #fsd-card .pivot-proximity-badge {
+            min-width: 0;
+            height: 12px;
+            box-sizing: border-box;
+            padding: 0 3px;
+            font-size: 7px;
+            letter-spacing: 0;
+        }
+        #fsd-card .top-rank-badge { padding: 1px 5px; font-size: 7px; }
+        #fsd-card .surv-flags-col { margin-right: 2px; }
+        #fsd-card .surv-flag { width: 24px; height: 24px; font-size: 18px; }
+        /* Tech Score block: its sizes are inline, scaled in renderCard */
+        #fsd-card .tech-score-box { gap: 3px !important; }
+        #fsd-card .ts-grid { grid-gap: 2px !important; }
+        #fsd-card .tech-score-box .iscore { min-width: 0; border-radius: 3px; }
 
         /* scores: equal cells on one grid, in the home card's solid colours */
         #fsd-card .inline-scores {
             display: grid !important;
-            grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(29px, 1fr));
             grid-auto-flow: row dense;
-            gap: 4px !important;
+            gap: 3px !important;
             order: 0 !important;
             overflow: visible !important;
         }
         #fsd-card .inline-scores .iscore {
             min-width: 0;
-            height: 28px;
-            padding: 3px 0;
+            height: 21px;
+            padding: 2px 0;
             box-sizing: border-box;
-            border-radius: 4px;
+            border-radius: 3px;
             transform: none;
         }
         #fsd-card .inline-scores .iscore-label {
             margin: 0;
-            font-size: 8px;
-            line-height: 9px;
+            font-size: 5.8px;
+            line-height: 7px;
             letter-spacing: 0;
         }
         #fsd-card .inline-scores .iscore-val {
-            font-size: 13px;
-            line-height: 13px;
+            flex: 0 0 auto;
+            font-size: 10px;
+            line-height: 10px;
             letter-spacing: -0.02em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: 11.5px; }   /* Mcap: 16.5L */
+        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: 9px; }   /* Mcap: 16.5L */
         /* EBIT · SALE · NP · EPS: outlined as one group (display: contents elsewhere) */
         #fsd-card .iscore-fin {
             display: grid;
             grid-column: span 4;
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 4px;
-            border-radius: 4px;
-            outline: 1.5px solid #22d3ee;
+            gap: 3px;
+            border-radius: 3px;
+            outline: 1px solid #22d3ee;
             outline-offset: 1px;
-            box-shadow: 0 0 9px rgba(34, 211, 238, 0.4);
+            box-shadow: 0 0 7px rgba(34, 211, 238, 0.4);
         }
 
-        /* signals */
-        #fsd-card .sig-row { margin-top: 0; gap: 3px; }
+        /* signals: TT, CS, PL, GURU … */
+        #fsd-card .sig-row { margin-top: 0; gap: 2px; }
         #fsd-card .sig {
-            height: 17px;
-            padding: 0 5px;
-            font-size: 9.5px;
-            border-radius: 3px;
+            gap: 2px;
+            height: 12px;
+            box-sizing: border-box;
+            padding: 0 3px;
+            font-size: 6.8px;
+            border-radius: 2px;
         }
-        #fsd-card .sig .sg-sub { line-height: 16px; }
+        #fsd-card .sig .sg-k { letter-spacing: 0; }
+        #fsd-card .sig .sg-sub { max-width: 64px; line-height: 11px; }
 
         /* buttons: one row, filled edge to edge */
         #fsd-card .name-slide > div:has(> .card-action-btns) {
@@ -56019,7 +56040,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             padding: 0 !important;
             border: 0 !important;
         }
-        #fsd-card .card-action-btns { gap: 4px !important; }
+        #fsd-card .card-action-btns { gap: 3px !important; }
         /* the full chart is already open beside the card: no Chart, no Investor link */
         #fsd-card .card-action-btns > .investor-link-btn,
         #fsd-card .card-action-btns > .chart-c-btn { display: none !important; }
@@ -56029,62 +56050,72 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             align-items: center !important;
             justify-content: center !important;
             gap: 3px;
-            height: 22px !important;
+            height: 17px !important;
             min-height: 0 !important;
-            padding: 0 4px !important;
+            padding: 0 3px !important;
             box-sizing: border-box;
-            border-radius: 4px !important;
+            border-radius: 3px !important;
             transform: none;
-            font-size: 11px !important;
+            font-size: 8px !important;
             font-weight: 700;
             letter-spacing: 0;
             white-space: nowrap;
         }
         #fsd-card .card-action-btns .fav-toggle-btn:not(.is-fav):not(.is-hold) { color: #c4c4cc; }
-        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 10px; }
+        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 7.5px; }
         /* a finger needs a taller target than a mouse */
         @media (pointer: coarse) {
-            #fsd-card .card-action-btns > * { height: 29px !important; }
+            #fsd-card .card-action-btns > * { height: 21px !important; }
         }
 
         /* results: name, figure in full, YoY and QoQ side by side, then the bars */
         #fsd-card .metrics-full {
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 3px;
-            padding: 3px 4px 4px 7px;
+            gap: 2px;
+            padding: 2px 3px 3px 5px;
         }
         #fsd-card .metric-cell {
             display: flex;
             flex-flow: row wrap;             /* a very long growth figure takes its own line */
             justify-content: space-between;
             align-content: flex-start;
-            gap: 3px 1px;
+            gap: 2px 1px;
             margin: 0;
-            padding: 4px 4px 3px;
+            padding: 3px 3px 2px;
+            border-radius: 5px;
         }
         #fsd-card .mc-top, #fsd-card .mc-val-row { display: contents; }
         #fsd-card .mc-label, #fsd-card .mc-val, #fsd-card .mc-col-chart, #fsd-card .h-chart { flex: 0 0 100%; min-width: 0; }
-        #fsd-card .mc-label { order: 1; font-size: 9.5px; line-height: 11px; letter-spacing: 0; text-transform: none; }
-        #fsd-card .mc-val { order: 2; margin: 0; font-size: 14.5px; line-height: 16px; font-variant-numeric: tabular-nums; }
+        #fsd-card .mc-label { order: 1; font-size: 7.2px; line-height: 9px; letter-spacing: 0; text-transform: none; }
+        #fsd-card .mc-val { order: 2; margin: 0; font-size: 11px; line-height: 12px; font-variant-numeric: tabular-nums; }
         #fsd-card .ybadge, #fsd-card .mc-qoq {
             order: 3;
+            box-sizing: border-box;
+            height: 11px;
             padding: 0 2px;
-            border-radius: 3px;
-            font-size: 8.5px;
-            line-height: 13px;
+            border-radius: 2px;
+            font-size: 6.6px;
+            line-height: 9px;
             font-weight: 700;
             letter-spacing: -0.03em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: 7.5px; font-weight: 600; opacity: 0.7; }
+        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: 5.8px; font-weight: 600; opacity: 0.7; }
         #fsd-card .ybadge::after { content: 'Y'; }
         #fsd-card .mc-qoq::after { content: 'Q'; }
         #fsd-card .mc-qoq-lbl { display: none; }
-        #fsd-card .mc-col-chart, #fsd-card .h-chart { order: 4; margin-top: 1px; }
-        #fsd-card .h-bar-row { gap: 2px; height: 12px; }
+        #fsd-card .mc-col-chart, #fsd-card .h-chart { order: 4; margin-top: 1px; padding-bottom: 0; }
+        #fsd-card .h-bar-row { gap: 2px; height: 10px; }
         #fsd-card .h-chart { gap: 1px; }
-        #fsd-card .h-bar-label { width: 20px; font-size: 7px; white-space: nowrap; }
-        #fsd-card .h-bar-val { width: 27px; }
+        #fsd-card .h-bar-track { height: 7px; }
+        #fsd-card .h-bar-label { width: 17px; font-size: 5.8px; white-space: nowrap; }
+        #fsd-card .h-bar-val { width: 23px; font-size: 6.8px; }
+
+        /* returns (Top mode) */
+        #fsd-card .return-mini-cards { gap: 2px; padding: 3px 3px 4px 6px; }
+        #fsd-card .ret-mini { min-width: 0; padding: 2px 3px; border-radius: 4px; }
+        #fsd-card .ret-mini-label { font-size: 6px; margin-bottom: 1px; }
+        #fsd-card .ret-mini-val, #fsd-card .ret-mini-val.na { font-size: 8.5px; }
 
         /* ── guru checklist (the sidebar's own list, moved in), compact ── */
         /* one line per guru — ▸ name · bar · score — striped like News / Deals;
@@ -56364,10 +56395,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* ── room for the data ── */
         /* the ticker and the total already stand on the card and the All tab */
         #fsd-news-tk, #fsd-news-n { display: none; }
-        /* deals: filters and switches share one row */
-        #fsd-deals .fsd-bar { gap: 4px; padding: 3px 4px; }
-        #fsd-deals .fsd-bar .fsd-tab { padding: 1px 4px; font-size: 9px; }
-        #fsd-deals .fsd-opts { gap: 2px; }
         #fsd-mf .fsd-mf-sum { gap: 3px 7px; }
         /* ▲ ▼ (touch screens): over the chart's left edge, not over the news dates.
            Dragging them still wins: that sets the place inline. */
@@ -56427,7 +56454,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const KEY = 'fs-desk-v1';
         const COLS = { date: 47, qty: 52, amt: 46 };
         const DEF = {
-            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 262, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
+            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 262, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all',
             whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
         };
         const S = Object.assign({}, DEF, (function () {
@@ -56437,6 +56464,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         if (S.dealWho === 'sm') S.whoSm = true;
         if (S.dealWho === 'prom') S.whoProm = true;
         delete S.dealWho;
+        delete S.dealTab;                                     // the deal-type buttons are gone
         S.cols = Object.assign({}, COLS, S.cols && typeof S.cols === 'object' ? S.cols : {});
         if (S.cardH === 300) S.cardH = DEF.cardH;         // the old default: the card is shorter now, Deals gets the rest
         if (S.cols.date === 54) S.cols.date = COLS.date;   // the old default, from when dates had spaces
@@ -56509,10 +56537,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 '<div class="fsd-sash h" data-sash="card" title="Drag to resize · double-click to reset"></div>' +
                 '<section class="fsd-panel" id="fsd-deals">' +
                     '<div class="fsd-bar">' +
-                        '<div class="fsd-tabs" data-group="deal">' +
-                            [['all', 'All'], ['I', 'Ins'], ['BULK', 'Bulk'], ['BLOCK', 'Block'], ['SAST', 'SAST']].map(t =>
-                                '<button type="button" class="fsd-tab' + (t[0] === S.dealTab ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>').join('') +
-                        '</div>' +
+                        '<span class="fsd-title">Deals</span>' +
                         '<div class="fsd-opts">' +
                         '<div class="fsd-tabs" data-group="opt">' +
                             '<button type="button" class="fsd-tab sm' + (S.whoSm ? ' on' : '') + '" data-v="whoSm" title="Superman — known institutional / HNI investors (LIC, BlackRock, Jhunjhunwala, Damani …), the Deals → Analysis list.\nOn with 👔: Superman OR Promoter.">🦸<i id="fsd-sm-n"></i></button>' +
@@ -56544,18 +56569,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             side.querySelectorAll('.fsd-sash').forEach(wireSash);
             wireSash(sashSide);
 
-            // deal filters: segment and who (Superman / Promoter)
+            // deal switches: who (Superman / Promoter) and one row per party a year
             side.querySelector('.fsd-bar').addEventListener('click', function (e) {
                 const b = e.target.closest && e.target.closest('.fsd-tab');
                 if (!b || b.parentNode.dataset.fz) return;
-                if (b.parentNode.dataset.group === 'deal') {          // segment: one of
-                    b.parentNode.querySelectorAll('.fsd-tab').forEach(x => x.classList.toggle('on', x === b));
-                    S.dealTab = b.dataset.v;
-                } else {                                               // switches: any together
-                    const k = b.dataset.v;
-                    S[k] = !S[k];
-                    b.classList.toggle('on', S[k]);
-                }
+                const k = b.dataset.v;                                 // switches: any together
+                S[k] = !S[k];
+                b.classList.toggle('on', S[k]);
                 dealLimit = PAGE;
                 save();
                 lastKey = '';
@@ -57174,13 +57194,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 return;
             }
             const all = (typeof window._fsDealEventsFor === 'function' ? window._fsDealEventsFor(UC) : []).filter(e => e.ts <= cut);
-            const seg = S.dealTab === 'all' ? all : all.filter(e => e.src === S.dealTab);
-            const smN = seg.filter(isSuperman).length, prN = seg.filter(isPromoter).length;
+            // all deals, always: insider, bulk, block and SAST together
+            const smN = all.filter(isSuperman).length, prN = all.filter(isPromoter).length;
             $('fsd-sm-n').textContent = smN ? String(smN) : '';
             $('fsd-prom-n').textContent = prN ? String(prN) : '';
             // 🦸 and 👔 together = either one
             const who = S.whoSm || S.whoProm
-                ? seg.filter(e => (S.whoSm && isSuperman(e)) || (S.whoProm && isPromoter(e))) : seg;
+                ? all.filter(e => (S.whoSm && isSuperman(e)) || (S.whoProm && isPromoter(e))) : all;
             const list = who.slice().reverse();                     // newest first
 
             // last 12 months, buy vs sell ₹ (round-trip intraday legs left out)
@@ -57270,6 +57290,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             body.innerHTML = html;
             const card = body.querySelector('.stock-card');
             if (card) { card.removeAttribute('onclick'); card.classList.remove('news-selected'); }
+            // Tech Score block: sized inline for the home page, scaled here with real pixels (see the card's CSS)
+            const techScale = 0.64;
+            if (card) card.querySelectorAll('.tech-score-box [style]').forEach(e => {
+                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => +(n * techScale).toFixed(2) + 'px'));
+            });
             // short labels, as in the chart grid's boxes: S sector · I industry · F favourite · H holding
             if (card) card.querySelectorAll('.card-action-btns .pr-lbl').forEach(e => { e.textContent = e.textContent.trim().charAt(0); });
             if (card) card.querySelectorAll('.card-action-btns .fav-toggle-btn').forEach(e => { e.textContent = /(^| )hold-toggle-/.test(e.className) ? 'H' : 'F'; });
@@ -57299,7 +57324,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const dLen = dd ? (dd.insider || []).length + (dd.bulk || []).length + (dd.block || []).length + (dd.sast || []).length : -1;
             const row = window._fsRowIndex ? window._fsRowIndex().get(tk) : null;
             return [tk, day, !!window._fsTrainingMode, globalArr('gen').length, globalArr('ins').length, globalArr('nse').length, dLen,
-                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.dealTab, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit,
+                row ? 1 : 0, window._cardViewMode || '', ((window.superStarMap && window.superStarMap[tk]) || []).length, S.newsSrc, S.whoSm, S.whoProm, S.dealGroup, newsLimit, dealLimit,
                 (window._mfState && window._mfState.rows ? window._mfState.rows.length : 0), S.mfAct, S.mfGroup].join('|');
         }
         function refresh() {
