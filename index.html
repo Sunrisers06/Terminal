@@ -56418,9 +56418,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
 
         /* ── news, made for reading ──
-           The whole headline shows. The company's own name, the same on every
-           row, steps back; amounts and percentages step forward. The edge and the
-           tag carry the tag's mood; a date stands once per day. */
+           The whole headline shows, without the company's own name, which would
+           stand on every row; amounts and percentages step forward. Row colour, edge
+           and tag carry the tag's mood; a date stands once per day. */
         #fsd-news .fsd-nrow {
             grid-template-columns: calc(41px * var(--fsd-k)) minmax(0, 1fr);
             gap: 0 8px;
@@ -56430,7 +56430,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-news .fsd-nrow.up { border-left-color: #10b981; }
         #fsd-news .fsd-nrow.dn { border-left-color: #ef4444; }
-        #fsd-news .fsd-nrow.nt { border-left-color: #4b5563; }
+        #fsd-news .fsd-nrow.nt { border-left-color: #3b82f6; }
+        /* row colours: green good, red bad, blue other tagged news, plain rows in two greys */
+        #fsd-news .fsd-nrow { border-bottom-color: rgba(0, 0, 0, 0.45); background: rgba(148, 163, 184, 0.03); }
+        #fsd-news .fsd-nrow.alt { background: rgba(148, 163, 184, 0.10); }
+        #fsd-news .fsd-nrow.up, #fsd-news .fsd-nrow.up.alt { background: rgba(16, 185, 129, 0.13); }
+        #fsd-news .fsd-nrow.dn, #fsd-news .fsd-nrow.dn.alt { background: rgba(239, 68, 68, 0.13); }
+        #fsd-news .fsd-nrow.nt, #fsd-news .fsd-nrow.nt.alt { background: rgba(59, 130, 246, 0.11); }
+        #fsd-news .fsd-nrow:hover { background: rgba(255, 255, 255, 0.08); }
+        #fsd-news .fsd-nrow.open { background: rgba(10, 132, 255, 0.20); }
         #fsd-news .fsd-ntime.same { visibility: hidden; }
         #fsd-news .fsd-nrow.fresh .fsd-ntime b { color: #60a5fa; }
         #fsd-news .fsd-ntitle {
@@ -56446,10 +56454,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-news .fsd-nrow.open .fsd-ntitle { display: block; }
         #fsd-news .fsd-nco { color: #85858f; }
-        #fsd-news .fsd-nfig { color: #fff; font-weight: 600; }
+        #fsd-news .fsd-nfig { color: #fff; font-weight: 600; white-space: nowrap; }
         #fsd-news .fsd-nkind { margin-left: 5px; font-size: calc(8.5px * var(--fsd-k)); font-weight: 600; color: #9ca3af; white-space: nowrap; }
         #fsd-news .fsd-nrow.up .fsd-nkind { color: #34d399; }
         #fsd-news .fsd-nrow.dn .fsd-nkind { color: #f87171; }
+        #fsd-news .fsd-nrow.nt .fsd-nkind { color: #93c5fd; }
         #fsd-news .fsd-nmore { grid-column: 2; }
         #fsd-news .fsd-nmon { display: none; }
         .fsd-read-btn { flex: 0 0 auto; border-radius: 5px; background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
@@ -56479,7 +56488,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border-left-width: 3px;
             contain-intrinsic-size: auto calc(66px * var(--fsd-k));
         }
-        #fs-desk-col.fsd-reading #fsd-news .fsd-nrow.alt:not(.open) { background: transparent; }
         #fs-desk-col.fsd-reading #fsd-news .fsd-ntitle { font-size: calc(15px * var(--fsd-k)); line-height: calc(22px * var(--fsd-k)); -webkit-line-clamp: 8; }
         #fs-desk-col.fsd-reading #fsd-news .fsd-ntime { font-size: calc(12px * var(--fsd-k)); line-height: calc(22px * var(--fsd-k)); }
         #fs-desk-col.fsd-reading #fsd-news .fsd-nkind { margin-left: 8px; font-size: calc(11px * var(--fsd-k)); }
@@ -56951,9 +56959,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             return (_coRe.re = new RegExp('^(?:' + alts.join('|') + ")(?![A-Za-z0-9])(?:['’]s?)?", 'i'));
         }
         const FIG = /(?:(?:\bRs\.?|₹|US\$|\$|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|cr|million|billion|trillion|mn|bn)\b)*|\d[\d,]*(?:\.\d+)?\s?(?:%|(?:bps|lakh|crore|cr|million|billion|GW|MW)\b)(?:\s(?:crore|cr)\b)?)/gi;
-        function headlineHtml(t, UC) {
+        function headlineHtml(t, UC, src) {
             t = String(t || '');
-            const m = companyRe(UC).exec(t), co = m ? m[0] : '';
+            let m = companyRe(UC).exec(t);
+            /* News and Insights: the name goes and the news itself starts the line. It
+               stays (dim) where the line needs it: "TCS, ManageEngine partner …",
+               "TCS and …", or a longer proper name such as "Reliance Retail …". */
+            if (m && src !== 'nse') {
+                const rest = t.slice(m[0].length);
+                if (/['’]s?$/.test(m[0]) ? /^\s+\S/.test(rest) : /^(?:\s*[:\-–]\s*\S|\s+(?!(?:and|or|vs)\b)(?:[a-z\d]|Q[1-4]\b))/.test(rest)) {
+                    t = rest.replace(/^[\s:\-–]+/, '');
+                    t = t.charAt(0).toUpperCase() + t.slice(1);
+                    m = null;
+                }
+            }
+            const co = m ? m[0] : '';
             let out = co ? '<span class="fsd-nco">' + esc(co) + '</span>' : '', at = co.length;
             t.slice(at).replace(FIG, function (f, pos) {
                 const p = co.length + pos;
@@ -57279,7 +57299,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 day = dk; mon = mk;
                 return head + '<div class="fsd-nrow' + tagMood(tag) + (i % 2 ? ' alt' : '') + (x.ts >= freshFrom ? ' fresh' : '') + '">' +
                     '<span class="fsd-ntime' + (same ? ' same' : '') + '" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
-                    '<div class="fsd-ntitle">' + headlineHtml(x.title, UC) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
+                    '<div class="fsd-ntitle">' + headlineHtml(x.title, UC, x.src) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
                     '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
                     '<div class="fsd-nact"><button type="button" class="fsd-loc" data-ts="' + x.ts + '">⌖ Chart</button>' + link +
                     '<span class="fsd-nfull">' + fmtFull(x.ts) + '</span></div></div>' +
