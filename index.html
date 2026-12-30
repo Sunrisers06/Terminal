@@ -55921,6 +55921,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
            Colours are the home card's own; only sizes and places change here.
            Sizes are real pixels, never `zoom`: with text-size-adjust: 100% (set
            on the page) iPad Safari shrinks a zoomed box but not the text in it.
+           Every size is × --fsd-u: 1 on the iPad; on a desktop the script sets it from
+           the panel's width (cardScale), so the text grows as the panel is widened.
            Top to bottom: name and Tech Score · scores · signals · buttons · results. */
         #fsd-card .fsd-body { padding: 0; }
         #fsd-card .stock-card {
@@ -55947,8 +55949,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .co-stack { gap: 2px !important; }
         /* small enough to read in full; a very long name takes a second line */
         #fsd-card .co-name {
-            font-size: 10.5px;
-            line-height: 13px;
+            font-size: calc(10.5px * var(--fsd-u, 1));
+            line-height: calc(13px * var(--fsd-u, 1));
             font-weight: 600;
             letter-spacing: 0;
             white-space: normal;
@@ -55962,28 +55964,28 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .sector-tag,
         #fsd-card .industry-tag,
         #fsd-card .base-tag {
-            font-size: 7px;
-            line-height: 10px;
+            font-size: calc(7px * var(--fsd-u, 1));
+            line-height: calc(10px * var(--fsd-u, 1));
             padding: 0 4px;
             letter-spacing: 0;
         }
         #fsd-card .ticker-tag { font-weight: 700; }
-        #fsd-card .superstar-badge { width: 13px; height: 13px; border-width: 1px; box-sizing: border-box; font-size: 7px; line-height: 1; }
+        #fsd-card .superstar-badge { width: calc(13px * var(--fsd-u, 1)); height: calc(13px * var(--fsd-u, 1)); border-width: 1px; box-sizing: border-box; font-size: calc(7px * var(--fsd-u, 1)); line-height: 1; }
         #fsd-card .card-deal-badge,
         #fsd-card .ur-chip,
         #fsd-card .pead-badge,
         #fsd-card .vcp-badge,
         #fsd-card .pivot-proximity-badge {
             min-width: 0;
-            height: 12px;
+            height: calc(12px * var(--fsd-u, 1));
             box-sizing: border-box;
             padding: 0 3px;
-            font-size: 7px;
+            font-size: calc(7px * var(--fsd-u, 1));
             letter-spacing: 0;
         }
-        #fsd-card .top-rank-badge { padding: 1px 5px; font-size: 7px; }
+        #fsd-card .top-rank-badge { padding: 1px 5px; font-size: calc(7px * var(--fsd-u, 1)); }
         #fsd-card .surv-flags-col { margin-right: 2px; }
-        #fsd-card .surv-flag { width: 24px; height: 24px; font-size: 18px; }
+        #fsd-card .surv-flag { width: calc(24px * var(--fsd-u, 1)); height: calc(24px * var(--fsd-u, 1)); font-size: calc(18px * var(--fsd-u, 1)); }
         /* Tech Score block: its sizes are inline, scaled in renderCard */
         #fsd-card .tech-score-box { gap: 3px !important; }
         #fsd-card .ts-grid { grid-gap: 2px !important; }
@@ -55992,7 +55994,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* scores: equal cells on one grid, in the home card's solid colours */
         #fsd-card .inline-scores {
             display: grid !important;
-            grid-template-columns: repeat(auto-fill, minmax(29px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(calc(28.5px * var(--fsd-u, 1)), 1fr));
             grid-auto-flow: row dense;
             gap: 3px !important;
             order: 0 !important;
@@ -56000,7 +56002,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .inline-scores .iscore {
             min-width: 0;
-            height: 21px;
+            height: calc(21px * var(--fsd-u, 1));
             padding: 2px 0;
             box-sizing: border-box;
             border-radius: 3px;
@@ -56008,18 +56010,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .inline-scores .iscore-label {
             margin: 0;
-            font-size: 5.8px;
-            line-height: 7px;
+            font-size: calc(5.8px * var(--fsd-u, 1));
+            line-height: calc(7px * var(--fsd-u, 1));
             letter-spacing: 0;
         }
         #fsd-card .inline-scores .iscore-val {
             flex: 0 0 auto;
-            font-size: 10px;
-            line-height: 10px;
+            font-size: calc(10px * var(--fsd-u, 1));
+            line-height: calc(10px * var(--fsd-u, 1));
             letter-spacing: -0.02em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: 9px; }   /* Mcap: 16.5L */
+        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: calc(9px * var(--fsd-u, 1)); }   /* Mcap: 16.5L */
         /* EBIT · SALE · NP · EPS: outlined as one group (display: contents elsewhere) */
         #fsd-card .iscore-fin {
             display: grid;
@@ -56036,14 +56038,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .sig-row { margin-top: 0; gap: 2px; }
         #fsd-card .sig {
             gap: 2px;
-            height: 12px;
+            height: calc(12px * var(--fsd-u, 1));
             box-sizing: border-box;
             padding: 0 3px;
-            font-size: 6.8px;
+            font-size: calc(6.8px * var(--fsd-u, 1));
             border-radius: 2px;
         }
         #fsd-card .sig .sg-k { letter-spacing: 0; }
-        #fsd-card .sig .sg-sub { max-width: 64px; line-height: 11px; }
+        #fsd-card .sig .sg-sub { max-width: 64px; line-height: calc(11px * var(--fsd-u, 1)); }
 
         /* buttons: one row, filled edge to edge */
         #fsd-card .name-slide > div:has(> .card-action-btns) {
@@ -56061,22 +56063,22 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             align-items: center !important;
             justify-content: center !important;
             gap: 3px;
-            height: 17px !important;
+            height: calc(17px * var(--fsd-u, 1)) !important;
             min-height: 0 !important;
             padding: 0 3px !important;
             box-sizing: border-box;
             border-radius: 3px !important;
             transform: none;
-            font-size: 8px !important;
+            font-size: calc(8px * var(--fsd-u, 1)) !important;
             font-weight: 700;
             letter-spacing: 0;
             white-space: nowrap;
         }
         #fsd-card .card-action-btns .fav-toggle-btn:not(.is-fav):not(.is-hold) { color: #c4c4cc; }
-        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 7.5px; }
+        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: calc(7.5px * var(--fsd-u, 1)); }
         /* a finger needs a taller target than a mouse */
         @media (pointer: coarse) {
-            #fsd-card .card-action-btns > * { height: 21px !important; }
+            #fsd-card .card-action-btns > * { height: calc(21px * var(--fsd-u, 1)) !important; }
         }
 
         /* results: name, figure in full, YoY and QoQ side by side, then the bars */
@@ -56097,36 +56099,54 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .mc-top, #fsd-card .mc-val-row { display: contents; }
         #fsd-card .mc-label, #fsd-card .mc-val, #fsd-card .mc-col-chart, #fsd-card .h-chart { flex: 0 0 100%; min-width: 0; }
-        #fsd-card .mc-label { order: 1; font-size: 7.2px; line-height: 9px; letter-spacing: 0; text-transform: none; }
-        #fsd-card .mc-val { order: 2; margin: 0; font-size: 11px; line-height: 12px; font-variant-numeric: tabular-nums; }
+        #fsd-card .mc-label { order: 1; font-size: calc(7.2px * var(--fsd-u, 1)); line-height: calc(9px * var(--fsd-u, 1)); letter-spacing: 0; text-transform: none; }
+        #fsd-card .mc-val { order: 2; margin: 0; font-size: calc(11px * var(--fsd-u, 1)); line-height: calc(12px * var(--fsd-u, 1)); font-variant-numeric: tabular-nums; }
         #fsd-card .ybadge, #fsd-card .mc-qoq {
             order: 3;
             box-sizing: border-box;
-            height: 11px;
+            height: calc(11px * var(--fsd-ub, 1));
             padding: 0 2px;
             border-radius: 2px;
-            font-size: 6.6px;
-            line-height: 9px;
+            font-size: calc(6.6px * var(--fsd-ub, 1));
+            line-height: calc(9px * var(--fsd-ub, 1));
             font-weight: 700;
             letter-spacing: -0.03em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: 5.8px; font-weight: 600; opacity: 0.7; }
+        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: calc(5.8px * var(--fsd-ub, 1)); font-weight: 600; opacity: 0.7; }
         #fsd-card .ybadge::after { content: 'Y'; }
         #fsd-card .mc-qoq::after { content: 'Q'; }
         #fsd-card .mc-qoq-lbl { display: none; }
         #fsd-card .mc-col-chart, #fsd-card .h-chart { order: 4; margin-top: 1px; padding-bottom: 0; }
-        #fsd-card .h-bar-row { gap: 2px; height: 10px; }
+        #fsd-card .h-bar-row { gap: 2px; height: calc(10px * var(--fsd-u, 1)); }
         #fsd-card .h-chart { gap: 1px; }
-        #fsd-card .h-bar-track { height: 7px; }
-        #fsd-card .h-bar-label { width: 17px; font-size: 5.8px; white-space: nowrap; }
-        #fsd-card .h-bar-val { width: 23px; font-size: 6.8px; }
+        #fsd-card .h-bar-track { height: calc(7px * var(--fsd-u, 1)); }
+        #fsd-card .h-bar-label { width: calc(17px * var(--fsd-u, 1)); font-size: calc(5.8px * var(--fsd-u, 1)); white-space: nowrap; }
+        #fsd-card .h-bar-val { width: calc(23px * var(--fsd-u, 1)); font-size: calc(6.8px * var(--fsd-u, 1)); }
 
         /* returns (Top mode) */
         #fsd-card .return-mini-cards { gap: 2px; padding: 3px 3px 4px 6px; }
         #fsd-card .ret-mini { min-width: 0; padding: 2px 3px; border-radius: 4px; }
-        #fsd-card .ret-mini-label { font-size: 6px; margin-bottom: 1px; }
-        #fsd-card .ret-mini-val, #fsd-card .ret-mini-val.na { font-size: 8.5px; }
+        #fsd-card .ret-mini-label { font-size: calc(6px * var(--fsd-u, 1)); margin-bottom: 1px; }
+        #fsd-card .ret-mini-val, #fsd-card .ret-mini-val.na { font-size: calc(8.5px * var(--fsd-u, 1)); }
+
+        /* desktop: larger text; long sector / industry names take a second line */
+        #fsd-card.fsd-pc .co-tags-row { flex-wrap: wrap !important; }
+        #fsd-card.fsd-pc .name-slide { gap: 6px !important; }
+        #fsd-card.fsd-pc .sig-row { gap: 3px; }
+        /* 14 scores: two full rows of 7, edge to edge */
+        #fsd-card.fsd-pc .inline-scores {
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        #fsd-card.fsd-pc .metric-cell { padding: 3px 2px 2px; }
+        #fsd-card.fsd-pc .mc-label, #fsd-card.fsd-pc .mc-val { padding-left: 1px; box-sizing: border-box; }
+        #fsd-card.fsd-pc .ybadge, #fsd-card.fsd-pc .mc-qoq { padding: 0 1px; }
+        #fsd-card.fsd-pc .sig .sg-sub { max-width: 110px; }
 
         /* ── guru checklist (the sidebar's own list, moved in), compact ── */
         /* one line per guru — ▸ name · bar · score — striped like News / Deals;
@@ -56588,6 +56608,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const MOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        // A desktop, not a tablet: an iPad calls itself a Mac, but a Mac has no touch points
+        const IS_PC = !/Android|iPhone|iPod|iPad/i.test(navigator.userAgent) &&
+            !(navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent + ' ' + navigator.platform));
         const modalOpen = () => { const m = $('fs-chart-modal'); return !!(m && m.style.display === 'flex'); };
         const gridOn = () => { const g = $('fs-grid'); return !!(g && !g.hidden); };
         const tooNarrow = () => window.innerWidth < 900 ||
@@ -56678,6 +56701,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             col.querySelectorAll('.fsd-sash').forEach(wireSash);
             side.querySelectorAll('.fsd-sash').forEach(wireSash);
             wireSash(sashSide);
+            if (IS_PC) {
+                side.querySelector('#fsd-card').classList.add('fsd-pc');
+                if (typeof ResizeObserver === 'function') new ResizeObserver(cardScale).observe(side);
+            }
 
             // deal switches: who (Superman / Promoter) and one row per party a year
             side.querySelector('.fsd-bar').addEventListener('click', function (e) {
@@ -56901,6 +56928,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 row.classList.add('on');
                 activeDeal = row.dataset.k;
             });
+        }
+        /* Desktop only: company card text sized from the panel's width, about a third
+           larger at the default 330px; the 14 scores then fill two rows of 7. */
+        function cardScale() {
+            const c = side && side.querySelector('#fsd-card'), w = c ? c.clientWidth : 0;
+            if (!IS_PC || w < 200) return;                        // opening / closing
+            const fit = (d, max) => Math.max(1.08, Math.min(max, w / d)).toFixed(3);
+            c.style.setProperty('--fsd-u', fit(241, 1.75));
+            c.style.setProperty('--fsd-ub', fit(292, 1.5));
         }
         function applyK() {
             const n = col && col.querySelector('#fsd-news'), d = side && side.querySelector('#fsd-deals');
@@ -57470,7 +57506,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (card) card.querySelectorAll('.tech-score-box [style]').forEach(e => {
                 // the RS · ST · HI · UD figures a step larger than their boxes, to read clearly
                 const k = e.matches('.ts-grid > .iscore:not([style*="absolute"]) > .iscore-val') ? 0.78 : techScale;
-                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => +(n * k).toFixed(2) + 'px'));
+                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => 'calc(' + +(n * k).toFixed(2) + 'px * var(--fsd-u, 1))'));
+            });
+            // desktop: the result chart's figures as large as their column allows
+            if (card && IS_PC) card.querySelectorAll('svg.mc-col-chart').forEach(g => {
+                const tx = g.querySelectorAll('text');
+                if (tx.length !== 6 || !g.querySelector('polyline')) return;
+                g.setAttribute('viewBox', '0 -3 100 53');
+                tx.forEach((t, i) => {
+                    t.setAttribute('font-size', i % 2 ? 8.4 : Math.min(10, 31 / (Math.max(1, t.textContent.length) * 0.66)).toFixed(1));
+                    if (i % 2) t.setAttribute('y', 47);
+                });
             });
             // short labels, as in the chart grid's boxes: S sector · I industry · F favourite · H holding
             if (card) card.querySelectorAll('.card-action-btns .pr-lbl').forEach(e => { e.textContent = e.textContent.trim().charAt(0); });
