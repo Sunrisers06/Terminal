@@ -55802,7 +55802,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* ── news feeds: one line per item, click to read ── */
         .fsd-nrow {
             display: grid;
-            grid-template-columns: 54px 34px minmax(0, 1fr) auto;
+            grid-template-columns: 54px minmax(0, 1fr) auto;
             gap: 0 7px;
             padding: 3px 8px 3px 9px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -55816,12 +55816,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-nrow.open { background: rgba(10, 132, 255, 0.08); }
         .fsd-ntime, .fsd-ddate { font: 500 9px/15px var(--fsd-num); color: #a1a1aa; white-space: nowrap; letter-spacing: -0.2px; }
         .fsd-ntime b, .fsd-ddate b { font-weight: 700; color: #e4e4e7; }
-        .fsd-nsrc { line-height: 15px; }
         .fsd-ntitle { font-size: 10.5px; color: #e5e7eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .fsd-ntitle .fsd-src { margin-right: 5px; vertical-align: 1px; }
         .fsd-ntag { justify-self: end; align-self: start; line-height: 15px; max-width: 120px; overflow: hidden; }
         .fsd-ntag .fsd-src { max-width: 120px; }
-        .fsd-nmore { display: none; grid-column: 3 / span 2; padding: 3px 0 4px; }
+        .fsd-nmore { display: none; grid-column: 2 / span 2; padding: 3px 0 4px; }
         .fsd-nrow.open .fsd-ntitle { white-space: normal; }
         .fsd-nrow.open .fsd-nmore { display: block; }
         .fsd-nsum { font-size: 10px; color: #9ca3af; line-height: 1.45; margin-bottom: 5px; }
@@ -55840,7 +55839,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* column widths are user-sized (drag the header edges) and remembered */
         .fsd-dgrid {
             display: grid;
-            grid-template-columns: 5px var(--fsd-c-date, 54px) var(--fsd-c-seg, 32px) minmax(0, 1fr) var(--fsd-c-qty, 52px) var(--fsd-c-amt, 46px);
+            grid-template-columns: 5px var(--fsd-c-date, 54px) minmax(0, 1fr) var(--fsd-c-qty, 52px) var(--fsd-c-amt, 46px);
             align-items: center;
         }
         .fsd-dhead > span { position: relative; }
@@ -55902,30 +55901,211 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-drow.B .fsd-damt { color: #34d399; }
         .fsd-drow.S .fsd-damt { color: #f87171; }
 
-        /* ── company card: the home page card, shrunk to fit — every field kept ── */
-        #fsd-card .fsd-body { padding: 3px; }
+        /* ── company card: the home page card, set for this narrow panel — every
+           field kept. All rules start at #fsd-card, so the home page card is
+           untouched; the !important ones answer the home page's phone rules
+           (≤ 1400px wide), which also reach this card on an iPad and used to
+           push EPS, CFO/P, Plg%, RS … out of sight.
+           The panel is the card: no box inside a box. Top to bottom: name and
+           Tech Score · score grid · signals · one bar of buttons · results. */
+        #fsd-card .fsd-body { padding: 0; }
         #fsd-card .stock-card {
             cursor: default;
             content-visibility: visible;
             contain: none;
             transform: none !important;
-            border-radius: 8px;
+            box-shadow: none !important;
+            overflow: hidden;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            min-height: 100%;
         }
-        /* text parts scale down; the card chart (if the home page shows charts)
-           keeps real pixels so its crosshair stays under the pointer */
-        #fsd-card .stock-card > :not(.card-chart-wrap) { zoom: 0.84; }
-        /* EBIT · SALE · NP · EPS: one outlined box (elsewhere the group is display: contents) */
+        #fsd-card .stock-card::before { width: 3px; border-radius: 0; }
+        #fsd-card .return-mini-cards { zoom: 0.84; }
+        #fsd-card .name-slide {
+            padding: 6px 7px 5px 11px !important;
+            gap: 5px !important;
+            overflow: visible;
+            border-bottom: 0;
+        }
+
+        /* name, tags, sector */
+        #fsd-card .name-slide-top-row { align-items: center !important; gap: 7px !important; }
+        #fsd-card .co-stack { gap: 3px !important; }
+        #fsd-card .co-name { font-size: 13px; line-height: 17px; letter-spacing: -0.01em; }
+        #fsd-card .co-tags-row { margin-top: 0; gap: 3px; }
+        #fsd-card .ticker-tag,
+        #fsd-card .sector-tag,
+        #fsd-card .industry-tag {
+            font-size: 8.5px;
+            line-height: 13px;
+            padding: 0 5px;
+            letter-spacing: 0;
+        }
+        #fsd-card .ticker-tag { font-weight: 700; }
+        #fsd-card .superstar-badge { zoom: 0.84; }
+        #fsd-card .tech-score-box { zoom: 0.76; }
+
+        /* scores: equal cells on one grid. The rating colour is the figure and
+           the line under it, so a row reads as a strip, not as loose tiles */
+        #fsd-card .inline-scores {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(33px, 1fr));
+            grid-auto-flow: row dense;
+            gap: 4px !important;
+            order: 0 !important;
+            overflow: visible !important;
+        }
+        #fsd-card .inline-scores .iscore {
+            --c: #94a3b8;
+            min-width: 0;
+            height: 26px;
+            padding: 3px 0;
+            box-sizing: border-box;
+            border: 0;
+            border-radius: 3px;
+            background: color-mix(in srgb, var(--c) 17%, transparent);
+            box-shadow: inset 0 -2px 0 var(--c);
+            transform: none;
+        }
+        #fsd-card .inline-scores .iscore.green { --c: #22c55e; }
+        #fsd-card .inline-scores .iscore.blue { --c: #3b82f6; }
+        #fsd-card .inline-scores .iscore.purple { --c: #a855f7; }
+        #fsd-card .inline-scores .iscore.orange { --c: #f97316; }
+        #fsd-card .inline-scores .iscore.red { --c: #f43f5e; }
+        #fsd-card .inline-scores .iscore.dark-red { --c: #dc2626; }
+        #fsd-card .inline-scores .iscore-label {
+            margin: 0;
+            font-size: 7.5px;
+            line-height: 8px;
+            font-weight: 600;
+            letter-spacing: 0;
+            color: #a8adb8;
+        }
+        #fsd-card .inline-scores .iscore-val {
+            font-size: 12px;
+            line-height: 12px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+            text-shadow: none;
+            color: color-mix(in srgb, var(--c) 50%, #ffffff);
+        }
+        /* EBIT · SALE · NP · EPS: outlined as one group (display: contents elsewhere) */
         #fsd-card .iscore-fin {
-            display: flex;
-            flex-wrap: nowrap;
-            align-items: center;
-            gap: 3px;
-            padding: 3px;
-            border: 2px solid #22d3ee;
-            border-radius: 8px;
-            background: rgba(34, 211, 238, 0.12);
-            box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25), 0 0 10px rgba(34, 211, 238, 0.45);
+            display: grid;
+            grid-column: span 4;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 4px;
+            border-radius: 3px;
+            outline: 1px solid #22d3ee;
+            outline-offset: 1px;
         }
+
+        /* signals */
+        #fsd-card .sig-row { margin-top: 0; gap: 2px 3px; }
+        #fsd-card .sig {
+            height: 14px;
+            padding: 0 4px;
+            font-size: 8.5px;
+            border-radius: 3px;
+            border-color: transparent;
+        }
+        #fsd-card .sig .sg-sub { line-height: 14px; }
+
+        /* buttons: one bar; the hairlines are the gaps, so it also wraps cleanly */
+        #fsd-card .name-slide > div:has(> .card-action-btns) {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+        }
+        #fsd-card .card-action-btns {
+            gap: 1px !important;
+            border: 1px solid var(--fsd-line, #27272d);
+            border-radius: 5px;
+            overflow: hidden;
+            background: var(--fsd-line, #27272d);
+            box-sizing: border-box;
+        }
+        #fsd-card .card-action-btns > * {
+            flex: 1 1 auto;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 3px;
+            height: 21px !important;
+            min-height: 0 !important;
+            padding: 0 4px !important;
+            box-sizing: border-box;
+            border: 0;
+            border-radius: 0 !important;
+            background: var(--fsd-dhead, #17171b);
+            box-shadow: none;
+            transform: none;
+            font-size: 8.5px !important;
+            font-weight: 600;
+            letter-spacing: 0;
+            white-space: nowrap;
+        }
+        #fsd-card .card-action-btns > :hover { background: color-mix(in srgb, currentColor 16%, var(--fsd-dhead, #17171b)); }
+        #fsd-card .card-action-btns .fav-toggle-btn { color: #a1a1aa; }
+        #fsd-card .card-action-btns .fav-toggle-btn .fav-icon { font-size: 9.5px; }
+        #fsd-card .card-action-btns .fav-toggle-btn.is-fav { color: #fbbf24; background: color-mix(in srgb, #fbbf24 18%, var(--fsd-dhead, #17171b)); }
+        #fsd-card .card-action-btns .fav-toggle-btn.is-hold { color: #60a5fa; background: color-mix(in srgb, #60a5fa 18%, var(--fsd-dhead, #17171b)); }
+        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 8.5px; }
+        /* a finger needs a taller target than a mouse */
+        @media (pointer: coarse) {
+            #fsd-card .card-action-btns > * { height: 24px !important; }
+        }
+
+        /* results: four columns split by hairlines — name, figure in full,
+           YoY and QoQ side by side, then the bars */
+        #fsd-card .metrics-full {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            padding: 0 0 0 3px;
+            background: transparent;
+            border-top: 1px solid var(--fsd-line, #27272d);
+        }
+        #fsd-card .metric-cell {
+            display: flex;
+            flex-flow: row wrap;             /* a very long growth figure takes its own line */
+            justify-content: space-between;
+            align-content: flex-start;
+            gap: 2px 1px;
+            margin: 0;
+            padding: 5px 4px 4px 6px;
+            border: 0;
+            border-left: 1px solid var(--fsd-line, #27272d);
+            border-radius: 0;
+            background: transparent;
+        }
+        #fsd-card .metric-cell:first-child { border-left: 0; }
+        #fsd-card .mc-top, #fsd-card .mc-val-row { display: contents; }
+        #fsd-card .mc-label, #fsd-card .mc-val, #fsd-card .mc-col-chart, #fsd-card .h-chart { flex: 0 0 100%; min-width: 0; }
+        #fsd-card .mc-label { order: 1; font-size: 9px; line-height: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+        #fsd-card .mc-val { order: 2; margin: 0; font-size: 13.5px; line-height: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        #fsd-card .ybadge, #fsd-card .mc-qoq {
+            order: 3;
+            padding: 0;
+            border: 0;
+            background: none;
+            box-shadow: none;
+            font-size: 8.5px;
+            line-height: 11px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: 7.5px; font-weight: 500; color: #8e8e9a; }
+        #fsd-card .ybadge::after { content: 'Y'; }
+        #fsd-card .mc-qoq::after { content: 'Q'; }
+        #fsd-card .mc-qoq-lbl { display: none; }
+        #fsd-card .mc-col-chart, #fsd-card .h-chart { order: 4; margin-top: 1px; }
+        #fsd-card .h-bar-row { gap: 2px; height: 12px; }
+        #fsd-card .h-chart { gap: 1px; }
+        #fsd-card .h-bar-label { width: 20px; font-size: 7px; white-space: nowrap; }
+        #fsd-card .h-bar-val { width: 27px; }
 
         /* ── guru checklist (the sidebar's own list, moved in), compact ── */
         /* one line per guru — ▸ name · bar · score — striped like News / Deals;
@@ -56028,12 +56208,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-fz .fsd-tab { padding: 1px 5px; font-weight: 800; }
         .fsd-fz .fsd-tab small { font-size: 8px; }
         #fsd-news .fsd-nrow {
-            grid-template-columns: calc(54px * var(--fsd-k)) calc(34px * var(--fsd-k)) minmax(0, 1fr) auto;
+            grid-template-columns: calc(54px * var(--fsd-k)) minmax(0, 1fr) auto;
             line-height: calc(15px * var(--fsd-k));
             contain-intrinsic-size: auto calc(22px * var(--fsd-k));
         }
         #fsd-news .fsd-ntime, #fsd-deals .fsd-ddate { font-size: calc(9px * var(--fsd-k)); line-height: calc(15px * var(--fsd-k)); }
-        #fsd-news .fsd-nsrc, #fsd-news .fsd-ntag { line-height: calc(15px * var(--fsd-k)); }
+        #fsd-news .fsd-ntag { line-height: calc(15px * var(--fsd-k)); }
         #fsd-news .fsd-ntitle { font-size: calc(10.5px * var(--fsd-k)); }
         #fsd-news .fsd-nsum { font-size: calc(10px * var(--fsd-k)); }
         #fsd-news .fsd-src, #fsd-deals .fsd-src { font-size: calc(8px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
@@ -56041,7 +56221,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-news .fsd-nfull { font-size: calc(9px * var(--fsd-k)); }
         #fsd-news .fsd-note, #fsd-deals .fsd-note { font-size: calc(10.5px * var(--fsd-k)); }
         #fsd-deals .fsd-dgrid {
-            grid-template-columns: 5px calc(var(--fsd-c-date, 54px) * var(--fsd-k)) calc(var(--fsd-c-seg, 32px) * var(--fsd-k)) minmax(0, 1fr) calc(var(--fsd-c-qty, 52px) * var(--fsd-k)) calc(var(--fsd-c-amt, 46px) * var(--fsd-k));
+            grid-template-columns: 5px calc(var(--fsd-c-date, 54px) * var(--fsd-k)) minmax(0, 1fr) calc(var(--fsd-c-qty, 52px) * var(--fsd-k)) calc(var(--fsd-c-amt, 46px) * var(--fsd-k));
         }
         #fsd-deals .fsd-drow { height: calc(21px * var(--fsd-k)); contain-intrinsic-size: auto calc(21px * var(--fsd-k)); }
         #fsd-deals .fsd-dhead { height: calc(18px * var(--fsd-k)); font-size: calc(8.5px * var(--fsd-k)); }
@@ -56202,6 +56382,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-tip.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
 
+        /* ── room for the data ── */
+        /* the ticker and the total already stand on the card and the All tab */
+        #fsd-news-tk, #fsd-news-n { display: none; }
+        /* deals: filters and switches share one row */
+        #fsd-deals .fsd-bar { gap: 4px; padding: 3px 4px; }
+        #fsd-deals .fsd-bar .fsd-tab { padding: 1px 4px; font-size: 9px; }
+        #fsd-deals .fsd-opts { gap: 2px; }
+        #fsd-mf .fsd-mf-sum { gap: 3px 7px; }
+        /* ▲ ▼ (touch screens): over the chart's left edge, not over the news dates.
+           Dragging them still wins: that sets the place inline. */
+        #fs-chart-modal.fsd-on #fs-nav-overlay-container { bottom: calc(var(--fsd-bottom-h, 250px) + 30%); }
+
         /* ── Mutual Funds panel (under Deals): the stock's MF buying / selling ── */
         #fsd-mf { flex: 0 0 var(--fsd-mf-h, 230px); --acc: #2dd4bf; }
         .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: calc(10px * var(--fsd-k, 1)); color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
@@ -56254,7 +56446,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         'use strict';
         const $ = id => document.getElementById(id);
         const KEY = 'fs-desk-v1';
-        const COLS = { date: 54, seg: 32, qty: 52, amt: 46 };
+        const COLS = { date: 54, qty: 52, amt: 46 };
         const DEF = {
             on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
             whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
@@ -56628,7 +56820,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             S.sideW = Math.round(Math.max(260, Math.min(S.sideW, W * 0.5, W - sbW - 420)));
             S.bottomH = Math.round(Math.max(100, Math.min(S.bottomH, H - 220)));
             const bottomW = W - sbW - S.sideW - 5;
-            S.guruW = Math.round(Math.max(190, Math.min(S.guruW, bottomW - 320)));
+            S.guruW = Math.round(Math.max(190, Math.min(S.guruW, bottomW - 400)));   // the headlines come first
             // Mutual Funds under Deals: ≥ 70px; Deals keeps ≥ 100px between card and MF
             S.mfH = Math.round(Math.max(70, Math.min(+S.mfH || DEF.mfH, H - 26 - 110 - 100)));
             S.cardH = Math.round(Math.max(110, Math.min(S.cardH, H - 26 - 100 - S.mfH)));
@@ -56890,7 +57082,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             else items = byTicker('nse', UC).map(n => ({ ts: n.timestamp, src: 'nse', title: n.summary || n.title, sum: n.summary && n.title ? n.title : '', url: n.url }));
             return items.filter(x => x.ts > 0 && x.ts <= cut);
         }
-        const SRC_LBL = { gen: 'NEWS', ins: 'INS', nse: 'NSE' };
         function renderNews(UC, cut, masked) {
             const body = $('fsd-news-body'), n = $('fsd-news-n');
             $('fsd-news-tk').textContent = masked ? '' : UC;
@@ -56920,7 +57111,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     ? '<a class="fsd-loc" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open ↗</a>' : '';
                 return '<div class="fsd-nrow' + (i % 2 ? ' alt' : '') + '">' +
                     '<span class="fsd-ntime" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
-                    '<span class="fsd-nsrc"><span class="fsd-src ' + x.src + '">' + SRC_LBL[x.src] + '</span></span>' +
                     '<div class="fsd-ntitle">' + esc(x.title) + '</div>' +
                     '<span class="fsd-ntag">' + tag + '</span>' +
                     '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
@@ -56945,7 +57135,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const role = String(e.role || '');
             return role.indexOf(',') === -1 && /\bpromoters?\b/i.test(role);
         }
-        const SRC = { I: 'INS', BULK: 'BULK', BLOCK: 'BLK', SAST: 'SAST' };
         const SRC_FULL = { I: 'Insider', BULK: 'Bulk', BLOCK: 'Block', SAST: 'SAST' };
         const normWho = w => String(w || '').toLowerCase().replace(/[.\-']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
         // One display row; a single deal or a party's merged year.
@@ -57034,7 +57223,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const rows = S.dealGroup ? groupYearly(list) : list.map(rowOf);
             h += '<div class="fsd-dgrid fsd-dhead"><span></span>' +
                 '<span>Date<i class="fsd-cr r" data-col="date" title="Drag to size · double-click to reset"></i></span>' +
-                '<span>Seg<i class="fsd-cr r" data-col="seg" title="Drag to size · double-click to reset"></i></span>' +
                 '<span>Party<span class="fsd-count">' + rows.length + '</span></span>' +
                 '<span class="fsd-r"><i class="fsd-cr l" data-col="qty" title="Drag to size · double-click to reset"></i>Qty</span>' +
                 '<span class="fsd-r"><i class="fsd-cr l" data-col="amt" title="Drag to size · double-click to reset"></i>₹ Cr</span></div>';
@@ -57054,8 +57242,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const grp = g.n > 1;
                 const k = grp ? 'g:' + g.gk : 's:' + g.ts + '|' + g.srcs[0] + '|' + normWho(g.who) + '|' + g.qty + '|' + g.cr;
                 const open = grp && openGroups.has(g.gk);
-                const segCls = g.srcs.length > 1 ? 'MIX' : g.srcs[0];
-                const segLbl = g.srcs.length > 1 ? 'MIX' : SRC[g.srcs[0]];
                 const mark = (g.sm ? '<span class="fsd-dmark" title="Superman">🦸</span>' : '') + (g.pr ? '<span class="fsd-dmark" title="Promoter">👔</span>' : '');
                 let row = '<div class="fsd-dgrid fsd-drow ' + (g.side || 'N') + (i % 2 ? ' alt' : '') + (g.intra ? ' intra' : '') +
                     (open ? ' open' : '') + (k === activeDeal ? ' on' : '') +
@@ -57063,7 +57249,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     ' title="' + esc(tipOf(g, grp ? (open ? 'Click: hide the trades' : 'Click: list the ' + g.n + ' trades') : '')) + '">' +
                     '<span class="fsd-dside"></span>' +
                     '<span class="fsd-ddate">' + fmtDate(g.ts) + '</span>' +
-                    '<span><span class="fsd-src ' + segCls + '">' + segLbl + '</span></span>' +
                     '<span class="fsd-dwho" data-full="' + esc((g.who || '—') + (grp ? '  ×' + g.n : '')) + '">' + (grp ? '<span class="fsd-chev">' + (open ? '▾' : '▸') + '</span>' : '') +
                     mark + esc(g.who || '—') + (grp ? '<span class="fsd-dn">×' + g.n + '</span>' : '') + '</span>' +
                     '<span class="fsd-dqty fsd-r">' + qtyOf(g) + '</span>' +
@@ -57079,7 +57264,6 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                             (sk === activeDeal ? ' on' : '') + '" data-ts="' + e.ts + '" data-k="' + esc(sk) + '" title="' + esc(tipOf(r, '')) + '">' +
                             '<span class="fsd-dside"></span>' +
                             '<span class="fsd-ddate">' + fmtDate(e.ts) + '</span>' +
-                            '<span><span class="fsd-src ' + e.src + '">' + SRC[e.src] + '</span></span>' +
                             '<span class="fsd-dwho" data-full="' + esc(detail || e.who || '—') + '">↳ ' + esc(detail || e.who || '—') + '</span>' +
                             '<span class="fsd-dqty fsd-r">' + qtyOf(r) + '</span>' +
                             '<span class="fsd-damt fsd-r">' + (r.cr > 0 ? fmtCr(r.cr) : '—') + '</span></div>';
