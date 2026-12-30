@@ -56419,10 +56419,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         /* ── news, made for reading ──
            The whole headline shows, word for word; amounts and percentages step
-           forward. Row colour, edge and tag carry the tag's mood; a date stands
-           once per day. */
+           forward. Row colour, edge and tag carry the tag's mood. */
         #fsd-news .fsd-nrow {
-            grid-template-columns: calc(41px * var(--fsd-k)) minmax(0, 1fr);
+            grid-template-columns: calc(47px * var(--fsd-k)) minmax(0, 1fr);
             gap: 0 8px;
             padding: calc(4px * var(--fsd-k)) 9px calc(4px * var(--fsd-k)) 8px;
             border-left: 2px solid transparent;
@@ -56439,7 +56438,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-news .fsd-nrow.nt, #fsd-news .fsd-nrow.nt.alt { background: rgba(59, 130, 246, 0.11); }
         #fsd-news .fsd-nrow:hover { background: rgba(255, 255, 255, 0.08); }
         #fsd-news .fsd-nrow.open { background: rgba(10, 132, 255, 0.20); }
-        #fsd-news .fsd-ntime.same { visibility: hidden; }
+        #fsd-news .fsd-ntime { color: #d4d4d8; }
+        #fsd-news .fsd-ntime i { color: #a1a1aa; }
         #fsd-news .fsd-nrow.fresh .fsd-ntime b { color: #60a5fa; }
         #fsd-news .fsd-ntitle {
             display: -webkit-box;
@@ -56480,7 +56480,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             color: #a1a1aa;
         }
         #fs-desk-col.fsd-reading #fsd-news .fsd-nrow {
-            grid-template-columns: calc(58px * var(--fsd-k)) minmax(0, 1fr);
+            grid-template-columns: calc(62px * var(--fsd-k)) minmax(0, 1fr);
             gap: 0 14px;
             padding: calc(11px * var(--fsd-k)) 12px calc(11px * var(--fsd-k)) 10px;
             border-left-width: 3px;
@@ -56934,6 +56934,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             setReading(false);
         }, true);
         const FIG = /(?:(?:\bRs\.?|₹|US\$|\$|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakh|crore|cr|million|billion|trillion|mn|bn)\b)*|\d[\d,]*(?:\.\d+)?\s?(?:%|(?:bps|lakh|crore|cr|million|billion|GW|MW)\b)(?:\s(?:crore|cr)\b)?)/gi;
+        // News dates: "24 DEC26" (dd MMMyy)
+        const newsDate = h => h.replace(/^((?:<b>)?\d\d(?:<\/b>)?)([A-Z][a-z]{2})/, (m, d, mo) => d + ' ' + mo.toUpperCase());
         // the headline word for word, its amounts and percentages in bold
         function headlineHtml(t) {
             t = String(t || '');
@@ -57250,21 +57252,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 return;
             }
             const shown = items.slice(0, newsLimit);
-            let day = '', mon = '';
+            let mon = '';
             const freshFrom = (isFinite(cut) ? cut : Date.now()) - 3 * 864e5;
             let h = shown.map((x, i) => {
                 const tag = x.src === 'ins' ? x.tag : '';
                 const link = x.url && /^https?:\/\//i.test(x.url)
                     ? '<a class="fsd-loc" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open ↗</a>' : '';
-                const d = new Date(x.ts), dk = d.toDateString(), mk = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-                const same = dk === day, head = mk === mon ? '' : '<div class="fsd-nmon">' + mk + '</div>';
-                day = dk; mon = mk;
+                const d = new Date(x.ts), mk = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+                const head = mk === mon ? '' : '<div class="fsd-nmon">' + mk + '</div>';
+                mon = mk;
                 return head + '<div class="fsd-nrow' + tagMood(tag) + (i % 2 ? ' alt' : '') + (x.ts >= freshFrom ? ' fresh' : '') + '">' +
-                    '<span class="fsd-ntime' + (same ? ' same' : '') + '" title="' + esc(fmtFull(x.ts)) + '">' + fmtDate(x.ts) + '</span>' +
+                    '<span class="fsd-ntime" title="' + esc(newsDate(fmtFull(x.ts))) + '">' + newsDate(fmtDate(x.ts)) + '</span>' +
                     '<div class="fsd-ntitle">' + headlineHtml(x.title) + (tag ? ' <span class="fsd-nkind">' + esc(tag) + '</span>' : '') + '</div>' +
                     '<div class="fsd-nmore"><div class="fsd-nsum">' + esc(x.sum) + '</div>' +
                     '<div class="fsd-nact"><button type="button" class="fsd-loc" data-ts="' + x.ts + '">⌖ Chart</button>' + link +
-                    '<span class="fsd-nfull">' + fmtFull(x.ts) + '</span></div></div>' +
+                    '<span class="fsd-nfull">' + newsDate(fmtFull(x.ts)) + '</span></div></div>' +
                     '</div>';
             }).join('');
             if (items.length > shown.length) h += '<button type="button" class="fsd-more">Show ' + Math.min(PAGE, items.length - shown.length) + ' more</button>';
