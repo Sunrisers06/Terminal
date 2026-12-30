@@ -55925,7 +55925,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .stock-card::before { width: 3px; border-radius: 0; }
         /* zoomed out a little so more fits; the card chart (Chart view) keeps real
            pixels, so its crosshair stays under the pointer */
-        #fsd-card .stock-card > :not(.card-chart-wrap) { zoom: 0.88; }
+        #fsd-card .stock-card > :not(.card-chart-wrap) { zoom: 0.78; }
         #fsd-card .name-slide {
             padding: 6px 7px 5px 11px !important;
             gap: 5px !important;
@@ -55938,8 +55938,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .co-stack { gap: 3px !important; }
         /* small enough to read in full; a very long name takes a second line */
         #fsd-card .co-name {
-            font-size: 11.5px;
-            line-height: 14px;
+            font-size: 12.5px;
+            line-height: 15px;
             font-weight: 600;
             letter-spacing: 0;
             white-space: normal;
@@ -55964,7 +55964,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* scores: equal cells on one grid, in the home card's solid colours */
         #fsd-card .inline-scores {
             display: grid !important;
-            grid-template-columns: repeat(auto-fill, minmax(35px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
             grid-auto-flow: row dense;
             gap: 4px !important;
             order: 0 !important;
@@ -56044,7 +56044,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: 10px; }
         /* a finger needs a taller target than a mouse */
         @media (pointer: coarse) {
-            #fsd-card .card-action-btns > * { height: 27px !important; }
+            #fsd-card .card-action-btns > * { height: 29px !important; }
         }
 
         /* results: name, figure in full, YoY and QoQ side by side, then the bars */
@@ -56427,7 +56427,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         const KEY = 'fs-desk-v1';
         const COLS = { date: 47, qty: 52, amt: 46 };
         const DEF = {
-            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 300, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
+            on: false, bottomH: 250, sideW: 330, guruW: 280, cardH: 262, ssH: 110, mfH: 230, mfAct: true, newsSrc: 'all', dealTab: 'all',
             whoSm: false, whoProm: false, dealGroup: false, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
         };
         const S = Object.assign({}, DEF, (function () {
@@ -56438,6 +56438,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         if (S.dealWho === 'prom') S.whoProm = true;
         delete S.dealWho;
         S.cols = Object.assign({}, COLS, S.cols && typeof S.cols === 'object' ? S.cols : {});
+        if (S.cardH === 300) S.cardH = DEF.cardH;         // the old default: the card is shorter now, Deals gets the rest
         if (S.cols.date === 54) S.cols.date = COLS.date;   // the old default, from when dates had spaces
         const clampK = k => Math.max(0.8, Math.min(1.6, Math.round((+k || 1) * 10) / 10));
         S.newsK = clampK(S.newsK);
