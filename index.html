@@ -58089,20 +58089,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
          Always there on the chart's left edge, on an iPad (or tablet) only: body.safe-top-avail
          is set by initSafeTop. See-through, so the candles show behind it. Every button calls the
          same function as its twin in the side panel, so saving, sync and undo stay in one place.
-         It stands below the score chips and above the ▲ ▼ buttons, and takes two columns when the
-         chart is short (Trade Desk). Single chart only: the multi-chart grid covers it. -->
+         A thin strip in the SMC chip's style, one column, hard against the left edge, right below the
+         score chips; its buttons get a little lower when the chart is short (Trade Desk).
+         Single chart only: the multi-chart grid covers it. -->
     <style id="fs-pad-style">
         #fs-pad {
             position: absolute;
-            left: 20px;              /* clear of the side panel handle's touch area */
+            left: 1px;
             z-index: 14;             /* over the chart, under the trade panel, the top bar and the grid */
             display: none;
             grid-auto-flow: row;
-            grid-template-columns: var(--pad-s, 40px);
-            padding: 3px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            background: rgba(8, 9, 13, 0.4);
+            padding: 1px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.4);
             pointer-events: none;
             -webkit-user-select: none;
             user-select: none;
@@ -58110,16 +58110,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             -webkit-tap-highlight-color: transparent;
         }
         body.safe-top-avail #fs-pad.on { display: grid; }
-        #fs-pad.two { grid-template-columns: var(--pad-s, 40px) var(--pad-s, 40px); }
         .fs-pad-btn {
-            width: var(--pad-s, 40px);
-            height: var(--pad-s, 40px);
+            position: relative;
+            width: 24px;
+            height: var(--pad-s, 24px);
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 0;
             border: 1px solid transparent;
-            border-radius: 9px;
+            border-radius: 5px;
             background: transparent;
             color: rgba(248, 250, 252, 0.92);
             pointer-events: auto;
@@ -58127,12 +58127,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             touch-action: manipulation;
             transition: background-color 0.12s, color 0.12s, opacity 0.12s;
         }
+        /* the button is thin, its touch area is not: it reaches a little into the chart */
+        .fs-pad-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; right: -14px; }
         .fs-pad-btn svg {
-            width: 25px;
-            height: 25px;
+            width: 17px;
+            height: 17px;
             fill: none;
             stroke: currentColor;
-            stroke-width: 1.9;
+            stroke-width: 2.1;
             stroke-linecap: round;
             stroke-linejoin: round;
             pointer-events: none;
@@ -58158,37 +58160,36 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             color: #fca5a5;
         }
         .fs-pad-sw {
-            width: 17px;
-            height: 17px;
+            width: 13px;
+            height: 13px;
             box-sizing: border-box;
             border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.8);
+            border: 1.5px solid rgba(255, 255, 255, 0.8);
             background: linear-gradient(135deg, #ff5c00 50%, #00ffff 50%);
             box-shadow: 0 0 3px #000;
             pointer-events: none;
         }
-        .fs-pad-sep { height: 1px; margin: 3px 8px; background: rgba(255, 255, 255, 0.14); }
-        #fs-pad.two .fs-pad-sep { display: none; }
+        .fs-pad-sep { height: 1px; margin: 2px 5px; background: rgba(255, 255, 255, 0.16); }
         /* what to do next, beside the button just tapped */
         #fs-pad-tip {
             position: absolute;
             left: calc(100% + 8px);
             top: 0;
-            padding: 6px 10px;
-            border-radius: 8px;
+            padding: 4px 8px;
+            border-radius: 6px;
             background: rgba(8, 9, 13, 0.82);
             color: #f1f5f9;
-            font: 600 12px/1.3 "Lexend", system-ui, sans-serif;
+            font: 600 11px/1.3 "Lexend", system-ui, sans-serif;
             white-space: nowrap;
             opacity: 0;
             transition: opacity 0.16s;
         }
         #fs-pad-tip.show { opacity: 1; }
         #fs-pad-tip b { color: #ffc266; font-weight: 700; }
-        /* a tapped side panel handle stays wide on a touch screen: keep its touch area off the bar */
-        body.safe-top-avail #fs-chart-modal.fs-pad-on #fs-sidebar-toggle:hover::after { right: auto; width: 28px; }
+        /* the side panel's handle shares this edge: on a low screen it moves down to just under the bar */
+        body.safe-top-avail #fs-chart-modal.fs-pad-on #fs-sidebar-toggle { top: max(50%, var(--pad-end, 0px)); }
         /* Trade Desk: the ▲ ▼ buttons share this part of the chart, so they stand beside the bar */
-        body.safe-top-avail #fs-chart-modal.fsd-on.fs-pad-on #fs-nav-overlay-container { left: var(--pad-nav, 76px); }
+        body.safe-top-avail #fs-chart-modal.fsd-on.fs-pad-on #fs-nav-overlay-container { left: var(--pad-nav, 46px); }
         @media (prefers-reduced-motion: reduce) { .fs-pad-btn, #fs-pad-tip { transition: none; } }
     </style>
     <script>
@@ -58262,15 +58263,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             modal.classList.toggle('fs-pad-on', on);
             if (!on) return;
             const under = el => el && el.offsetHeight ? el.offsetTop + el.offsetHeight : 0;
-            const top = Math.max(4, under(topBlock()), under($('fs-index-chart-toolbar'))) + 8;
+            const top = Math.max(4, under(topBlock()), under($('fs-index-chart-toolbar'))) + 6;
             let end = pCv.offsetHeight - 28;
             if (!modal.classList.contains('fsd-on')) end = Math.min(end, $('fs-chart-area').offsetHeight - 138);
-            const room = end - top, n = Object.keys(btn).length;
-            const one = Math.floor((room - 22) / n), two = one < 32;      // 22: padding, border and the two dividers
-            const s = Math.max(26, Math.min(40, two ? Math.floor((room - 8) / Math.ceil(n / 2)) : one));
+            const n = Object.keys(btn).length;
+            const s = Math.max(18, Math.min(25, Math.floor((end - top - 14) / n)));      // 14: padding, border and the two dividers
             pad.style.setProperty('--pad-s', s + 'px');
-            pad.classList.toggle('two', two);
-            pad.style.top = Math.round(top + Math.max(0, (room - pad.offsetHeight) / 2)) + 'px';
+            pad.style.top = top + 'px';
+            // 48: half the side panel handle with its touch area
+            modal.style.setProperty('--pad-end', top + pad.offsetHeight + 48 + 'px');
             const side = modal.classList.contains('fs-sb-hidden') ? 0 : $('fs-sidebar').offsetWidth;
             modal.style.setProperty('--pad-nav', side + pad.offsetLeft + pad.offsetWidth + 8 + 'px');
         }
