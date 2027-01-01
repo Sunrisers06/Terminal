@@ -45706,7 +45706,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                so the click was lost and the button needed a second tap. Here a lift on the same button within
                24 px and 1.2 s is the click; the browser's own click that may follow is then dropped. */
             (function () {
-                const SEL = '#fs-mini-financial-card .iscore, #fs-topbar .fstb-btn, .fs-draw-btn, #fs-quick-trend-btn';
+                const SEL = '#fs-mini-financial-card .iscore, #fs-topbar .fstb-btn, .fs-draw-btn, #fs-quick-trend-btn, .fs-pad-btn';
                 let dn = null, doneEl = null, doneT = -1e9;
                 document.addEventListener('pointerdown', function (e) {
                     if (e.pointerType === 'mouse' || !e.isPrimary) { dn = null; return; }
@@ -46026,6 +46026,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     if (h.u.length > 60) h.u.shift();
                     h.r = []; h.t = Date.now(); h.colour = recolour;
                 }
+                // for the iPad drawing bar: steps to undo / redo on the shown stock, a half-drawn line, drawings on it
+                window._fsDrawSteps = function () {
+                    const st = _fsDrawState(), h = st && !window._fsTrainingMode && hist[String(st.ticker).toUpperCase()];
+                    return h ? { u: h.u.length, r: h.r.length } : { u: 0, r: 0 };
+                };
+                window._fsDrawHalf = () => !!(_fsDrawPending || (window._fsQTrend && window._fsQTrend.state === 1));
+                window._fsDrawCount = function () {
+                    const st = _fsDrawState();
+                    return st ? window._fsDrawings.concat(window._fsQLines || []).filter(d => _fsOwnTk(d, st)).length : 0;
+                };
                 window.fsDrawUndo = function (redo) {
                     if (_fsDrawPending || (window._fsQTrend && window._fsQTrend.state === 1)) {     // a half-drawn line goes first
                         _fsDrawPending = null;
@@ -46191,6 +46201,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 if (!canvas) return;
                 const wrapper = document.getElementById('fs-chart-wrapper');
                 if (!wrapper) return;
+                if (window._fsPadSync) window._fsPadSync();            // iPad drawing bar: tool, selected line, undo
                 const cw_ = wrapper.clientWidth, ch_ = wrapper.clientHeight;
                 if (canvas.width !== cw_ || canvas.height !== ch_) {   // re-allocating every paint made a pen drag lag
                     canvas.width = cw_;
@@ -46810,6 +46821,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     const sw = btn.querySelector('.fs-draw-sw'), nm = btn.querySelector('.fs-draw-color-name');
                     if (sw) sw.style.background = c || '';
                     if (nm) nm.textContent = c ? c.toUpperCase() : 'Auto';
+                    if (window._fsPadSync) window._fsPadSync();
                 }
                 try { window._fsNewColor = localStorage.getItem('fsDrawColor') || null; } catch (e) { window._fsNewColor = null; }
                 showNewColor();
@@ -58068,6 +58080,271 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         // Shortcuts (T, Esc …) can change the state while the bar is open.
         document.addEventListener('keyup', () => { if (bar && bar.classList.contains('show')) sync(); });
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+        else build();
+    })();
+    </script>
+    <!-- ═══ FULL CHART — DRAWING BAR ON THE IPAD ═══
+         Always there on the chart's left edge, on an iPad (or tablet) only: body.safe-top-avail
+         is set by initSafeTop. See-through, so the candles show behind it. Every button calls the
+         same function as its twin in the side panel, so saving, sync and undo stay in one place.
+         It stands below the score chips and above the ▲ ▼ buttons, and takes two columns when the
+         chart is short (Trade Desk). Single chart only: the multi-chart grid covers it. -->
+    <style id="fs-pad-style">
+        #fs-pad {
+            position: absolute;
+            left: 20px;              /* clear of the side panel handle's touch area */
+            z-index: 14;             /* over the chart, under the trade panel, the top bar and the grid */
+            display: none;
+            grid-auto-flow: row;
+            grid-template-columns: var(--pad-s, 40px);
+            padding: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            background: rgba(8, 9, 13, 0.4);
+            pointer-events: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body.safe-top-avail #fs-pad.on { display: grid; }
+        #fs-pad.two { grid-template-columns: var(--pad-s, 40px) var(--pad-s, 40px); }
+        .fs-pad-btn {
+            width: var(--pad-s, 40px);
+            height: var(--pad-s, 40px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            background: transparent;
+            color: rgba(248, 250, 252, 0.92);
+            pointer-events: auto;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: background-color 0.12s, color 0.12s, opacity 0.12s;
+        }
+        .fs-pad-btn svg {
+            width: 25px;
+            height: 25px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.9;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+        /* the same drawing in black underneath: readable over white candles without a solid bar */
+        .fs-pad-btn .edge { stroke: #05060a; stroke-width: 5.5; opacity: 0.85; }
+        .fs-pad-btn:active { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        .fs-pad-btn:focus-visible { outline: 2px solid #ffb340; outline-offset: -2px; }
+        .fs-pad-btn.on {
+            background: rgba(255, 159, 10, 0.26);
+            border-color: rgba(255, 159, 10, 0.65);
+            color: #ffc266;
+        }
+        .fs-pad-btn[data-pad="move"].on {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+        .fs-pad-btn.dim { color: #6b7280; }
+        .fs-pad-btn.hot {
+            background: rgba(248, 113, 113, 0.24);
+            border-color: rgba(248, 113, 113, 0.65);
+            color: #fca5a5;
+        }
+        .fs-pad-sw {
+            width: 17px;
+            height: 17px;
+            box-sizing: border-box;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            background: linear-gradient(135deg, #ff5c00 50%, #00ffff 50%);
+            box-shadow: 0 0 3px #000;
+            pointer-events: none;
+        }
+        .fs-pad-sep { height: 1px; margin: 3px 8px; background: rgba(255, 255, 255, 0.14); }
+        #fs-pad.two .fs-pad-sep { display: none; }
+        /* what to do next, beside the button just tapped */
+        #fs-pad-tip {
+            position: absolute;
+            left: calc(100% + 8px);
+            top: 0;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: rgba(8, 9, 13, 0.82);
+            color: #f1f5f9;
+            font: 600 12px/1.3 "Lexend", system-ui, sans-serif;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.16s;
+        }
+        #fs-pad-tip.show { opacity: 1; }
+        #fs-pad-tip b { color: #ffc266; font-weight: 700; }
+        /* a tapped side panel handle stays wide on a touch screen: keep its touch area off the bar */
+        body.safe-top-avail #fs-chart-modal.fs-pad-on #fs-sidebar-toggle:hover::after { right: auto; width: 28px; }
+        /* Trade Desk: the ▲ ▼ buttons share this part of the chart, so they stand beside the bar */
+        body.safe-top-avail #fs-chart-modal.fsd-on.fs-pad-on #fs-nav-overlay-container { left: var(--pad-nav, 76px); }
+        @media (prefers-reduced-motion: reduce) { .fs-pad-btn, #fs-pad-tip { transition: none; } }
+    </style>
+    <script>
+    (function () {
+        'use strict';
+        const $ = id => document.getElementById(id);
+        const svg = d => '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="edge">' + d + '</g>' + d + '</svg>';
+        const BTNS = [
+            ['move', 'Move the chart', '<path d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>'],
+            0,
+            ['hline', 'Level', '<path d="M3 12h5.5M15.5 12H21"/><circle cx="12" cy="12" r="2.6"/>'],
+            ['trend', 'Trend line', '<path d="M7 17 17 7"/><circle cx="5.2" cy="18.8" r="2.3"/><circle cx="18.8" cy="5.2" r="2.3"/>'],
+            ['rect', 'Zone', '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/>'],
+            ['quick', 'Trend line with return %', '<path d="M3.5 15 14 4.5M9 4h5.5v5.5M14 20.5l6.5-7.5"/><circle cx="14.5" cy="14" r="1.3"/><circle cx="20" cy="19.5" r="1.3"/>'],
+            ['measure', 'Measure', '<path d="m3.2 15.8 12.6-12.6 5 5L8.2 20.800z"/><path d="m7 12 2.2 2.200M10.2 8.800l1.6 1.600M13.2 5.800l2.2 2.2"/>'],
+            0,
+            ['color', 'Colour for new drawings', ''],
+            ['undo', 'Undo', '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4.5 9.500H14a5.5 5.5 0 0 1 0 11h-3"/>'],
+            ['redo', 'Redo', '<path d="M15.5 5 20 9.5 15.5 14"/><path d="M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/>'],
+            ['bin', 'Delete', '<path d="M4 6.500h16M9.5 6.500V4h5v2.500M6 6.500l1 13.500h10l1-13.500M10 10.500v6M14 10.500v6"/>']
+        ];
+        const SAY = {
+            hline: '<b>Level</b> · tap a price',
+            trend: '<b>Trend line</b> · press, slide, lift',
+            rect: '<b>Zone</b> · press, slide, lift',
+            quick: '<b>Trend line with %</b> · press, slide, lift',
+            measure: '<b>Measure</b> · press, slide, lift',
+            move: 'Move the chart'
+        };
+        let pad = null, tip = null, tipT = 0, armT = 0, raf = 0, sig = '';
+        const btn = {};
+
+        function build() {
+            const area = $('fs-chart-area'), pCv = $('fs-chart-pcv');
+            if (!area || !pCv || $('fs-pad')) return;
+            pad = document.createElement('div');
+            pad.id = 'fs-pad';
+            pad.setAttribute('role', 'toolbar');
+            pad.setAttribute('aria-label', 'Drawing tools');
+            pad.setAttribute('aria-orientation', 'vertical');
+            pad.innerHTML = BTNS.map(b => !b ? '<span class="fs-pad-sep"></span>' :
+                '<button type="button" class="fs-pad-btn" data-pad="' + b[0] + '" title="' + b[1] + '" aria-label="' + b[1] + '">' +
+                (b[2] ? svg(b[2]) : '<span class="fs-pad-sw"></span>') + '</button>').join('') +
+                '<span id="fs-pad-tip" role="status"></span>';
+            area.appendChild(pad);
+            tip = $('fs-pad-tip');
+            pad.querySelectorAll('.fs-pad-btn').forEach(b => { btn[b.dataset.pad] = b; });
+            pad.addEventListener('click', onClick);
+            pad.addEventListener('contextmenu', e => e.preventDefault());
+
+            // the chart, its score chips or the Trade Desk changed size, or another stock came up
+            if (window.ResizeObserver) {
+                const ro = new ResizeObserver(() => { place(); soon(); });     // at once, before it is painted
+                [area, pCv, topBlock(), $('fs-index-chart-toolbar')].forEach(el => el && ro.observe(el));
+            }
+            const name = $('fs-bg-ticker-name');
+            if (name) new MutationObserver(soon).observe(name, { childList: true, characterData: true, subtree: true });
+            window.addEventListener('resize', soon);
+            window._fsPadSync = soon;                // also called when a tool, a line or the colour changes
+            soon();
+        }
+        function topBlock() { const f = $('fs-fh-actions-left'); return f && f.parentElement; }
+        function soon() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); sync(); }); }
+
+        /* Room on the chart's left edge: under the chips, above the date line and the ▲ ▼ buttons.
+           offset sizes, not screen ones: held upright, the whole chart is turned 90°. */
+        function place() {
+            const pCv = $('fs-chart-pcv'), modal = $('fs-chart-modal');
+            const on = document.body.classList.contains('safe-top-avail') && pCv.offsetHeight > 0 && pCv.style.display !== 'none';
+            pad.classList.toggle('on', on);
+            modal.classList.toggle('fs-pad-on', on);
+            if (!on) return;
+            const under = el => el && el.offsetHeight ? el.offsetTop + el.offsetHeight : 0;
+            const top = Math.max(4, under(topBlock()), under($('fs-index-chart-toolbar'))) + 8;
+            let end = pCv.offsetHeight - 28;
+            if (!modal.classList.contains('fsd-on')) end = Math.min(end, $('fs-chart-area').offsetHeight - 138);
+            const room = end - top, n = Object.keys(btn).length;
+            const one = Math.floor((room - 22) / n), two = one < 32;      // 22: padding, border and the two dividers
+            const s = Math.max(26, Math.min(40, two ? Math.floor((room - 8) / Math.ceil(n / 2)) : one));
+            pad.style.setProperty('--pad-s', s + 'px');
+            pad.classList.toggle('two', two);
+            pad.style.top = Math.round(top + Math.max(0, (room - pad.offsetHeight) / 2)) + 'px';
+            const side = modal.classList.contains('fs-sb-hidden') ? 0 : $('fs-sidebar').offsetWidth;
+            modal.style.setProperty('--pad-nav', side + pad.offsetLeft + pad.offsetWidth + 8 + 'px');
+        }
+
+        const tool = () => window._fsDrawMode || (window._fsQTrend && window._fsQTrend.active ? 'quick' : 'move');
+        function sync() {
+            const t = tool(), h = window._fsDrawSteps ? window._fsDrawSteps() : { u: 1, r: 1 };
+            const half = !!(window._fsDrawHalf && window._fsDrawHalf());
+            const now = [t, h.u || half, h.r, !!window._fsSel, window._fsNewColor || ''].join('|');
+            if (now === sig) return;
+            sig = now;
+            ['move', 'hline', 'trend', 'rect', 'quick', 'measure'].forEach(k => {
+                btn[k].classList.toggle('on', k === t);
+                btn[k].setAttribute('aria-pressed', k === t ? 'true' : 'false');
+            });
+            btn.undo.classList.toggle('dim', !(h.u || half));
+            btn.redo.classList.toggle('dim', !h.r);
+            btn.bin.classList.toggle('hot', !!window._fsSel);
+            btn.color.firstElementChild.style.background = window._fsNewColor || '';
+        }
+
+        function say(b, html, ms) {
+            tip.innerHTML = html;
+            tip.style.top = b.offsetTop + Math.round((b.offsetHeight - tip.offsetHeight) / 2) + 'px';
+            tip.classList.add('show');
+            clearTimeout(tipT);
+            tipT = setTimeout(() => tip.classList.remove('show'), ms || 1800);
+        }
+        function disarm() { clearTimeout(armT); armT = 0; btn.bin.classList.toggle('hot', !!window._fsSel); }
+
+        function onClick(e) {
+            const b = e.target.closest('.fs-pad-btn');
+            if (!b) return;
+            const k = b.dataset.pad, t = tool(), armed = !!armT;
+            disarm();
+            if (k === 'move') {
+                if (t === 'quick') window.fsToggleQuickTrend();
+                else if (t !== 'move') window.fsDrawMode(t);
+                say(b, SAY.move, 1200);
+            } else if (k === 'quick') {
+                window.fsToggleQuickTrend();
+                say(b, SAY[tool()]);
+            } else if (k === 'color') {
+                window.fsPickNewColor(b);
+                placePalette(b);
+            } else if (k === 'undo' || k === 'redo') {
+                if (b.classList.contains('dim')) say(b, k === 'undo' ? 'Nothing to undo' : 'Nothing to redo', 1200);
+                else window.fsDrawUndo(k === 'redo');
+            } else if (k === 'bin') {
+                if (window._fsSel) { window._fsDrawDeleteSel(); say(b, 'Deleted', 1200); }
+                else if (!window._fsDrawCount || !window._fsDrawCount()) say(b, 'Nothing to delete', 1200);
+                else if (armed) { window.fsClearDrawings(); say(b, 'All drawings on this stock deleted', 1800); }
+                else {                               // one stray tap must not wipe a stock's drawings
+                    b.classList.add('hot');
+                    armT = setTimeout(disarm, 3000);
+                    say(b, 'Tap again to delete <b>all</b> drawings on this stock', 3000);
+                }
+            } else {
+                window.fsDrawMode(k);
+                say(b, SAY[tool()]);
+            }
+            b.blur();
+            soon();
+        }
+        // The palette opens beside the bar, in the chart's own directions (the chart may be turned).
+        function placePalette(b) {
+            const modal = $('fs-chart-modal'), pal = modal.querySelector('.fs-pal');
+            if (!pal) return;
+            let x = pad.offsetWidth + 8, y = b.offsetTop;
+            for (let el = pad; el && el !== modal; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop; }
+            pal.style.position = 'absolute';
+            pal.style.left = x + 'px';
+            pal.style.top = Math.max(6, Math.min(modal.clientHeight - pal.offsetHeight - 6, y)) + 'px';
+        }
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
         else build();
