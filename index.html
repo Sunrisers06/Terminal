@@ -55627,7 +55627,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             overflow: hidden;
             background: #0b0b10;
             font-size: 10.5px;
-            color: #d1d5db;
+            color: var(--fsd-t2);
         }
         #fsd-news { flex: 1 1 0; }
         #fsd-gcol {
@@ -55642,6 +55642,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-guru > .fsd-body { flex: 0 1 auto; }
         .fsd-gap { flex: 0 0 3px; }
         #fsd-ssp { flex: 1 1 0; min-height: 60px; }
+        #fsd-gcol.ss-none #fsd-ssp { flex: 0 0 auto; min-height: 0; }
+        #fsd-gcol.ss-none #fsd-ssp .fsd-head { border-bottom: 0; }
+        #fsd-gcol.ss-none #fsd-ssp .fsd-body { display: none; }
+        #fsd-gcol.ss-none .fsd-ss-cols { font-size: 9.5px; }
+        #fsd-gcol.ss-none .fsd-ss-cols span { width: auto; }
+        #fsd-gcol.ss-none #fsd-guru { flex: 1 1 0; max-height: none; }
+        #fsd-gcol.ss-none #fsd-guru > .fsd-body { flex: 1 1 0; container-type: size; }
+        #fsd-gcol.ss-none #fsd-guru .fs-guru-item summary,
+        #fsd-gcol.ss-none #fsd-guru .fs-guru-score { line-height: clamp(14px, calc(20cqh - 7px), 32px); }
         /* the card is as tall as what is in it, and Deals starts right under it:
            a taller card moves Deals down, a shorter one brings it back up */
         #fsd-card { flex: 0 0 auto; max-height: calc(100% - 176px); }
@@ -55699,20 +55708,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             align-items: center;
             gap: 5px;
             min-width: 0;
-            font-size: 9.5px;
-            font-weight: 800;
-            letter-spacing: 0.9px;
-            text-transform: uppercase;
-            color: #8e8e9a;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--fsd-t2);
         }
-        .fsd-title b { color: #e5e7eb; font-weight: 800; letter-spacing: 0.3px; overflow: hidden; text-overflow: ellipsis; }
+        .fsd-title b { color: var(--fsd-t1); font-weight: 800; letter-spacing: 0.3px; overflow: hidden; text-overflow: ellipsis; }
         .fsd-count {
-            font: 700 9px/14px var(--fsd-num);
+            font: 700 9.5px/14px var(--fsd-num);
             letter-spacing: 0;
             padding: 0 5px;
             border-radius: 7px;
             background: rgba(118, 118, 128, 0.2);
-            color: #d1d5db;
+            color: var(--fsd-t2);
         }
         .fsd-count:empty { display: none; }
         .fsd-bar {
@@ -55743,15 +55750,24 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border: 0;
             border-radius: 4px;
             background: transparent;
-            color: #8e8e9a;
+            color: var(--fsd-t4);
             cursor: pointer;
             white-space: nowrap;
+            position: relative;
         }
-        .fsd-tab:hover { color: #e5e7eb; }
-        .fsd-tab.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+        .fsd-tab::after, .fsd-more::after, .fsd-loc::after { content: ''; position: absolute; inset: -6px 0; }
+        .fsd-loc::after { inset: -3px 0 -6px; }              /* the headline above it stays tappable */
+        .fsd-more, .fsd-loc { position: relative; }
+        .fsd-tab:focus-visible, .fsd-more:focus-visible, .fsd-loc:focus-visible { outline: 1.5px solid #fbbf24; outline-offset: -1px; }
+        html.fs-touch-nav .fsd-fz .fsd-tab { min-width: 23px; }
+        /* line icons (Deals): known investor · promoter · same-day trade */
+        .fsd-ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .fsd-tab .fsd-ico { width: 12px; height: 12px; vertical-align: -2.5px; }
+        .fsd-tab:hover { color: var(--fsd-t1); }
+        .fsd-tab.on { background: rgba(255, 255, 255, 0.12); color: var(--fsd-t1); }
         .fsd-tab.sm.on { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
         .fsd-tab.prom.on { background: rgba(244, 114, 182, 0.2); color: #f9a8d4; }
-        .fsd-tab i { font-style: normal; font-family: var(--fsd-num); font-size: 8.5px; opacity: 0.7; margin-left: 2px; }
+        .fsd-tab i { font-style: normal; font-family: var(--fsd-num); font-size: 8.5px; font-weight: 500; margin-left: 3px; }
         .fsd-x {
             margin-left: auto;
             font: inherit;
@@ -55762,11 +55778,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border: 0;
             border-radius: 4px;
             background: transparent;
-            color: #8e8e9a;
+            color: var(--fsd-t4);
             cursor: pointer;
             flex: 0 0 auto;
         }
-        .fsd-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+        .fsd-x:hover { background: rgba(255, 255, 255, 0.1); color: var(--fsd-t1); }
         .fsd-body {
             flex: 1 1 0;
             min-height: 0;
@@ -55776,7 +55792,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             scrollbar-width: thin;
             scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
         }
-        .fsd-note { padding: 14px 10px; color: var(--text3); font-size: 10.5px; text-align: center; line-height: 1.5; }
+        .fsd-note { padding: 14px 10px; color: var(--fsd-t4); font-size: 10.5px; text-align: center; line-height: 1.5; }
         .fsd-more {
             display: block;
             margin: 6px auto 10px;
@@ -55787,13 +55803,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border-radius: 5px;
             border: 1px solid var(--border2);
             background: rgba(255, 255, 255, 0.04);
-            color: #d1d5db;
+            color: var(--fsd-t2);
             cursor: pointer;
         }
         .fsd-more:hover { background: rgba(255, 255, 255, 0.09); }
         .fsd-src {
             display: inline-block;
-            font-size: 8px;
+            font-size: 8.5px;
             font-weight: 800;
             letter-spacing: 0.4px;
             padding: 0 3px;
@@ -55805,10 +55821,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-src.BULK { color: #22d3ee; background: rgba(34, 211, 238, 0.13); }
         .fsd-src.BLOCK { color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
         .fsd-src.SAST { color: #f472b6; background: rgba(244, 114, 182, 0.13); }
-        .fsd-src.gen { color: #cbd5e1; background: rgba(203, 213, 225, 0.12); }
+        .fsd-src.gen { color: var(--fsd-t2); background: rgba(203, 213, 225, 0.12); }
         .fsd-src.ins { color: #c084fc; background: rgba(168, 85, 247, 0.15); }
         .fsd-src.nse { color: #60a5fa; background: rgba(59, 130, 246, 0.15); }
-        .fsd-src.tag { color: #9ca3af; background: rgba(156, 163, 175, 0.12); max-width: 90px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+        .fsd-src.tag { color: var(--fsd-t3); background: rgba(156, 163, 175, 0.12); max-width: 90px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
         .fsd-src.tag-buy { color: #34d399; background: rgba(52, 211, 153, 0.13); }
         .fsd-src.tag-sell { color: #f87171; background: rgba(248, 113, 113, 0.13); }
         .fsd-src.tag-order { color: #60a5fa; background: rgba(96, 165, 250, 0.13); }
@@ -55816,18 +55832,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-src.tag-tax { color: #fb923c; background: rgba(251, 146, 60, 0.13); }
         .fsd-loc {
             font: inherit;
-            font-size: 10px;
+            font-size: 10.5px;
             font-weight: 700;
             line-height: 1;
             padding: 2px 6px;
             border: 1px solid var(--border2);
             border-radius: 4px;
             background: rgba(255, 255, 255, 0.04);
-            color: #9ca3af;
+            color: var(--fsd-t3);
             cursor: pointer;
             text-decoration: none;
         }
-        .fsd-loc:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+        .fsd-loc:hover { color: var(--fsd-t1); background: rgba(255, 255, 255, 0.1); }
 
         /* ── news feeds: one line per item, click to read ── */
         .fsd-nrow {
@@ -55844,33 +55860,33 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-nrow.alt { background: rgba(255, 255, 255, 0.04); }
         .fsd-nrow:hover { background: rgba(255, 255, 255, 0.05); }
         .fsd-nrow.open { background: rgba(10, 132, 255, 0.08); }
-        .fsd-ntime, .fsd-ddate { font: 500 9px/15px var(--fsd-num); color: #a1a1aa; white-space: nowrap; letter-spacing: -0.2px; }
-        .fsd-ntime b, .fsd-ddate b { font-weight: 700; color: #f4f4f5; }
-        .fsd-ntime i, .fsd-ddate i { font-style: normal; color: #71717a; }
-        .fsd-ntitle { font-size: 10.5px; color: #e5e7eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fsd-ntime, .fsd-ddate { font: 500 9.5px/15px var(--fsd-num); color: var(--fsd-t3); white-space: nowrap; letter-spacing: -0.2px; }
+        .fsd-ntime b, .fsd-ddate b { font-weight: 700; color: var(--fsd-t1); }
+        .fsd-ntime i, .fsd-ddate i { font-style: normal; color: var(--fsd-t4); }
+        .fsd-ntitle { font-size: 10.5px; color: var(--fsd-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .fsd-ntitle .fsd-src { margin-right: 5px; vertical-align: 1px; }
         .fsd-ntag { justify-self: end; align-self: start; line-height: 15px; max-width: 120px; overflow: hidden; }
         .fsd-ntag .fsd-src { max-width: 120px; }
         .fsd-nmore { display: none; grid-column: 2 / span 2; padding: 3px 0 4px; }
         .fsd-nrow.open .fsd-ntitle { white-space: normal; }
         .fsd-nrow.open .fsd-nmore { display: block; }
-        .fsd-nsum { font-size: 10px; color: #9ca3af; line-height: 1.45; margin-bottom: 5px; }
+        .fsd-nsum { font-size: 10.5px; color: var(--fsd-t3); line-height: 1.45; margin-bottom: 5px; }
         .fsd-nsum:empty { display: none; }
         .fsd-nact { display: flex; gap: 5px; }
-        .fsd-nfull { font: 500 9px var(--fsd-num); color: #6b7280; margin-left: auto; align-self: center; }
+        .fsd-nfull { font: 500 9.5px var(--fsd-num); color: var(--fsd-t4); margin-left: auto; align-self: center; }
 
         /* ── deals: a dense table ── */
         .fsd-dsum { padding: 4px 8px 5px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
-        .fsd-dsum-row { display: flex; justify-content: space-between; gap: 8px; font: 600 9.5px/13px var(--fsd-num); color: #8e8e9a; white-space: nowrap; }
+        .fsd-dsum-row { display: flex; justify-content: space-between; gap: 8px; font: 600 9.5px/13px var(--fsd-num); color: var(--fsd-t4); white-space: nowrap; }
         .fsd-buy { color: #34d399; }
         .fsd-sell { color: #f87171; }
         .fsd-dbar { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(248, 113, 113, 0.6); }
         .fsd-dbar.none { background: rgba(118, 118, 128, 0.25); }
-        .fsd-dbar i { display: block; height: 100%; background: #34d399; transition: width 0.25s; }
+        .fsd-dbar i { display: block; height: 100%; background: #34d399; }
         /* column widths are user-sized (drag the header edges) and remembered */
         .fsd-dgrid {
             display: grid;
-            grid-template-columns: 5px var(--fsd-c-date, 47px) minmax(0, 1fr) var(--fsd-c-qty, 52px) var(--fsd-c-amt, 46px);
+            grid-template-columns: 5px var(--fsd-c-date, 47px) minmax(0, 1fr) var(--fsd-c-qty, 43px) var(--fsd-c-amt, 46px);
             align-items: center;
         }
         .fsd-dhead > span { position: relative; }
@@ -55881,11 +55897,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-cr.r::after { right: 0; }
         .fsd-cr.l::after { left: 0; }
         .fsd-cr:hover::after, .fsd-cr.drag::after { top: 0; bottom: 0; width: 2px; background: #0a84ff; }
-        .fsd-dhead .fsd-count { margin-left: 4px; font-size: 8.5px; line-height: 13px; }
-        .fsd-dn { font: 700 8.5px/13px var(--fsd-num); margin-left: 4px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); color: #d4d4d8; }
-        .fsd-src.MIX { color: #e5e7eb; background: rgba(255, 255, 255, 0.1); }
+        .fsd-dhead .fsd-count { display: inline-block; vertical-align: top; margin-left: 4px; font-size: 8.5px; line-height: 13px; }
+        .fsd-dn { font: 700 8.5px/13px var(--fsd-num); margin-left: 4px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); color: var(--fsd-t2); }
+        .fsd-src.MIX { color: var(--fsd-t1); background: rgba(255, 255, 255, 0.1); }
         .fsd-tab.intra.on { background: rgba(34, 211, 238, 0.18); color: #67e8f9; }
         .fsd-tab.grp.on { background: rgba(10, 132, 255, 0.25); color: #93c5fd; }
+        #fsd-deals .fsd-bar { padding-left: 9px; }
+        .fsd-dgrid > span:last-child { padding: 0 8px 0 0; }
         .fsd-opts { display: flex; gap: 3px; margin-left: auto; flex: 0 0 auto; }
         .fsd-opts .fsd-tabs { margin: 0; }
         .fsd-dhead {
@@ -55895,10 +55913,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             background: #101017;
             border-bottom: 1px solid var(--border2);
             font-size: 8.5px;
-            font-weight: 800;
-            letter-spacing: 0.7px;
-            color: #6b7280;
-            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--fsd-t4);
             height: 18px;
         }
         .fsd-dhead > span, .fsd-drow > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -55915,9 +55931,9 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-drow.open { background: rgba(10, 132, 255, 0.10); }
         .fsd-drow.sub { background: rgba(10, 132, 255, 0.045); }
         .fsd-drow.sub:hover { background: rgba(10, 132, 255, 0.10); }
-        .fsd-drow.sub .fsd-dwho { color: #a1a1aa; padding-left: 14px; }
+        .fsd-drow.sub .fsd-dwho { color: var(--fsd-t3); padding-left: 14px; }
         .fsd-drow.sub:last-of-type, .fsd-drow.sub.last { border-bottom-color: rgba(10, 132, 255, 0.25); }
-        .fsd-chev { display: inline-block; width: 9px; font-size: 8px; color: #8e8e9a; margin-right: 2px; }
+        .fsd-chev { display: inline-block; width: 9px; font-size: 8.5px; color: var(--fsd-t4); margin-right: 2px; }
         .fsd-drow.on { background: rgba(10, 132, 255, 0.16); }
         /* intraday rows: dim the text, keep the side chip at full colour */
         .fsd-drow.intra > span:not(.fsd-dside) { opacity: 0.55; }
@@ -55926,10 +55942,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-drow.B > .fsd-dside { background: #00e676; box-shadow: 0 0 5px rgba(0, 230, 118, 0.65); }
         .fsd-drow.S > .fsd-dside { background: #ff1744; box-shadow: 0 0 5px rgba(255, 23, 68, 0.65); }
         .fsd-drow.M > .fsd-dside { background: #f59e0b; box-shadow: 0 0 5px rgba(245, 158, 11, 0.6); }
-        .fsd-dqty, .fsd-damt { font: 500 9.5px var(--fsd-num); color: #9ca3af; }
-        .fsd-dwho { font-size: 10.5px; color: #e5e7eb; }
-        .fsd-dwho .fsd-dmark { font-size: 9px; margin-right: 3px; }
-        .fsd-damt { font-weight: 700; color: #d1d5db; }
+        .fsd-dqty, .fsd-damt { font: 500 9.5px var(--fsd-num); color: var(--fsd-t3); }
+        .fsd-drow.nq > .fsd-dwho { grid-column: span 2; }
+        .fsd-dwho { font-size: 10.5px; color: var(--fsd-t1); }
+        .fsd-dwho .fsd-dmark { margin-right: 4px; color: #fcd34d; }
+        .fsd-dwho .fsd-dmark.pr { color: #f9a8d4; }
+        .fsd-damt { font-weight: 700; color: var(--fsd-t2); }
         .fsd-drow.B .fsd-damt { color: #34d399; }
         .fsd-drow.S .fsd-damt { color: #f87171; }
 
@@ -55958,8 +55976,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .stock-card::before { width: 3px; border-radius: 0; }
         #fsd-card .name-slide {
-            padding: 5px 5px 4px 9px !important;
-            gap: 4px !important;
+            padding: 4px 5px 3px 9px !important;
+            gap: 3px !important;
             overflow: visible;
             border-bottom: 0;
         }
@@ -56022,26 +56040,26 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .inline-scores .iscore {
             min-width: 0;
-            height: calc(21px * var(--fsd-u, 1));
-            padding: 2px 0;
+            height: calc(22px * var(--fsd-u, 1));
+            padding: 1px 0;
             box-sizing: border-box;
             border-radius: 3px;
             transform: none;
         }
         #fsd-card .inline-scores .iscore-label {
             margin: 0;
-            font-size: calc(5.8px * var(--fsd-u, 1));
-            line-height: calc(7px * var(--fsd-u, 1));
+            font-size: calc(7px * var(--fsd-u, 1));
+            line-height: calc(8.5px * var(--fsd-u, 1));
             letter-spacing: 0;
         }
         #fsd-card .inline-scores .iscore-val {
             flex: 0 0 auto;
             font-size: calc(10px * var(--fsd-u, 1));
-            line-height: calc(10px * var(--fsd-u, 1));
+            line-height: calc(10.5px * var(--fsd-u, 1));
             letter-spacing: -0.02em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: calc(9px * var(--fsd-u, 1)); }   /* Mcap: 16.5L */
+        #fsd-card .inline-scores .iscore.w-wide .iscore-val { font-size: calc(9.5px * var(--fsd-u, 1)); }   /* Mcap: 16.5L */
         /* EBIT · SALE · NP · EPS: outlined as one group (display: contents elsewhere) */
         #fsd-card .iscore-fin {
             display: grid;
@@ -56061,7 +56079,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             height: calc(12px * var(--fsd-u, 1));
             box-sizing: border-box;
             padding: 0 3px;
-            font-size: calc(6.8px * var(--fsd-u, 1));
+            font-size: calc(7px * var(--fsd-u, 1));
             border-radius: 2px;
         }
         #fsd-card .sig .sg-k { letter-spacing: 0; }
@@ -56089,13 +56107,14 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             box-sizing: border-box;
             border-radius: 3px !important;
             transform: none;
-            font-size: calc(8px * var(--fsd-u, 1)) !important;
+            font-size: calc(8.5px * var(--fsd-u, 1)) !important;
             font-weight: 700;
             letter-spacing: 0;
             white-space: nowrap;
         }
-        #fsd-card .card-action-btns .fav-toggle-btn:not(.is-fav):not(.is-hold) { color: #c4c4cc; }
-        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: calc(7.5px * var(--fsd-u, 1)); }
+        #fsd-card .card-action-btns .fav-toggle-btn:not(.is-fav):not(.is-hold) { color: var(--fsd-t2); }
+        #fsd-card .card-action-btns .pr-lbl, #fsd-card .pchip-rank { line-height: inherit; }
+        #fsd-card .pchip-rank, #fsd-card .pchip-rank b { font-size: calc(8.5px * var(--fsd-u, 1)); }
         /* a finger needs a taller target than a mouse */
         @media (pointer: coarse) {
             #fsd-card .card-action-btns > * { height: calc(21px * var(--fsd-u, 1)) !important; }
@@ -56105,7 +56124,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .metrics-full {
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 2px;
-            padding: 2px 3px 3px 5px;
+            padding: 1px 3px 3px 5px;
         }
         #fsd-card .metric-cell {
             display: flex;
@@ -56119,21 +56138,21 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         }
         #fsd-card .mc-top, #fsd-card .mc-val-row { display: contents; }
         #fsd-card .mc-label, #fsd-card .mc-val, #fsd-card .mc-col-chart, #fsd-card .h-chart { flex: 0 0 100%; min-width: 0; }
-        #fsd-card .mc-label { order: 1; font-size: calc(7.2px * var(--fsd-u, 1)); line-height: calc(9px * var(--fsd-u, 1)); letter-spacing: 0; text-transform: none; }
+        #fsd-card .mc-label { order: 1; font-size: calc(7px * var(--fsd-u, 1)); line-height: calc(9px * var(--fsd-u, 1)); letter-spacing: 0; text-transform: none; }
         #fsd-card .mc-val { order: 2; margin: 0; font-size: calc(11px * var(--fsd-u, 1)); line-height: calc(12px * var(--fsd-u, 1)); font-variant-numeric: tabular-nums; }
         #fsd-card .ybadge, #fsd-card .mc-qoq {
             order: 3;
             box-sizing: border-box;
             height: calc(11px * var(--fsd-ub, 1));
-            padding: 0 2px;
+            padding: 0 1px;
             border-radius: 2px;
-            font-size: calc(6.6px * var(--fsd-ub, 1));
+            font-size: calc(7px * var(--fsd-ub, 1));
             line-height: calc(9px * var(--fsd-ub, 1));
             font-weight: 700;
-            letter-spacing: -0.03em;
+            letter-spacing: -0.045em;
             font-variant-numeric: tabular-nums;
         }
-        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 1px; font-size: calc(5.8px * var(--fsd-ub, 1)); font-weight: 600; opacity: 0.7; }
+        #fsd-card .ybadge::after, #fsd-card .mc-qoq::after { margin-left: 0; font-size: calc(7px * var(--fsd-ub, 1)); font-weight: 600; opacity: 0.7; }
         #fsd-card .ybadge::after { content: 'Y'; }
         #fsd-card .mc-qoq::after { content: 'Q'; }
         #fsd-card .mc-qoq-lbl { display: none; }
@@ -56141,18 +56160,18 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-card .h-bar-row { gap: 2px; height: calc(10px * var(--fsd-u, 1)); }
         #fsd-card .h-chart { gap: 1px; }
         #fsd-card .h-bar-track { height: calc(7px * var(--fsd-u, 1)); }
-        #fsd-card .h-bar-label { width: calc(17px * var(--fsd-u, 1)); font-size: calc(5.8px * var(--fsd-u, 1)); white-space: nowrap; }
-        #fsd-card .h-bar-val { width: calc(23px * var(--fsd-u, 1)); font-size: calc(6.8px * var(--fsd-u, 1)); }
+        #fsd-card .h-bar-label { width: calc(17px * var(--fsd-u, 1)); font-size: calc(7px * var(--fsd-u, 1)); white-space: nowrap; }
+        #fsd-card .h-bar-val { width: calc(23px * var(--fsd-u, 1)); font-size: calc(7px * var(--fsd-u, 1)); }
 
         /* returns (Top mode) */
         #fsd-card .return-mini-cards { gap: 2px; padding: 3px 3px 4px 6px; }
         #fsd-card .ret-mini { min-width: 0; padding: 2px 3px; border-radius: 4px; }
-        #fsd-card .ret-mini-label { font-size: calc(6px * var(--fsd-u, 1)); margin-bottom: 1px; }
+        #fsd-card .ret-mini-label { font-size: calc(7px * var(--fsd-u, 1)); margin-bottom: 1px; }
         #fsd-card .ret-mini-val, #fsd-card .ret-mini-val.na { font-size: calc(8.5px * var(--fsd-u, 1)); }
 
         /* desktop: larger text; long sector / industry names take a second line */
         #fsd-card.fsd-pc .co-tags-row { flex-wrap: wrap !important; }
-        #fsd-card.fsd-pc .name-slide { gap: 6px !important; }
+        #fsd-card.fsd-pc .name-slide { gap: 5px !important; }
         #fsd-card.fsd-pc .sig-row { gap: 3px; }
         /* 14 scores: two full rows of 7, edge to edge */
         #fsd-card.fsd-pc .inline-scores {
@@ -56195,15 +56214,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             padding: 1px 6px calc(4px * var(--fsd-k));
             font-size: calc(9.5px * var(--fsd-k));
             line-height: calc(14px * var(--fsd-k));
-            color: #e5e7eb;
+            color: var(--fsd-t1);
         }
         #fsd-guru .fs-guru-item summary:hover { background: rgba(255, 255, 255, 0.04); }
         #fsd-guru .fs-guru-item summary::before { content: none; display: none; }
-        #fsd-guru .fs-guru-item.fs-guru-nodata summary { color: var(--text3); }
+        #fsd-guru .fs-guru-item.fs-guru-nodata summary { color: var(--fsd-t4); }
         #fsd-guru .fs-guru-name { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #fsd-guru .fs-guru-star { display: none; }
         /* the bar runs under the name and score */
-        #fsd-guru .fs-guru-bar { position: absolute; left: 0; right: 0; bottom: 2px; width: auto; height: 2px; margin: 0; }
+        #fsd-guru .fs-guru-bar { position: absolute; left: 0; right: 0; bottom: 1px; width: auto; height: 2px; margin: 0; }
         #fsd-guru .fs-guru-score {
             grid-column: 2;
             grid-row: 1;
@@ -56217,16 +56236,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             padding: calc(2px * var(--fsd-k)) 8px calc(6px * var(--fsd-k)) 14px;
             font-size: calc(9.5px * var(--fsd-k));
             line-height: calc(13px * var(--fsd-k));
-            color: #a1a1aa;
+            color: var(--fsd-t3);
         }
         #fsd-guru .fs-guru-item li { display: flex; gap: 4px; }
         #fsd-guru .fs-guru-item li b { width: auto; flex: 0 0 calc(9px * var(--fsd-k)); }
-        #fsd-guru .fs-guru-item li.ok { color: #d4d4d8; }
-        #fsd-guru .fs-guru-note { font-size: calc(10px * var(--fsd-k)); padding: 10px; font-style: normal; }
+        #fsd-guru .fs-guru-item li.ok { color: var(--fsd-t2); }
+        #fsd-guru .fs-guru-note { font-size: calc(10.5px * var(--fsd-k)); padding: 10px; font-style: normal; }
         #fsd-guru-sum {
             padding: 0 5px;
             border-radius: 7px;
-            font: 800 9px/14px var(--fsd-num);
+            font: 800 9.5px/14px var(--fsd-num);
             letter-spacing: 0;
             background: rgba(16, 185, 129, 0.18);
             color: #34d399;
@@ -56254,32 +56273,32 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             align-items: center;
             gap: 6px;
             padding: 1px 8px 2px;
-            font-size: 10px;
+            font-size: 10.5px;
             line-height: 14px;
-            color: #e5e7eb;
+            color: var(--fsd-t1);
             border-bottom: 1px solid rgba(255, 255, 255, 0.04);
             text-decoration: none;
         }
         .fsd-ss-row.alt { background: rgba(255, 255, 255, 0.04); }
-        a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.08); color: #fff; }
+        a.fsd-ss-row:hover { background: rgba(251, 191, 36, 0.08); color: var(--fsd-t1); }
         .fsd-ss-row .fsd-ss-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .fsd-ss-row .fsd-ss-h { flex: 0 0 34px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; color: #d4d4d8; }
-        .fsd-ss-cols { display: flex; gap: 6px; margin-left: auto; padding-right: 2px; font-size: 8.5px; color: #6b7280; }
+        .fsd-ss-row .fsd-ss-h { flex: 0 0 34px; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; color: var(--fsd-t2); }
+        .fsd-ss-cols { display: flex; gap: 6px; margin-left: auto; padding-right: 2px; font-size: 8.5px; color: var(--fsd-t4); }
         .fsd-ss-cols span { width: 38px; text-align: right; }
         .fsd-ss-cols span:first-child { width: 34px; }
-        .fsd-ss-none { padding: 6px 8px 8px; font-size: 10px; color: var(--text3); }
+        .fsd-ss-none { padding: 6px 8px 8px; font-size: 10.5px; color: var(--fsd-t4); }
         /* holding change in the latest filing: up / down / unchanged */
         .fsd-ss-row .fsd-ss-c { flex: 0 0 auto; min-width: 38px; box-sizing: border-box; text-align: right; font-family: var(--fsd-num, monospace); font-size: 9.5px; font-variant-numeric: tabular-nums; }
         .fsd-ss-row.up .fsd-ss-n, .fsd-ss-row.up .fsd-ss-c { color: #34d399; }
         .fsd-ss-row.dn .fsd-ss-n, .fsd-ss-row.dn .fsd-ss-c { color: #f87171; }
-        .fsd-ss-row.eq .fsd-ss-n { color: #cbd5e1; }
-        .fsd-ss-row.eq .fsd-ss-c { color: #6b7280; }
-        .fsd-ss-row.up .fsd-ss-c.new { color: #052e1c; background: #34d399; border-radius: 3px; padding: 0 3px; font-weight: 700; font-size: 8.5px; }
+        .fsd-ss-row.eq .fsd-ss-n { color: var(--fsd-t2); }
+        .fsd-ss-row.eq .fsd-ss-c { color: var(--fsd-t4); }
+        .fsd-ss-row.up .fsd-ss-c.new b { margin-right: -3px; color: #052e1c; background: #34d399; border-radius: 3px; padding: 0 3px; font-weight: 700; font-size: 8.5px; }
 
         /* ── text size (A / A in News and Deals): everything there scales with --fsd-k ── */
         #fsd-news, #fsd-deals { --fsd-k: 1; }
         .fsd-fz .fsd-tab { padding: 1px 5px; font-weight: 800; }
-        .fsd-fz .fsd-tab small { font-size: 8px; }
+        .fsd-fz .fsd-tab small { font-size: 8.5px; }
         #fsd-news .fsd-nrow {
             grid-template-columns: calc(40px * var(--fsd-k)) minmax(0, 1fr) auto;
             line-height: calc(15px * var(--fsd-k));
@@ -56288,13 +56307,13 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-news .fsd-ntime, #fsd-deals .fsd-ddate { font-size: calc(9.5px * var(--fsd-k)); line-height: calc(15px * var(--fsd-k)); }
         #fsd-news .fsd-ntag { line-height: calc(15px * var(--fsd-k)); }
         #fsd-news .fsd-ntitle { font-size: calc(10.5px * var(--fsd-k)); }
-        #fsd-news .fsd-nsum { font-size: calc(10px * var(--fsd-k)); }
-        #fsd-news .fsd-src, #fsd-deals .fsd-src { font-size: calc(8px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
-        #fsd-news .fsd-loc { font-size: calc(10px * var(--fsd-k)); }
-        #fsd-news .fsd-nfull { font-size: calc(9px * var(--fsd-k)); }
+        #fsd-news .fsd-nsum { font-size: calc(10.5px * var(--fsd-k)); }
+        #fsd-news .fsd-src, #fsd-deals .fsd-src { font-size: calc(8.5px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
+        #fsd-news .fsd-loc { font-size: calc(10.5px * var(--fsd-k)); }
+        #fsd-news .fsd-nfull { font-size: calc(9.5px * var(--fsd-k)); }
         #fsd-news .fsd-note, #fsd-deals .fsd-note { font-size: calc(10.5px * var(--fsd-k)); }
         #fsd-deals .fsd-dgrid {
-            grid-template-columns: 5px calc(var(--fsd-c-date, 47px) * var(--fsd-k)) minmax(0, 1fr) calc(var(--fsd-c-qty, 52px) * var(--fsd-k)) calc(var(--fsd-c-amt, 46px) * var(--fsd-k));
+            grid-template-columns: 5px calc(var(--fsd-c-date, 47px) * var(--fsd-k)) minmax(0, 1fr) calc(var(--fsd-c-qty, 43px) * var(--fsd-k)) calc(var(--fsd-c-amt, 46px) * var(--fsd-k));
         }
         #fsd-deals .fsd-drow { height: calc(21px * var(--fsd-k)); contain-intrinsic-size: auto calc(21px * var(--fsd-k)); }
         #fsd-deals .fsd-dhead { height: calc(18px * var(--fsd-k)); font-size: calc(8.5px * var(--fsd-k)); }
@@ -56302,8 +56321,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-deals .fsd-dqty, #fsd-deals .fsd-damt { font-size: calc(9.5px * var(--fsd-k)); }
         #fsd-deals .fsd-dsum-row { font-size: calc(9.5px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
         #fsd-deals .fsd-dn, #fsd-deals .fsd-dhead .fsd-count { font-size: calc(8.5px * var(--fsd-k)); line-height: calc(13px * var(--fsd-k)); }
-        #fsd-deals .fsd-dmark { font-size: calc(9px * var(--fsd-k)); }
-        #fsd-deals .fsd-chev { font-size: calc(8px * var(--fsd-k)); width: calc(9px * var(--fsd-k)); }
+        #fsd-deals .fsd-chev { font-size: calc(8.5px * var(--fsd-k)); width: calc(9px * var(--fsd-k)); }
 
         /* ── boxes + themes (sidebar → Desk theme) ──
            Every panel is its own box; each has an identity colour (--acc:
@@ -56343,7 +56361,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border-bottom: 1px solid var(--fsd-line);
         }
         .fsd-panel .fsd-title { color: var(--fsd-titlec); }
-        .fsd-panel .fsd-title b { color: #f4f4f5; }
+        .fsd-panel .fsd-title b { color: var(--fsd-t1); }
         .fsd-panel .fsd-title::before {
             content: '';
             display: var(--fsd-marker, none);
@@ -56369,12 +56387,17 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         /* Graphite (default) — quiet neutral boxes; colour only as the title marker */
         #fs-chart-modal, #fs-chart-modal.fsd-th-graphite {
+            /* text: strong, normal, quiet, faint. All four read clearly on the panels */
+            --fsd-t1: #f0f0f3;
+            --fsd-t2: #d4d4d8;
+            --fsd-t3: #a8a8b2;
+            --fsd-t4: #8c8c97;
             --fsd-gap: #050506;
             --fsd-panel: #111114;
             --fsd-head: #18181c;
             --fsd-dhead: #151519;
             --fsd-line: #27272d;
-            --fsd-titlec: #a1a1aa;
+            --fsd-titlec: #d4d4d8;
             --fsd-radius: 5px;
             --fsd-shadow: none;
             --fsd-alt: rgba(255, 255, 255, 0.035);
@@ -56406,7 +56429,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             --fsd-alt: rgba(245, 176, 65, 0.045);
             --fsd-marker: none;
         }
-        #fs-chart-modal.fsd-th-amber .fsd-panel .fsd-title { font-family: var(--fsd-num); letter-spacing: 1.2px; }
+        #fs-chart-modal.fsd-th-amber .fsd-panel .fsd-title { font-family: var(--fsd-num); }
         /* Vivid — every box tinted in its own colour */
         #fs-chart-modal.fsd-th-vivid {
             --fsd-gap: var(--bg);
@@ -56478,8 +56501,8 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         #fsd-news .fsd-nrow.nt, #fsd-news .fsd-nrow.nt.alt { background: rgba(59, 130, 246, 0.11); }
         #fsd-news .fsd-nrow:hover { background: rgba(255, 255, 255, 0.08); }
         #fsd-news .fsd-nrow.open { background: rgba(10, 132, 255, 0.20); }
-        #fsd-news .fsd-ntime { color: #d4d4d8; }
-        #fsd-news .fsd-ntime i { color: #a1a1aa; }
+        #fsd-news .fsd-ntime { color: var(--fsd-t2); }
+        #fsd-news .fsd-ntime i { color: var(--fsd-t3); }
         #fsd-news .fsd-nrow.fresh .fsd-ntime b { color: #60a5fa; }
         #fsd-news .fsd-ntitle {
             display: -webkit-box;
@@ -56490,11 +56513,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             text-wrap: pretty;
             font-size: calc(11px * var(--fsd-k));
             line-height: calc(15px * var(--fsd-k));
-            color: #d6d6dc;
+            color: var(--fsd-t2);
         }
         #fsd-news .fsd-nrow.open .fsd-ntitle { display: block; }
-        #fsd-news .fsd-nfig { color: #fff; font-weight: 600; white-space: nowrap; }
-        #fsd-news .fsd-nkind { margin-left: 5px; font-size: calc(8.5px * var(--fsd-k)); font-weight: 600; color: #9ca3af; white-space: nowrap; }
+        #fsd-news .fsd-nfig { color: var(--fsd-t1); font-weight: 600; white-space: nowrap; }
+        #fsd-news .fsd-nkind { margin-left: 5px; font-size: calc(8.5px * var(--fsd-k)); font-weight: 600; color: var(--fsd-t3); white-space: nowrap; }
         #fsd-news .fsd-nrow.up .fsd-nkind { color: #34d399; }
         #fsd-news .fsd-nrow.dn .fsd-nkind { color: #f87171; }
         #fsd-news .fsd-nrow.nt .fsd-nkind { color: #93c5fd; }
@@ -56517,7 +56540,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             border-bottom: 1px solid var(--fsd-line);
             font-size: calc(13px * var(--fsd-k));
             font-weight: 600;
-            color: #a1a1aa;
+            color: var(--fsd-t3);
         }
         #fs-desk-col.fsd-reading #fsd-news .fsd-nrow {
             grid-template-columns: calc(62px * var(--fsd-k)) minmax(0, 1fr);
@@ -56543,43 +56566,52 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
 
         /* ── Mutual Funds panel (under Deals): the stock's MF buying / selling ── */
         #fsd-mf { flex: 0 1 var(--fsd-mf-h, 230px); min-height: 70px; --acc: #2dd4bf; }
-        .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: calc(10px * var(--fsd-k, 1)); color: #9ca3af; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .fsd-mf-sum b { font-family: var(--fsd-num, monospace); font-variant-numeric: tabular-nums; color: #e5e7eb; font-weight: 700; }
+        .fsd-mf-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; padding: 5px 8px 4px; font-size: calc(10.5px * var(--fsd-k, 1)); color: var(--fsd-t3); border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-sum b { font-family: var(--fsd-num, monospace); font-variant-numeric: tabular-nums; color: var(--fsd-t1); font-weight: 700; }
         .fsd-mf-sum b.up { color: #34d399; }
         .fsd-mf-sum b.dn { color: #f87171; }
-        .fsd-mf-sum .fsd-mf-d { font-family: var(--fsd-num, monospace); font-size: calc(9px * var(--fsd-k, 1)); color: #6b7280; margin-left: 2px; }
-        .fsd-mf-sig { font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); color: #e5e7eb; }
+        .fsd-mf-sum .fsd-mf-d { font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); color: var(--fsd-t4); margin-left: 2px; }
+        .fsd-mf-sig { font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 700; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); color: var(--fsd-t1); }
         .fsd-mf-sig.acc { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
         .fsd-mf-sig.dis { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
         .fsd-mf-sig.new { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.12); color: #fde047; }
         /* top strip: two short lines of figures, the monthly net ₹ chart beside them */
-        .fsd-mf-top { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .fsd-mf-top .fsd-mf-sum { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; gap: 0 7px; line-height: calc(14px * var(--fsd-k, 1)); white-space: nowrap; }
+        .fsd-mf-top { display: flex; align-items: center; gap: 8px; padding: 4px 8px 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-top .fsd-mf-sum { font-size: calc(9.5px * var(--fsd-k, 1)); flex: 1 1 auto; min-width: 0; padding: 0; border: 0; gap: 0 7px; line-height: calc(14px * var(--fsd-k, 1)); white-space: nowrap; }
         .fsd-mf-top .fsd-mf-sum > .brk { flex: 0 0 100%; height: 0; }
         .fsd-mf-top .fsd-mf-sig { padding: 0 5px; line-height: calc(11px * var(--fsd-k, 1)); }
         .fsd-mf-hist { flex: 0 0 auto; display: flex; gap: 2px; }
         .fsd-mf-hc { position: relative; width: calc(18px * var(--fsd-k, 1)); cursor: default; }
+        /* the last three months carry their figure (₹ Cr); older ones are bars only */
+        .fsd-mf-hc.val { width: calc(27px * var(--fsd-k, 1)); }
+        .fsd-mf-hc.old { width: calc(11px * var(--fsd-k, 1)); }
+        .fsd-mf-hc u { display: block; height: calc(10px * var(--fsd-k, 1)); text-align: center; text-decoration: none; white-space: nowrap; font: 600 calc(8.5px * var(--fsd-k, 1))/calc(10px * var(--fsd-k, 1)) var(--fsd-num); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--fsd-t3); }
+        .fsd-mf-hc.cur u.p { color: #34d399; }
+        .fsd-mf-hc.cur u.n { color: #f87171; }
         .fsd-mf-hc.many { width: calc(9px * var(--fsd-k, 1)); }
-        .fsd-mf-hc i { position: relative; display: block; height: calc(20px * var(--fsd-k, 1)); }
+        .fsd-mf-hc i { position: relative; display: block; height: calc(16px * var(--fsd-k, 1)); margin: 1px 0; }
         .fsd-mf-hc i::before { content: ''; position: absolute; left: -1px; right: -1px; top: var(--z); height: 1px; background: rgba(255, 255, 255, 0.2); }
-        .fsd-mf-hc i b { position: absolute; left: 15%; right: 15%; opacity: 0.55; }
+        .fsd-mf-hc i b { position: absolute; left: 18%; right: 18%; opacity: 0.6; }
         .fsd-mf-hc i b.u { background: #10b981; border-radius: 2px 2px 0 0; }
         .fsd-mf-hc i b.d { background: #ef4444; border-radius: 0 0 2px 2px; }
         .fsd-mf-hc.cur i b { opacity: 1; }
-        .fsd-mf-hc em { display: block; text-align: center; font-style: normal; font-size: calc(7px * var(--fsd-k, 1)); line-height: calc(8px * var(--fsd-k, 1)); color: #7b7f8a; }
-        .fsd-mf-hc.cur em { color: #e5e7eb; font-weight: 700; }
-        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 2px 8px 1px; font-size: calc(8.5px * var(--fsd-k, 1)); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6b7280; }
-        .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: calc(2px * var(--fsd-k, 1)) 8px; font-size: calc(10.5px * var(--fsd-k, 1)); line-height: calc(15px * var(--fsd-k, 1)); color: #e5e7eb; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+        .fsd-mf-hc em { display: block; text-align: center; font-style: normal; font-size: calc(8.5px * var(--fsd-k, 1)); line-height: calc(10px * var(--fsd-k, 1)); color: var(--fsd-t4); }
+        .fsd-mf-hc.cur em { color: var(--fsd-t1); font-weight: 700; }
+        .fsd-mf-grp { display: flex; align-items: center; gap: 5px; padding: 5px 8px 4px; font-size: calc(9.5px * var(--fsd-k, 1)); line-height: calc(13px * var(--fsd-k, 1)); font-weight: 600; color: var(--fsd-t2); border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .fsd-mf-row { display: flex; align-items: center; gap: 6px; padding: calc(2px * var(--fsd-k, 1)) 8px; font-size: calc(10.5px * var(--fsd-k, 1)); line-height: calc(15px * var(--fsd-k, 1)); color: var(--fsd-t1); border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
         .fsd-mf-row.alt { background: rgba(255, 255, 255, 0.04); }
         .fsd-mf-row:hover { background: rgba(45, 212, 191, 0.08); }
-        .fsd-mf-row .fsd-mf-a { flex: 0 0 calc(11px * var(--fsd-k, 1)); font-size: calc(9px * var(--fsd-k, 1)); text-align: center; }
+        .fsd-mf-row .fsd-mf-a { flex: 0 0 calc(11px * var(--fsd-k, 1)); font-size: calc(9.5px * var(--fsd-k, 1)); text-align: center; }
         .fsd-mf-row .fsd-mf-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .fsd-mf-row .fsd-mf-n small { color: #6b7280; font-size: calc(9px * var(--fsd-k, 1)); margin-left: 4px; }
-        .fsd-mf-row .fsd-mf-p { flex: 0 0 calc(42px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); color: #9ca3af; font-variant-numeric: tabular-nums; }
-        .fsd-mf-row .fsd-mf-w { flex: 0 0 calc(34px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(8.5px * var(--fsd-k, 1)); color: #6b7280; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-n.f { display: flex; flex-wrap: wrap; align-items: baseline; height: calc(15px * var(--fsd-k, 1)); }
+        .fsd-mf-n.f > span { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fsd-mf-n.f > small { flex: 0 0 auto; }
+        .fsd-mf-row .fsd-mf-n small { color: var(--fsd-t4); font-size: calc(9.5px * var(--fsd-k, 1)); margin-left: 4px; }
+        .fsd-mf-row .fsd-mf-p { flex: 0 0 auto; min-width: calc(34px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); color: var(--fsd-t3); font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-w { flex: 0 0 auto; min-width: calc(30px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(8.5px * var(--fsd-k, 1)); color: var(--fsd-t4); font-variant-numeric: tabular-nums; }
         .fsd-mf-row .fsd-mf-w.up { color: #34d399; }
         .fsd-mf-row .fsd-mf-w.dn { color: #f87171; }
-        .fsd-mf-row .fsd-mf-v { flex: 0 0 calc(50px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+        .fsd-mf-row .fsd-mf-v { flex: 0 0 auto; min-width: calc(40px * var(--fsd-k, 1)); text-align: right; font-family: var(--fsd-num, monospace); font-size: calc(9.5px * var(--fsd-k, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
         .fsd-mf-row.up .fsd-mf-a, .fsd-mf-row.up .fsd-mf-v { color: #34d399; }
         .fsd-mf-row.dn .fsd-mf-a, .fsd-mf-row.dn .fsd-mf-v { color: #f87171; }
         .fsd-mf-row.nw .fsd-mf-a { color: #facc15; }
@@ -56591,14 +56623,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         .fsd-mf-hsub[hidden] { display: none; }
         .fsd-mf-hsub .fsd-mf-row { padding-left: 6px; }
         .fsd-mf-hsub .fsd-mf-n small { display: none; }
-        .fsd-mf-foot { padding: 4px 8px 8px; font-size: calc(9px * var(--fsd-k, 1)); color: #6b7280; }
+        .fsd-mf-foot { padding: 4px 8px 8px; font-size: calc(9.5px * var(--fsd-k, 1)); color: var(--fsd-t4); }
     </style>
     <script>
     (function () {
         'use strict';
         const $ = id => document.getElementById(id);
         const KEY = 'fs-desk-v1';
-        const COLS = { date: 47, qty: 52, amt: 46 };
+        const ico = d => '<svg class="fsd-ico" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+        const ICO = {
+            sm: ico('<path d="M5.5 3.5h13L22.5 9 12 21.5 1.5 9z"/><path d="M15.5 8.2c-1.5-1.2-6.5-1.2-6.5 1s6.5 1.6 6.5 4-4.5 2-6 .8"/>'),   // known investor: the shield
+            pr: ico('<circle cx="12" cy="7.5" r="4"/><path d="M4.5 21c.5-4.5 3.5-7 7.5-7s7 2.5 7.5 7M12 14v4"/>'),   // promoter
+            day: ico('<path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/>')                                                  // in and out on one day
+        };
+        const COLS = { date: 47, qty: 43, amt: 46 };
         const DEF = {
             on: false, bottomH: 250, sideW: 330, guruW: 280, mfH: 230, mfAct: true, newsSrc: 'all',
             whoSm: false, whoProm: false, dealGroup: false, hideIntra: true, cols: COLS, newsK: 1, dealK: 1, mfK: 1, mfGroup: false, theme: 'graphite'
@@ -56614,6 +56652,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         S.cols = Object.assign({}, COLS, S.cols && typeof S.cols === 'object' ? S.cols : {});
         delete S.cardH; delete S.ssH;                         // these two panels size themselves now
         if (S.cols.date === 54) S.cols.date = COLS.date;   // the old default, from when dates had spaces
+        if (!S.qtyMig) { if (S.cols.qty === 52) S.cols.qty = COLS.qty; S.qtyMig = 1; }   // once: the old default was wider than its figures need
         const clampK = k => Math.max(0.8, Math.min(1.6, Math.round((+k || 1) * 10) / 10));
         S.newsK = clampK(S.newsK);
         S.dealK = clampK(S.dealK);
@@ -56665,12 +56704,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     '<div class="fsd-sash v" data-sash="guru" title="Drag to resize · double-click to reset"></div>' +
                     '<div id="fsd-gcol">' +
                         '<section class="fsd-panel" id="fsd-guru">' +
-                            '<div class="fsd-head"><span class="fsd-title">Guru Checklist <span id="fsd-guru-sum"></span></span></div>' +
+                            '<div class="fsd-head"><span class="fsd-title">Guru checklist <span id="fsd-guru-sum"></span></span></div>' +
                             '<div class="fsd-body" id="fsd-guru-body"></div>' +
                         '</section>' +
                         '<div class="fsd-gap"></div>' +
                         '<section class="fsd-panel" id="fsd-ssp">' +
-                            '<div class="fsd-head"><span class="fsd-title">SuperStar<span class="fsd-count" id="fsd-ss-n"></span></span><span class="fsd-ss-cols"><span>Held</span><span>Change</span></span></div>' +
+                            '<div class="fsd-head"><span class="fsd-title">SuperStar<span class="fsd-count" id="fsd-ss-n"></span></span><span class="fsd-ss-cols" id="fsd-ss-cols"><span>Held</span><span>Change</span></span></div>' +
                             '<div class="fsd-body" id="fsd-ss"></div>' +
                         '</section>' +
                     '</div>' +
@@ -56690,11 +56729,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         '<span class="fsd-title" title="Deals">D</span>' +
                         '<div class="fsd-opts">' +
                         '<div class="fsd-tabs" data-group="opt">' +
-                            '<button type="button" class="fsd-tab sm' + (S.whoSm ? ' on' : '') + '" data-v="whoSm" title="Superman — known institutional / HNI investors (LIC, BlackRock, Jhunjhunwala, Damani …), the Deals → Analysis list.\nOn with 👔: Superman OR Promoter.">🦸<i id="fsd-sm-n"></i></button>' +
-                            '<button type="button" class="fsd-tab prom' + (S.whoProm ? ' on' : '') + '" data-v="whoProm" title="Promoter — insider filings by Promoter, Promoter Group, Promoter &amp; Director and their relatives, as in Deals → Analysis.\nOn with 🦸: Superman OR Promoter.">👔<i id="fsd-prom-n"></i></button>' +
+                            '<button type="button" class="fsd-tab sm' + (S.whoSm ? ' on' : '') + '" data-v="whoSm" title="Superman — known institutional / HNI investors (LIC, BlackRock, Jhunjhunwala, Damani …), the Deals → Analysis list.\nOn together with Promoter: either one." aria-label="Superman">' + ICO.sm + '<i id="fsd-sm-n"></i></button>' +
+                            '<button type="button" class="fsd-tab prom' + (S.whoProm ? ' on' : '') + '" data-v="whoProm" title="Promoter — insider filings by Promoter, Promoter Group, Promoter &amp; Director and their relatives, as in Deals → Analysis.\nOn together with Superman: either one." aria-label="Promoter">' + ICO.pr + '<i id="fsd-prom-n"></i></button>' +
                         '</div>' +
                         '<div class="fsd-tabs" data-group="opt">' +
-                            '<button type="button" class="fsd-tab intra' + (S.hideIntra ? ' on' : '') + '" data-v="hideIntra" title="Hide intraday trades: the same party buying and selling on the same day, total buy and total sell ₹ within 1% of each other.\nThe number is how many trades that is.">Hide ⚡<i id="fsd-intra-n"></i></button>' +
+                            '<button type="button" class="fsd-tab intra' + (S.hideIntra ? ' on' : '') + '" data-v="hideIntra" title="Hide intraday trades: the same party buying and selling on the same day, total buy and total sell ₹ within 1% of each other.\nThe number is how many trades that is.">Hide ' + ICO.day + '<i id="fsd-intra-n"></i></button>' +
                         '</div>' +
                         '<div class="fsd-tabs" data-group="opt">' +
                             '<button type="button" class="fsd-tab grp' + (S.dealGroup ? ' on' : '') + '" data-v="dealGroup" title="One row per party per year: all of a party\'s trades in a calendar year merged into one line (qty, ₹ and count added up, average price; dated by the latest trade). Buys and sells stay separate. Click a merged row to list its trades.">Σ 1/yr</button>' +
@@ -56956,7 +56995,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (!IS_PC || w < 200) return;                        // opening / closing
             const fit = (d, max) => Math.max(1.08, Math.min(max, w / d)).toFixed(3);
             c.style.setProperty('--fsd-u', fit(241, 1.75));
-            c.style.setProperty('--fsd-ub', fit(292, 1.5));
+            c.style.setProperty('--fsd-ub', Math.max(1, Math.min(1.45, w / 312)).toFixed(3));
         }
         function applyK() {
             const n = col && col.querySelector('#fsd-news'), d = side && side.querySelector('#fsd-deals');
@@ -57216,7 +57255,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             return '<b>' + String(d.getDate()).padStart(2, '0') + '</b>' + MOS[d.getMonth()] + '<i>' + String(d.getFullYear()).slice(2) + '</i>';
         };
         const fmtCr = v => v >= 100 ? Math.round(v).toLocaleString('en-IN') : v >= 1 ? v.toFixed(1) : v.toFixed(2);
-        const fmtQty = q => q >= 1e7 ? (q / 1e7).toFixed(2) + 'Cr' : q >= 1e5 ? (q / 1e5).toFixed(1) + 'L' : Math.round(q).toLocaleString('en-IN');
+        const fmtQty = q => q >= 1e7 ? (q / 1e7).toFixed(q >= 1e9 ? 0 : q >= 1e8 ? 1 : 2) + 'Cr' : q >= 1e5 ? (q / 1e5).toFixed(1) + 'L' : Math.round(q).toLocaleString('en-IN');
         const fmtPx = p => p >= 1000 ? Math.round(p).toLocaleString('en-IN') : p.toFixed(p < 10 ? 2 : 1);
 
         // Replay must not show what has not happened yet.
@@ -57429,7 +57468,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             const smN = all.filter(isSuperman).length, prN = all.filter(isPromoter).length;
             $('fsd-sm-n').textContent = smN ? String(smN) : '';
             $('fsd-prom-n').textContent = prN ? String(prN) : '';
-            // 🦸 and 👔 together = either one
+            // Superman and Promoter together = either one
             const who = S.whoSm || S.whoProm
                 ? all.filter(e => (S.whoSm && isSuperman(e)) || (S.whoProm && isPromoter(e))) : all;
             const list = who.slice().reverse();                     // newest first
@@ -57466,7 +57505,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     g.kinds.join(', '), g.who, g.role,
                     g.qty > 0 ? Math.round(g.qty).toLocaleString('en-IN') + ' sh' + (g.price > 0 ? (g.n > 1 ? ' @ avg ₹' : ' @ ₹') + fmtPx(g.price) : '') : '',
                     g.srcs.indexOf('SAST') !== -1 && isFinite(g.pct) ? (+g.pct.toFixed(2)) + '%' : '',
-                    g.cr > 0 ? '₹' + fmtCr(g.cr) + ' Cr' : '', g.intra ? '⚡ same-day round trip' : '',
+                    g.cr > 0 ? '₹' + fmtCr(g.cr) + ' Cr' : '', g.intra ? 'Same-day round trip' : '',
                     extra].filter(Boolean).join('\n');
             };
             const qtyOf = g => g.qty > 0 ? fmtQty(g.qty) : (isFinite(g.pct) && g.srcs.indexOf('SAST') !== -1 ? (+g.pct.toFixed(2)) + '%' : '');
@@ -57474,16 +57513,16 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const grp = g.n > 1;
                 const k = grp ? 'g:' + g.gk : 's:' + g.ts + '|' + g.srcs[0] + '|' + normWho(g.who) + '|' + g.qty + '|' + g.cr;
                 const open = grp && openGroups.has(g.gk);
-                const mark = (g.sm ? '<span class="fsd-dmark" title="Superman">🦸</span>' : '') + (g.pr ? '<span class="fsd-dmark" title="Promoter">👔</span>' : '');
+                const mark = (g.sm ? '<span class="fsd-dmark" title="Superman">' + ICO.sm + '</span>' : '') + (g.pr ? '<span class="fsd-dmark pr" title="Promoter">' + ICO.pr + '</span>' : '');
                 let row = '<div class="fsd-dgrid fsd-drow ' + (g.side || 'N') + (i % 2 ? ' alt' : '') + (g.intra ? ' intra' : '') +
-                    (open ? ' open' : '') + (k === activeDeal ? ' on' : '') +
+                    (open ? ' open' : '') + (k === activeDeal ? ' on' : '') + (qtyOf(g) ? '' : ' nq') +
                     '" data-ts="' + g.ts + '" data-k="' + esc(k) + '"' + (grp ? ' data-g="' + esc(g.gk) + '"' : '') +
                     ' title="' + esc(tipOf(g, grp ? (open ? 'Click: hide the trades' : 'Click: list the ' + g.n + ' trades') : '')) + '">' +
                     '<span class="fsd-dside"></span>' +
                     '<span class="fsd-ddate">' + fmtDate(g.ts) + '</span>' +
                     '<span class="fsd-dwho" data-full="' + esc((g.who || '—') + (grp ? '  ×' + g.n : '')) + '">' + (grp ? '<span class="fsd-chev">' + (open ? '▾' : '▸') + '</span>' : '') +
                     mark + esc(g.who || '—') + (grp ? '<span class="fsd-dn">×' + g.n + '</span>' : '') + '</span>' +
-                    '<span class="fsd-dqty fsd-r">' + qtyOf(g) + '</span>' +
+                    (qtyOf(g) ? '<span class="fsd-dqty fsd-r">' + qtyOf(g) + '</span>' : '') +
                     '<span class="fsd-damt fsd-r">' + (g.cr > 0 ? fmtCr(g.cr) : '—') + '</span></div>';
                 if (open) {
                     // the trades behind the merged row, latest first
@@ -57493,11 +57532,11 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                         const sk = 'i:' + g.gk + '|' + j;
                         const detail = [e.price > 0 ? '@ ₹' + fmtPx(e.price) : '', e.kind].filter(Boolean).join(' · ');
                         return '<div class="fsd-dgrid fsd-drow sub ' + (e.side || 'N') + (r.intra ? ' intra' : '') + (j === its.length - 1 ? ' last' : '') +
-                            (sk === activeDeal ? ' on' : '') + '" data-ts="' + e.ts + '" data-k="' + esc(sk) + '" title="' + esc(tipOf(r, '')) + '">' +
+                            (sk === activeDeal ? ' on' : '') + (qtyOf(r) ? '' : ' nq') + '" data-ts="' + e.ts + '" data-k="' + esc(sk) + '" title="' + esc(tipOf(r, '')) + '">' +
                             '<span class="fsd-dside"></span>' +
                             '<span class="fsd-ddate">' + fmtDate(e.ts) + '</span>' +
                             '<span class="fsd-dwho" data-full="' + esc(detail || e.who || '—') + '">↳ ' + esc(detail || e.who || '—') + '</span>' +
-                            '<span class="fsd-dqty fsd-r">' + qtyOf(r) + '</span>' +
+                            (qtyOf(r) ? '<span class="fsd-dqty fsd-r">' + qtyOf(r) + '</span>' : '') +
                             '<span class="fsd-damt fsd-r">' + (r.cr > 0 ? fmtCr(r.cr) : '—') + '</span></div>';
                     }).join('');
                 }
@@ -57526,16 +57565,20 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             if (card) card.querySelectorAll('.tech-score-box [style]').forEach(e => {
                 // the RS · ST · HI · UD figures a step larger than their boxes, to read clearly
                 const k = e.matches('.ts-grid > .iscore:not([style*="absolute"]) > .iscore-val') ? 0.78 : techScale;
-                e.setAttribute('style', e.getAttribute('style').replace(/(\d*\.?\d+)px/g, (m, n) => 'calc(' + +(n * k).toFixed(2) + 'px * var(--fsd-u, 1))'));
+                const snap = v => v < 7.8 ? 7 : v < 9.5 ? 8.5 : v < 11.5 ? 10.5 : 13;      // text: one of the card's own sizes
+                e.setAttribute('style', e.getAttribute('style').replace(/(font-size:\s*)?(\d*\.?\d+)px/g, (m, f, n) =>
+                    (f || '') + 'calc(' + (f ? snap(n * k) : +(n * k).toFixed(2)) + 'px * var(--fsd-u, 1))'));
             });
-            // desktop: the result chart's figures as large as their column allows
-            if (card && IS_PC) card.querySelectorAll('svg.mc-col-chart').forEach(g => {
+            // the result chart's figures as large as their column allows
+            if (card) card.querySelectorAll('svg.mc-col-chart').forEach(g => {
                 const tx = g.querySelectorAll('text');
                 if (tx.length !== 6 || !g.querySelector('polyline')) return;
                 g.setAttribute('viewBox', '0 -3 100 53');
                 tx.forEach((t, i) => {
-                    t.setAttribute('font-size', i % 2 ? 8.4 : Math.min(10, 31 / (Math.max(1, t.textContent.length) * 0.66)).toFixed(1));
+                    t.setAttribute('font-size', i % 2 ? (IS_PC ? 8.4 : 9.4) : Math.min(i === 4 ? 10 : 9.4, (i === 4 ? 31 : 29) / (Math.max(1, t.textContent.length) * 0.66)).toFixed(1));
                     if (i % 2) t.setAttribute('y', 47);
+                if (/0\.4\)$/.test(t.getAttribute('fill'))) t.setAttribute('fill', '#8c8c97');
+                if (!(i % 2)) { t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#0c0c12'); t.setAttribute('stroke-width', '2.6'); t.setAttribute('stroke-linejoin', 'round'); }
                 });
             });
             // short labels, as in the chart grid's boxes: S sector · I industry · F favourite · H holding
@@ -57633,7 +57676,12 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         function renderSuperStar(UC, masked) {
             const box = $('fsd-ss');
             if (!box) return;
+            const bare = function (none) {
+                col.querySelector('#fsd-gcol').classList.toggle('ss-none', none);
+                $('fsd-ss-cols').innerHTML = none ? '<span>None holds ' + esc(UC) + '</span>' : '<span>Held</span><span>Change</span>';
+            };
             if (masked) {
+                bare(false);
                 box.innerHTML = '<div class="fsd-ss-none">Hidden while a trainer is running.</div>';
                 const n0 = $('fsd-ss-n');
                 if (n0) n0.textContent = '';
@@ -57649,6 +57697,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             });
             const n = $('fsd-ss-n');
             if (n) n.textContent = uniq.length ? String(uniq.length) : '';
+            bare(!uniq.length);
             const chg = ssChangeFor(UC);
             // largest holding first; investors without a figure last
             const heldOf = x => { const c = chg[String(x.investor).trim().toLowerCase()], v = c ? parseFloat(c.hold) : NaN; return isFinite(v) ? v : -1; };
@@ -57662,7 +57711,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                 const tip = x.investor + (c ? '\nHolding: ' + (c.hold || '?') + (/%$/.test(c.hold) || !c.hold ? '' : '%') + '\nChange (latest filing): ' + c.label : '');
                 const inner = '<span class="fsd-ss-n" data-fsd-tip="' + esc(tip) + '">' + esc(x.investor) + '</span>' +
                     '<span class="fsd-ss-h">' + (heldOf(x) >= 0 ? heldOf(x).toFixed(1) + '%' : '') + '</span>' +
-                    (c ? '<span class="fsd-ss-c' + (c.label === 'NEW' ? ' new' : '') + '">' + esc(c.label === 'no change' ? '–' : c.label) + '</span>' : '') +
+                    (c ? '<span class="fsd-ss-c' + (c.label === 'NEW' ? ' new' : '') + '">' + (c.label === 'NEW' ? '<b>NEW</b>' : esc(c.label === 'no change' ? '–' : c.label)) + '</span>' : '') +
                     '';
                 return url
                     ? '<a class="fsd-ss-row' + cls + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + inner + '</a>'
@@ -57702,13 +57751,15 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             // months that only sold (or only bought) use the full height.
             const up = Math.max(0, ...had.map(h => h.net)), dn = Math.max(0, ...had.map(h => -h.net)), span = (up + dn) || 1;
             const zero = up / span * 100, many = months.length > 6;
-            const hist = '<div class="fsd-mf-hist" style="--z:' + zero.toFixed(1) + '%">' + months.map(function (h) {
+            const short = v => { const n = Math.abs(v); return (v < 0 ? '−' : '+') + (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : n >= 10 ? Math.round(n) : n.toFixed(1)); };
+            const hist = '<div class="fsd-mf-hist" style="--z:' + zero.toFixed(1) + '%">' + months.map(function (h, i) {
                 const has = !isNaN(h.net), ht = has && h.net ? Math.max(6, Math.abs(h.net) / span * 100) : 0;
                 const tip = has ? f.monLong(h.m) + ': ' + f.cr(h.net) + ' Cr (' + who + ')\n' + h.buyers + ' buying · ' + h.sellers + ' selling · held by ' + h.held + '\n' + h.sig
                     : f.monLong(h.m) + ': not held';
-                return '<span class="fsd-mf-hc' + (h.m === d.last ? ' cur' : '') + (many ? ' many' : '') + '" data-fsd-tip="' + esc(tip) + '">' +
+                return '<span class="fsd-mf-hc' + (h.m === d.last ? ' cur' : '') + (many ? ' many' : i >= months.length - 3 ? ' val' : ' old') + '" data-fsd-tip="' + esc(tip) + '">' +
+                    (many ? '' : '<u class="' + (h.net < 0 ? 'n' : 'p') + '">' + (has && h.net && i >= months.length - 3 ? short(h.net) : '') + '</u>') +
                     '<i>' + (ht ? '<b class="' + (h.net > 0 ? 'u' : 'd') + '" style="' + (h.net > 0 ? 'bottom:' + (100 - zero).toFixed(1) : 'top:' + zero.toFixed(1)) + '%;height:' + ht.toFixed(1) + '%"></b>' : '') + '</i>' +
-                    '<em>' + esc(many ? f.mon(h.m).charAt(0) : f.mon(h.m).split(' ')[0]) + '</em></span>';
+                    '<em>' + esc(many || i < months.length - 3 ? f.mon(h.m).charAt(0) : f.mon(h.m).split(' ')[0]) + '</em></span>';
             }).join('') + '</div>';
             const top = t => '<div class="fsd-mf-top"><div class="fsd-mf-sum">' + t + '</div>' + hist + '</div>';
             if (!c) return top('Not held in ' + esc(f.monLong(d.last)));
@@ -57742,7 +57793,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
                     '\n' + f.cr(+r.ChangeValue_Cr) + ' Cr · now ' + w.toFixed(2) + '% of the fund (last month ' + pw.toFixed(2) + '%, ' + dwt + ' pts)';
                 return '<div class="fsd-mf-row ' + cls + '" data-fsd-tip="' + esc(tip) + '">' +
                     '<span class="fsd-mf-a">' + MARK[r.Action] + '</span>' +
-                    '<span class="fsd-mf-n">' + esc(r.Scheme) + '<small>' + esc(String(r.FundHouse || '').replace(/ Mutual Fund$/i, '')) + '</small></span>' +
+                    '<span class="fsd-mf-n f"><span>' + esc(r.Scheme) + '</span><small>' + esc(String(r.FundHouse || '').replace(/ Mutual Fund$/i, '')) + '</small></span>' +
                     '<span class="fsd-mf-p">' + esc(wt) + '</span>' +
                     '<span class="fsd-mf-w ' + (dw > 0 ? 'up' : dw < 0 ? 'dn' : '') + '">' + esc(dwt) + '</span>' +
                     '<span class="fsd-mf-v">' + f.cr(+r.ChangeValue_Cr) + '</span></div>';
