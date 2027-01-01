@@ -58099,10 +58099,10 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             z-index: 14;             /* over the chart, under the trade panel, the top bar and the grid */
             display: none;
             grid-auto-flow: row;
-            padding: 1px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 6px;
-            background: rgba(15, 23, 42, 0.4);
+            padding: 0;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+            background: rgba(15, 23, 42, 0.1);
             pointer-events: none;
             -webkit-user-select: none;
             user-select: none;
@@ -58112,64 +58112,67 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         body.safe-top-avail #fs-pad.on { display: grid; }
         .fs-pad-btn {
             position: relative;
-            width: 24px;
-            height: var(--pad-s, 24px);
+            width: 19px;
+            height: var(--pad-s, 20px);
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 0;
             border: 1px solid transparent;
-            border-radius: 5px;
+            border-radius: 4px;
             background: transparent;
-            color: rgba(248, 250, 252, 0.92);
+            color: rgba(248, 250, 252, 0.5);
             pointer-events: auto;
             cursor: pointer;
             touch-action: manipulation;
             transition: background-color 0.12s, color 0.12s, opacity 0.12s;
         }
         /* the button is thin, its touch area is not: it reaches a little into the chart */
-        .fs-pad-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; right: -14px; }
+        .fs-pad-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; right: -18px; }
         .fs-pad-btn svg {
-            width: 17px;
-            height: 17px;
+            width: 14px;
+            height: 14px;
             fill: none;
             stroke: currentColor;
-            stroke-width: 2.1;
+            stroke-width: 2.2;
             stroke-linecap: round;
             stroke-linejoin: round;
             pointer-events: none;
         }
         /* the same drawing in black underneath: readable over white candles without a solid bar */
-        .fs-pad-btn .edge { stroke: #05060a; stroke-width: 5.5; opacity: 0.85; }
+        .fs-pad-btn .edge { stroke: #05060a; stroke-width: 5; opacity: 0.4; }
+        .fs-pad-btn.on .edge, .fs-pad-btn.hot .edge { opacity: 0.8; }
         .fs-pad-btn:active { background: rgba(255, 255, 255, 0.16); color: #fff; }
         .fs-pad-btn:focus-visible { outline: 2px solid #ffb340; outline-offset: -2px; }
         .fs-pad-btn.on {
-            background: rgba(255, 159, 10, 0.26);
-            border-color: rgba(255, 159, 10, 0.65);
+            background: rgba(255, 159, 10, 0.16);
+            border-color: rgba(255, 159, 10, 0.5);
             color: #ffc266;
         }
         .fs-pad-btn[data-pad="move"].on {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.2);
-            color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.1);
+            color: rgba(248, 250, 252, 0.75);
         }
-        .fs-pad-btn.dim { color: #6b7280; }
+        .fs-pad-btn.dim { color: rgba(248, 250, 252, 0.2); }
+        .fs-pad-btn.dim .edge { opacity: 0.15; }
         .fs-pad-btn.hot {
             background: rgba(248, 113, 113, 0.24);
             border-color: rgba(248, 113, 113, 0.65);
             color: #fca5a5;
         }
         .fs-pad-sw {
-            width: 13px;
-            height: 13px;
+            width: 10px;
+            height: 10px;
+            opacity: 0.6;
             box-sizing: border-box;
             border-radius: 50%;
-            border: 1.5px solid rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.8);
             background: linear-gradient(135deg, #ff5c00 50%, #00ffff 50%);
             box-shadow: 0 0 3px #000;
             pointer-events: none;
         }
-        .fs-pad-sep { height: 1px; margin: 2px 5px; background: rgba(255, 255, 255, 0.16); }
+        .fs-pad-sep { height: 1px; margin: 1px 4px; background: rgba(255, 255, 255, 0.08); }
         /* what to do next, beside the button just tapped */
         #fs-pad-tip {
             position: absolute;
@@ -58189,7 +58192,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
         /* the side panel's handle shares this edge: on a low screen it moves down to just under the bar */
         body.safe-top-avail #fs-chart-modal.fs-pad-on #fs-sidebar-toggle { top: max(50%, var(--pad-end, 0px)); }
         /* Trade Desk: the ▲ ▼ buttons share this part of the chart, so they stand beside the bar */
-        body.safe-top-avail #fs-chart-modal.fsd-on.fs-pad-on #fs-nav-overlay-container { left: var(--pad-nav, 46px); }
+        body.safe-top-avail #fs-chart-modal.fsd-on.fs-pad-on #fs-nav-overlay-container { left: var(--pad-nav, 38px); }
         @media (prefers-reduced-motion: reduce) { .fs-pad-btn, #fs-pad-tip { transition: none; } }
     </style>
     <script>
@@ -58267,7 +58270,7 @@ ${xDef.label}: ${xDef.fmt(p.x)} · ${yDef.label}: ${yDef.fmt(p.y)} · MCap: ${PA
             let end = pCv.offsetHeight - 28;
             if (!modal.classList.contains('fsd-on')) end = Math.min(end, $('fs-chart-area').offsetHeight - 138);
             const n = Object.keys(btn).length;
-            const s = Math.max(18, Math.min(25, Math.floor((end - top - 14) / n)));      // 14: padding, border and the two dividers
+            const s = Math.max(16, Math.min(20, Math.floor((end - top - 8) / n)));      // 8: border and the two dividers
             pad.style.setProperty('--pad-s', s + 'px');
             pad.style.top = top + 'px';
             // 48: half the side panel handle with its touch area
